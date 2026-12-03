@@ -75,8 +75,8 @@ PluginSettings {
     }
 
     Component.onCompleted: {
-        // A fresh look for the status block, and the site list if the
-        // daemon could not load it at start
+        // A fresh look for the status block, and the site list the first
+        // time the page opens (the daemon does not load it at start)
         if (!root.daemon)
             return;
         root.daemon.refreshStatusIfIdle();
