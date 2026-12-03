@@ -259,13 +259,7 @@ class OptionsTest(SyncCase):
 
     def test_opacity_option(self):
         self.home(opacity="1.0")
-        # DMS windows opaque: the plugin's own opacity, glass on
         out = self.sync()
-        self.assertTrue(out["glass"])
-        self.assertEqual(out["opacity"], 0.85)
-        self.assertTrue(self.rule_on())
-        # an override of 1: opaque
-        out = self.sync(settings_doc=settings(opacityOverride=True, opacity=1.0))
         self.assertFalse(out["glass"])
         self.assertEqual(out["reason"], "opaque")
         self.assertFalse(self.rule_on())
@@ -342,11 +336,11 @@ class RunningProfileTest(SyncCase):
 
     def test_browser_started_without_glass(self):
         self.home(opacity="1.0")
-        self.sync("--opacity", "1")       # neutral CSS on disk
+        self.sync()                       # neutral CSS on disk
         self.browser()                    # starts without glass
         self.sync("--opacity", "0.8")     # glass on: CSS and rule now
         self.assertTrue(self.rule_on())
-        out = self.sync("--opacity", "1")  # glass off again (opaque)
+        out = self.sync()                 # glass off again (opaque)
         self.assertEqual(out["reason"], "opaque")
         self.assertFalse(self.rule_on(), "this browser never loaded glass")
 

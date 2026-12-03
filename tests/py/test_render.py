@@ -344,14 +344,8 @@ class OpacityStateTest(unittest.TestCase):
                          (0.6, "override"))
         self.assertEqual(bg.effective_opacity(settings(opacityOverride=True), 0.8, forced=0.3),
                          (0.3, "forced"))
-        # DMS windows opaque (1, or unreadable): the plugin's own opacity
-        self.assertEqual(bg.effective_opacity(settings(), 1.0), (0.85, "default"))
-        self.assertEqual(bg.effective_opacity(settings(opacity=0.7), 7), (0.7, "default"))
-        self.assertEqual(bg.effective_opacity(settings(), float("nan")), (0.85, "default"))
-        # an override of 1 is still opaque
-        self.assertEqual(bg.effective_opacity(settings(opacityOverride=True, opacity=1.0), 1.0),
-                         (1.0, "override"))
-        self.assertEqual(bg.glass_state(settings(), 0.85), (True, "active"))
+        self.assertEqual(bg.effective_opacity(settings(), 7), (1.0, "dms"))
+        self.assertEqual(bg.effective_opacity(settings(), float("nan")), (1.0, "dms"))
 
     def test_glass_state_precedence(self):
         self.assertEqual(bg.glass_state(settings(glassEnabled=False, blur=False), 1.0, off=True),

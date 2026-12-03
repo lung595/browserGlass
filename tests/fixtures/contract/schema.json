@@ -73,7 +73,7 @@
           "active": {"type": "boolean"},
           "reason": {"ref": "reason"},
           "opacity": {"ref": "opacity"},
-          "opacity_source": {"type": "string", "enum": ["dms", "override", "forced", "default"], "doc": "default: DMS windows are opaque (opacity 1 or no rule), the plugin's own opacity setting applies"},
+          "opacity_source": {"type": "string", "enum": ["dms", "override", "forced"]},
           "surface": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
           "mode": {"type": "string", "enum": ["dark", "light"]},
           "dms_opacity": {"ref": "opacity", "doc": "the DMS global window opacity read now (windowrules.kdl), whatever opacity_source says"}

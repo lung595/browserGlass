@@ -109,10 +109,7 @@ class CompanionCase(unittest.TestCase):
     def sync(self, plugin_dir=REPO, **over):
         if plugin_dir is REPO:
             plugin_dir = unsigned_plugin()
-        # glass inactive (opaque), as these tests were written: the
-        # companion does not depend on it, and LibreWolf's
-        # resist_fingerprinting warning stays out of the way
-        args = ["sync", "--settings", settings_json(**over), "--opacity", "1"]
+        args = ["sync", "--settings", settings_json(**over)]
         if plugin_dir is not None:
             args += ["--plugin-dir", str(plugin_dir)]
         doc = self.check(self.fh.run_script(args, extra_env=FAST), "sync")
