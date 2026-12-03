@@ -338,10 +338,15 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('position === "fixed" || position === "sticky"', bars)
         self.assertIn("if (along(el) && pinned(el))", bars)
         self.assertIn("alpha(getComputedStyle(el).backgroundColor) >= OWN_BG", bars)
-        self.assertIn('if (outer(el, "[" + BAR + "]"))\n      el.removeAttribute(BAR);', bars)
+        self.assertIn('if (outer(el, "[" + BAR + "]")) {\n      el.removeAttribute(BAR);\n      snap(el);', bars)
         self.assertIn("const OWN_BG = 0.5;", js)
-        for gone in ("inFlow", "shell", "scrollHeight"):
+        for gone in ("inFlow", "shell"):
             self.assertNotIn(gone, bars[:bars.index("\nfunction ", 1)])
+        # a scroller is read only to find the column a header is held over
+        # (pane: an AI chat's title bar), never to take an app shell as a bar
+        self.assertEqual(bars[:bars.index("\nfunction ", 1)].count("scrollHeight"), 1)
+        self.assertIn("p.scrollHeight > p.clientHeight + EDGE", bars)
+        self.assertIn("return !!p && !p.contains(el.offsetParent || document.body);", bars)
         # headers and bottom bars, sidebars, on all four edges
         self.assertIn("r.top <= EDGE || r.bottom >= h - EDGE", bars)
         self.assertIn("r.left <= SIDE_GUTTER || r.right >= w - SIDE_GUTTER", js[js.index("function sideBar("):])
@@ -498,9 +503,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("[" + bg.ATTR_UNDER + "]:not(:focus-within) {{ opacity: 0 !important; }}", bg._CONTENT_LAYERS)
         bars = js[js.index("function markBars()"):js.index("function markFills()")]
         self.assertIn("barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el), ...rowColors(el)]));\n"
-                      "      mark(el, BAR);\n      rows.push(el.getBoundingClientRect());", bars)
+                      "      mark(el, BAR);\n      snap(el);\n      rows.push(el.getBoundingClientRect());", bars)
         # a row held right against a marked bar joins the stack
-        self.assertIn("(r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r))", bars)
+        self.assertIn("(r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r) || paneTop(el, r))", bars)
         self.assertIn("for (const py of [rows[k].bottom + EDGE, rows[k].top - EDGE])", bars)
         self.assertIn("if (glassPage)\n    for (const el of bars)\n      if (el.hasAttribute(BAR))\n"
                       "        fillBar(el);", bars)

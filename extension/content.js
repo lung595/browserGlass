@@ -2250,12 +2250,41 @@ function markBars() {
   }
   veil(root);
   const w = root.clientWidth, h = window.innerHeight;
-  // as wide as the window, or as the page column it stays in
+  // The inner scroller the content scrolls in under `el`, or null: a chat
+  // column's title bar (an AI chat's), held over the column's own scroller,
+  // the column narrower than the window. Looked for under its bottom edge:
+  // the first element there not of `el`, then up to a box that scrolls
+  // vertically, spans `el` and starts at or above its bottom.
+  const panes = new Map();
+  const pane = (el) => {
+    if (panes.has(el))
+      return panes.get(el);
+    let found = null;
+    const r = el.getBoundingClientRect();
+    const e = stackAt((r.left + r.right) / 2, Math.min(r.bottom + EDGE, h - 1)).find((e) => !holds(el, e));
+    for (let p = e; p && p !== document.body && p !== root; p = up(p)) {
+      const overflow = getComputedStyle(p).overflowY;
+      if ((overflow === "auto" || overflow === "scroll") && p.scrollHeight > p.clientHeight + EDGE) {
+        const b = p.getBoundingClientRect();
+        if (b.left <= r.left + EDGE && b.right >= r.right - EDGE && b.top <= r.bottom)
+          found = p;
+        break;
+      }
+    }
+    panes.set(el, found);
+    return found;
+  };
+  // as wide as the window, or as the page column it stays in, or as the
+  // scroller it is held over
   const across = (el, r) => {
     if (r.width >= 0.6 * w)
       return true;
     const page = outer(el, "[" + CANVAS + "]");
-    return !!page && r.width >= 0.9 * page.getBoundingClientRect().width;
+    if (page && r.width >= 0.9 * page.getBoundingClientRect().width)
+      return true;
+    const position = getComputedStyle(el).position;
+    const p = (position === "sticky" || position === "absolute") && pane(el);
+    return !!p && r.width >= 0.9 * p.getBoundingClientRect().width;
   };
   // the boxes of the bars marked: a row against one of them, held there
   // (its top or bottom offset; not a sticky row the flow put there before
@@ -2269,8 +2298,17 @@ function markBars() {
   const along = (el) => {
     const r = el.getBoundingClientRect();
     return Math.min(r.width, r.height) >= BAR_MIN
-      && ((across(el, r) && r.height <= 0.35 * h && (r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r)))
+      && ((across(el, r) && r.height <= 0.35 * h
+          && (r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r) || paneTop(el, r)))
         || sideBar(r, w, h));
+  };
+  // held at the top of the scroller under it
+  const paneTop = (el, r) => {
+    const p = pane(el);
+    if (!p)
+      return false;
+    const b = p.getBoundingClientRect();
+    return (Math.abs(r.top - b.top) <= EDGE || (r.top <= b.top + EDGE && r.bottom > b.top)) && pinned(el);
   };
   const backed = (el) => {
     if (alpha(getComputedStyle(el).backgroundColor) >= OWN_BG || risers.has(el))
@@ -2286,9 +2324,17 @@ function markBars() {
     }
     return pageRow(el);
   };
+  // fixed, sticky, or absolute over a scroller (pane) its containing
+  // block is not in: an absolute box placed inside the scroller scrolls
+  // with the content
   const pinned = (el) => {
     const position = getComputedStyle(el).position;
-    return position === "fixed" || position === "sticky";
+    if (position === "fixed" || position === "sticky")
+      return true;
+    if (position !== "absolute")
+      return false;
+    const p = pane(el);
+    return !!p && !p.contains(el.offsetParent || document.body);
   };
   // a pinned bar along an edge
   const take = (el) => {
@@ -2299,6 +2345,7 @@ function markBars() {
     if (!el.hasAttribute(BAR) && (backed(el) || (!blank(el) && (over(el, w, h) || navSide(el, w, h))))) {
       barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el), ...rowColors(el)]));
       mark(el, BAR);
+      snap(el);
       rows.push(el.getBoundingClientRect());
     }
   };
@@ -2333,6 +2380,7 @@ function markBars() {
         || (heads.has(el) && (underHead(el, w, h) || el === slotHead(w, h))))
         || (blank(el) && !(barColors.get(el) || new Set()).size)) {
       el.removeAttribute(BAR);
+      snap(el);
       heads.delete(el);
     }
   rows.length = 0;
@@ -2374,8 +2422,10 @@ function markBars() {
   // one veil per bar: an inner one marked before its outer one was in place
   const bars = marked("[" + BAR + "]").filter((el) => !floats.has(el));
   for (const el of bars)
-    if (outer(el, "[" + BAR + "]"))
+    if (outer(el, "[" + BAR + "]")) {
       el.removeAttribute(BAR);
+      snap(el);
+    }
   // a bar in a shadow tree refers to a veil of its own tree
   for (const el of bars)
     if (el.getRootNode() !== document && el.hasAttribute(BAR))
@@ -2573,6 +2623,7 @@ function markHeadAs(el) {
     b.removeAttribute(BLOCK);
   barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el), ...rowColors(el)]));
   mark(el, BAR);
+  snap(el);
   heads.add(el);
 }
 
@@ -2717,6 +2768,7 @@ function markFloats() {
   for (const el of floats)
     if (!el.isConnected || !el.hasAttribute(BAR) || !shownFloat(el)) {
       el.removeAttribute(BAR);
+      snap(el);
       floats.delete(el);
     }
   overs.clear();
@@ -2734,8 +2786,10 @@ function markFloats() {
     // beside its box (python.org's side panel by its menu) gets its own:
     // the layer's veil stops at its box
     if (all.some((o) => o !== el && holds(o, el) && !beside(el, o))) {
-      if (floats.delete(el))
+      if (floats.delete(el)) {
         el.removeAttribute(BAR);
+        snap(el);
+      }
       continue;
     }
     if (!floats.has(el)) {
@@ -2743,6 +2797,7 @@ function markFloats() {
       el.removeAttribute(CANVAS);
       barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el)]));
       mark(el, BAR);
+      snap(el);
       floats.add(el);
       if (el.getRootNode() !== document)
         veil(el.getRootNode());
@@ -4921,6 +4976,16 @@ function readWith(el, change, undo, read) {
     if (a instanceof CSSTransition && FADED.test(a.transitionProperty))
       a.cancel();
   return value;
+}
+
+// A bar marked or unmarked switches its tint with its blur in one frame:
+// the page's own fade of its background (a transition) is cancelled, so
+// the old tint never shows over the new veil, or the other way round.
+function snap(el) {
+  getComputedStyle(el).backgroundColor;
+  for (const a of el.getAnimations())
+    if (a instanceof CSSTransition && FADED.test(a.transitionProperty))
+      a.cancel();
 }
 
 function fillOf(style) {

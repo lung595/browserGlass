@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **A chat's title bar over its own scrolling column gets the veil** (an AI chat site, with Live control): a header held at the top of a column that scrolls under it is a bar, even when the column is narrower than the window; the text no longer shows through it. A header placed inside the scrolling text, which scrolls away with it, stays no bar.
+- **A bar's tint and blur switch together**: a site fading its header's background no longer shows the old tint over the new veil for a moment.
 - **A sync that changes nothing no longer repaints every open tab** (with Live control): the add-on still confirms it, but no page runs its passes again. A page back from the back/forward cache with nothing new runs none either, and a tab title that changes every second is reported once it rests.
 
 ## [1.5.3] - 2026-12-02
