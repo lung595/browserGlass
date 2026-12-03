@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - **Lite mode**, for older computers. The bars Browser Glass veils (with Live control) are a denser colour of the DMS surface, without the blur and the veil drawn under them, which cost the most to draw on a computer without a fast graphics card. The mode is also sent to the companion add-on with the excluded sites, so it can skip its costliest work.
+- **Lite mode also makes niri reuse its wallpaper blur for the browser** (its `xray` effect) instead of blurring again what lies under the browser's window each time it changes. The blur, noise and saturation stay those of DMS's rule.
+
+### Changed
+
+- **Fullscreen video is opaque behind the player**, lighter for the compositor: in a page's fullscreen (a video, not F11) the window is black, so niri need not blur and blend under it.
 
 ### Fixed
 

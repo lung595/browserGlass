@@ -40,6 +40,9 @@ body {
     background: rgba(42, 59, 76, 0.85) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=1 surface=#2a3b4c light=none
@@ -82,6 +85,9 @@ body {
   #tabbrowser-tabbox {
     background: rgba(42, 59, 76, 0.85) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases
@@ -126,6 +132,9 @@ body {
     background: rgba(170, 187, 204, 0.85) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=1 surface=#abc light=none
@@ -168,6 +177,9 @@ body {
   #tabbrowser-tabbox {
     background: rgba(170, 187, 204, 0.85) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases
@@ -213,6 +225,9 @@ body {
     background: rgba(16, 20, 24, 0.85) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=1 surface=bogus light=none
@@ -256,6 +271,9 @@ body {
   #tabbrowser-tabbox {
     background: rgba(16, 20, 24, 0.85) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases
@@ -330,6 +348,9 @@ body {
     background: rgba(42, 59, 76, 1) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=0 surface=#2a3b4c light=none
@@ -402,6 +423,9 @@ body {
   :root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
     background: rgba(42, 59, 76, 1) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases
@@ -476,6 +500,9 @@ body {
     background: rgba(170, 187, 204, 1) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=0 surface=#abc light=none
@@ -548,6 +575,9 @@ body {
   :root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
     background: rgba(170, 187, 204, 1) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases
@@ -623,6 +653,9 @@ body {
     background: rgba(16, 20, 24, 1) !important;
   }
 }
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
+}
 @@@@ end
 @@@@ cases
 blur=1 glassEnabled=1 off=0 opacity=0.85 privateGlass=0 surface=bogus light=none
@@ -696,6 +729,9 @@ body {
   :root[privatebrowsingmode="temporary"] #tabbrowser-tabbox {
     background: rgba(16, 20, 24, 1) !important;
   }
+}
+:root[inDOMFullscreen], :root[inDOMFullscreen] body {
+  background: #000 !important;
 }
 @@@@ end
 @@@@ cases

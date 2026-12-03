@@ -86,6 +86,14 @@ class SyncCase(unittest.TestCase):
 
 class BasicSyncTest(SyncCase):
 
+    def test_lite_niri_xray(self):
+        self.home()
+        self.sync(settings_doc=settings(lite=True))
+        self.assertEqual(self.fh.read(NIRI_OUT), bg.niri_kdl(True, True))
+        out = self.sync()
+        self.assertTrue(out["niri_changed"])
+        self.assertEqual(self.fh.read(NIRI_OUT), bg.niri_kdl(True))
+
     def test_first_sync_installs(self):
         self.home()
         out = self.sync()

@@ -1832,6 +1832,14 @@ _CHROME_SPLIT = (
 # privateGlass=false: private windows get an opaque tint. "temporary" only:
 # "permanent" is the always-private mode, which must stay like normal windows.
 _CHROME_PRIVATE_SELECTOR = ':root[privatebrowsingmode="temporary"] body'
+# Last (it beats the private selector by source order): in DOM fullscreen
+# (a video) the window is opaque, so niri can skip its blur and blend; F11
+# is sizemode, not inDOMFullscreen, and keeps the glass.
+_CHROME_FULLSCREEN = (
+    ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n"
+    "  background: #000 !important;\n"
+    "}\n"
+)
 # Generic page rule: web pages get transparent html and body. Under a light
 # browser theme every page does (the tint is light, like most pages). Under a
 # dark one only pages that say they have a dark mode do: a light-only page
@@ -2249,7 +2257,16 @@ _NIRI_RULE = (
     "window-rule {{\n"
     "    match app-id=r#\"^({app_ids})$\"#\n"
     "    opacity 1.0\n"
+    "{effect}"
     "}}\n"
+)
+# lite: niri reuses its wallpaper blur (xray) for the browsers instead of
+# blurring what lies under them again; blur, noise and saturation stay those
+# of DMS's rule (niri merges the rules)
+_NIRI_XRAY = (
+    "    background-effect {\n"
+    "        xray true\n"
+    "    }\n"
 )
 _NIRI_NO_RULE = (
     "// No rule: glass is inactive, the browsers follow DMS's global window rule.\n"
@@ -2784,7 +2801,7 @@ def chrome_css(settings, opacity, surfaces, off=False):
     if not settings["privateGlass"]:
         text += _CHROME_TINT.format(selector=_CHROME_PRIVATE_SELECTOR, a="1", **rgb_text)
         text += _chrome_split(_CHROME_PRIVATE_SELECTOR[:-len("body")], "1", rgb_text)
-    return text
+    return text + _CHROME_FULLSCREEN
 
 
 def _chrome_split(root, a, rgb_text):
@@ -2944,18 +2961,19 @@ def userjs_block(settings, opacity, off=False, profile=None):
     return userjs_block_text(userjs_prefs(settings, opacity, off, profile))
 
 
-def niri_kdl(rule_needed):
+def niri_kdl(rule_needed, xray=False):
     """Text of $XDG_CONFIG_HOME/niri/dms-browser-glass.kdl.
 
     With `rule_needed` (decided by sync: true while a running browser has
     glass loaded, or glass is active) it holds a window-rule giving the
-    APP_IDS (anchored regexp) opacity 1.0; without, only comments.
+    APP_IDS (anchored regexp) opacity 1.0, and with `xray` (lite) the xray
+    background effect; without, only comments.
     """
     head = V1_NIRI_HEADER + "\n"
     if not rule_needed:
         return head + _NIRI_NO_RULE
     app_ids = "|".join(app_id.replace(".", "\\.") for app_id in APP_IDS)
-    return head + _NIRI_RULE.format(app_ids=app_ids)
+    return head + _NIRI_RULE.format(app_ids=app_ids, effect=_NIRI_XRAY if xray else "")
 
 
 # ============================================================================
@@ -7553,7 +7571,8 @@ def _sync_niri(ctx, rule_needed):
     config_path = os.path.join(folder, NIRI_CONFIG_NAME)
     ctx["folders"].update((folder, _target_dir(out_path), _target_dir(config_path)))
     try:
-        changed = write_if_changed(out_path, niri_kdl(rule_needed), warnings) or changed
+        changed = write_if_changed(out_path, niri_kdl(rule_needed, ctx["base"]["settings"]["lite"]),
+                                   warnings) or changed
     except OSError as exc:
         warnings.append(make_warning(WARN_WRITE_FAILED, "%s not written: %s"
                                      % (NIRI_OUT_NAME, _oserror_text(exc))))
@@ -8738,7 +8757,7 @@ def niri_status(env):
     except (OSError, ValueError):
         config = None
     try:
-        rule = read_optional(os.path.join(folder, NIRI_OUT_NAME)) == niri_kdl(True)
+        rule = read_optional(os.path.join(folder, NIRI_OUT_NAME)) in (niri_kdl(True), niri_kdl(True, True))
     except (OSError, ValueError):
         rule = False
     return {"config": config is not None,
