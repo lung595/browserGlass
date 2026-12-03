@@ -646,6 +646,7 @@ const sizes = new ResizeObserver(() => {
 });
 
 function update() {
+  dirty();
   watchSheets();
   measure();
   darken();
@@ -675,6 +676,7 @@ function paint() {
   // set, not on its value, so a second pass never changes it back.
   for (let pass = 0; pass < 2 && tone !== null && root.getAttribute(TONE) !== tone; pass++) {
     root.setAttribute(TONE, tone);
+    dirty();
     unkeep();
     measure();
   }
@@ -738,6 +740,7 @@ function fetchStylesheet(url) {
     })
     .finally(() => {
       fetching--;
+      dirty();
       if (!fetching && restyleWaits) {
         restyleWaits = false;
         settle();
@@ -924,6 +927,7 @@ function darken() {
   if (darkened && (!theme || own && own !== darkMarks)) {
     darkMarks = own;
     darkened = false;
+    dirty();
     DarkReader.disable();
     frameSchemes();
     for (const el of marked("[" + CANVAS + "], [" + FILLED + "], [" + BLOCK + "], [" + UNDER + "], [" + SEAM + "]"))
@@ -945,6 +949,7 @@ function darken() {
       }
     }
     darkened = true;
+    dirty();
     darkMarks = ownDark();
     unkeep();
     markBrands();
@@ -4559,8 +4564,23 @@ function shownText(near) {
   const shown = [], looked = new Set();
   const show = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT;
   // a stack: the last walker is walked first
+  const h = window.innerHeight;
+  // shortcut: a fixed descendant inside a far static container is skipped;
+  // look inside such containers if a site shows one.
+  const far = {acceptNode(n) {
+    if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount < 4)
+      return NodeFilter.FILTER_ACCEPT;
+    const r = n.getBoundingClientRect();
+    if (!(r.height > 0) || (r.top < 2 * h && r.bottom + Math.max(0, n.scrollHeight - n.clientHeight) > -h))
+      return NodeFilter.FILTER_ACCEPT;
+    const style = getComputedStyle(n);
+    if ((style.position !== "static" && style.position !== "relative") || style.transform !== "none"
+        || n.hasAttribute(BAR) || n.querySelector("[" + BAR + "]"))
+      return NodeFilter.FILTER_ACCEPT;
+    return NodeFilter.FILTER_REJECT;
+  }};
   const walkers = [document.body, ...marked("[" + BAR + "]")]
-    .map((root) => document.createTreeWalker(root, show));
+    .map((root) => document.createTreeWalker(root, show, far));
   for (let i = 0; walkers.length && i < INK_NODES && shown.length < INK_ELEMENTS;) {
     const n = walkers[walkers.length - 1].nextNode();
     if (!n) {
@@ -4570,7 +4590,7 @@ function shownText(near) {
     if (n.nodeType === Node.ELEMENT_NODE) {
       if (n.shadowRoot) {
         shadows.add(n.shadowRoot);
-        walkers.push(document.createTreeWalker(n.shadowRoot, show));
+        walkers.push(document.createTreeWalker(n.shadowRoot, show, far));
       }
       continue;
     }
@@ -4803,14 +4823,20 @@ function behind(el, follow = true, worst = false, ink = false) {
     if (ink && a > 0 && luminance(style.backgroundColor) !== null)
       tints.push([luminance(style.backgroundColor), a]);
     const field = follow && style.position === "absolute" ? fieldUnder(p) : null;
-    if (field)
+    if (field) {
+      behindMoved = true;
       return underTints(behind(field, false, worst, ink), tints);
-    if (follow && style.position === "absolute" && layerOverPicture(p, el))
+    }
+    if (follow && style.position === "absolute" && layerOverPicture(p, el)) {
+      behindMoved = true;
       return underTints(null, tints);
+    }
     const under = follow && (style.position === "fixed" || style.position === "sticky") && !large(p)
       ? beneath(p, el) : null;
-    if (under)
+    if (under) {
+      behindMoved = true;
       return underTints(behind(under, false, worst, ink), tints);
+    }
   }
   return underTints(glassUnder(ink), tints);
 }
@@ -5130,6 +5156,37 @@ function fillOf(style) {
   return alpha(style.backgroundColor) < CLEAR || style.backgroundImage !== "none" ? null : style.backgroundColor;
 }
 
+// What a scroll alone cannot change is not judged again on its passes: a
+// text in the flow judged in this generation (inkGen, raised by every
+// change of the page, its colours, its layers or the add-on, dirty) keeps
+// its marks; text in a bar or over what moves under it (behindMoved:
+// beneath, a field, a picture) is judged on every pass; the end of a
+// scroll (scrollend) judges all again. A text whose colour is easing (a transition of
+// its colour or background) keeps its marks until the transition ends,
+// and so does all the text while the root's own background eases (the
+// glass tint after a scheme switch): judged halfway, its mark would blink.
+let inkGen = 0, inkJudgedGen = -1, behindMoved = false, easeWait = false;
+let judged = new WeakMap(), moving = new WeakSet();
+
+function dirty() {
+  inkGen++;
+}
+
+// once the transitions end, the text is judged again
+function afterEasing(anims) {
+  if (easeWait || !anims.length)
+    return;
+  easeWait = true;
+  const done = () => {
+    easeWait = false;
+    dirty();
+    ink();
+  };
+  Promise.all(anims.map((a) => a.finished)).then(done, done);
+}
+
+const EASED = /^(color|background-color|-webkit-text-fill-color)$/;
+
 function markInk() {
   const root = document.documentElement;
   if (!root || !document.body)
@@ -5145,10 +5202,27 @@ function markInk() {
     unpicture();
   unkeepChrome();
   const h = window.innerHeight;
+  const nearSeen = new WeakMap();
   const near = (el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.bottom > -h && r.top < 2 * h;
+    let value = nearSeen.get(el);
+    if (value === undefined) {
+      const r = el.getBoundingClientRect();
+      nearSeen.set(el, value = r.width > 0 && r.height > 0 && r.bottom > -h && r.top < 2 * h);
+    }
+    return value;
   };
+  const full = inkGen !== inkJudgedGen;
+  inkJudgedGen = inkGen;
+  const easing = new Set(), anims = [];
+  for (const a of document.getAnimations())
+    if (a instanceof CSSTransition && a.playState === "running" && EASED.test(a.transitionProperty)
+        && a.effect && a.effect.target) {
+      easing.add(a.effect.target);
+      anims.push(a);
+    }
+  afterEasing(anims);
+  const rootFading = !darkened && fading(root);
+  const fresh = (el) => easing.has(el) || (!full && judged.get(el) === inkGen && !moving.has(el));
   // the blocks first: the text on them is then read on the glass, after
   // the controls made see-through again
   markClears(near);
@@ -5164,8 +5238,8 @@ function markInk() {
   const held = [];
   softs = new Map();
   unfades = new Map();
-  for (const el of marked("[" + INK + "]"))
-    if (near(el)) {
+  for (const el of rootFading ? [] : marked("[" + INK + "]"))
+    if (near(el) && !fresh(el)) {
       el.style.removeProperty(SOFT_INK);
       el.style.removeProperty(UNFADE_OPACITY);
       el.removeAttribute(UNFADE);
@@ -5175,13 +5249,20 @@ function markInk() {
     }
   faces = new Map();
   const fadesSeen = new Set();
-  for (const el of texts) {
+  for (const el of rootFading ? [] : texts) {
+    if (fresh(el))
+      continue;
     const style = getComputedStyle(el);
     if (label(el, style))
       el.setAttribute(CANVAS, FILL);
     fadePseudos(el, fadesSeen);
+    behindMoved = false;
     inkText(el, style);
+    behindMoved || inBar(el) ? moving.add(el) : moving.delete(el);
+    judged.set(el, inkGen);
   }
+  if (rootFading)
+    afterEasing(root.getAnimations().filter((a) => a instanceof CSSTransition && a.playState === "running"));
   // a field's own text is no text node: the see-through fields are inked
   // too (on a bar's veil: a mega menu's search field)
   const typed = everywhere(TYPED).filter((el) => near(el)
@@ -5212,8 +5293,9 @@ function markInk() {
   inline();
   markTiles(near);
   markUninverted(near);
-  markGlyphs(near);
-  markRules(near);
+  const empty = everywhere(":empty");
+  markGlyphs(near, empty);
+  markRules(near, empty);
 }
 
 // The marks markInk sets, all taken off: on an excluded page, and at once
@@ -6218,8 +6300,7 @@ const GLYPH_BOX = 48;
 const GLYPH_ELEMENTS = 2000;
 const CONTROLS = "button, a[href], [role=button], summary, label";
 
-function markGlyphs(near) {
-  const empty = everywhere(":empty");
+function markGlyphs(near, empty) {
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     const r = el.getBoundingClientRect();
@@ -6268,13 +6349,14 @@ const RULE_THIN = 2;
 const RULE_LONG = 8;
 const RULE_READ = 1.6;
 
-function markRules(near) {
+function markRules(near, all) {
   if (!darkened) {
     for (const el of marked("[" + RULE + "]"))
       el.removeAttribute(RULE);
     return;
   }
-  const empty = everywhere(":empty:not([" + RULE + "]):not([" + GLYPH + "])");
+  // after markGlyphs: no glyph, and none marked already
+  const empty = all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH));
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     if (!MEDIA.has(el.localName) && near(el) && rule(el))
@@ -6419,6 +6501,7 @@ function quantiles(ys) {
 // listener for the document (load does not bubble, it is caught on its
 // way down), nothing watched per picture.
 function loaded(e) {
+  dirty();
   if (off === false && e.target.localName === "img")
     ink();
   else if (sheetNode(e.target))
@@ -6478,6 +6561,7 @@ function hovered(e) {
     lastHover = t;
     if (was && floats.has(was) && t.closest("[" + BAR + "]") === was)
       return;
+    dirty();
     if (floatState.next > performance.now())
       requestAnimationFrame(() => opened(t));
   }
@@ -6550,6 +6634,8 @@ function layers() {
   throttled(layerState, () => {
     scrollBars = new WeakMap();
     stackMemo = new Map();
+    // the layers or the page's colours changed: the text is judged again
+    const before = layerKey();
     try {
       frameSchemes();
       markCanvas();
@@ -6558,8 +6644,14 @@ function layers() {
     } finally {
       stackMemo = null;
     }
+    if (layerKey() !== before)
+      dirty();
     ink();
   });
+}
+
+function layerKey() {
+  return document.querySelectorAll(LAYER_MARKS).length + "|" + [...pageColors].join(",");
 }
 
 function scrollHasBar(t) {
@@ -6581,6 +6673,7 @@ const MOVES = /^(opacity|transform|translate|scale|rotate|visibility|top|bottom|
 function transitioned(e) {
   const t = e.target, root = document.documentElement;
   if (t === root || t === document.body) {
+    dirty();
     layers();
     return;
   }
@@ -6588,6 +6681,7 @@ function transitioned(e) {
     return;
   for (let el = t; el && el !== document.body && el !== root; el = up(el))
     if (el.hasAttribute(BAR) || el.hasAttribute(CANVAS) || /^(fixed|sticky)$/.test(getComputedStyle(el).position)) {
+      dirty();
       layers();
       return;
     }
@@ -6600,6 +6694,7 @@ function transitioned(e) {
 const LAYER_MARKS = "[" + CANVAS + "], [" + BAR + "], [" + FILLED + "], [" + UNDER + "]";
 
 function layersFrom(entries) {
+  dirty();
   for (const e of entries)
     if (!e.target.isConnected) {
       layerSizes.unobserve(e.target);
@@ -6660,6 +6755,7 @@ function watchLayers() {
 const bodyKids = new MutationObserver((records) => {
   if (off !== false)
     return;
+  dirty();
   carryMarks(records);
   let gone = false;
   for (const r of records) {
@@ -6704,6 +6800,7 @@ function carryMarks(records) {
       }
   if (!old)
     return;
+  dirty();
   let left = CARRY_SCAN;
   for (const r of records)
     for (const n of r.addedNodes) {
@@ -6757,6 +6854,7 @@ function settleTick(now) {
   settleFrame = 0;
   if (now - settleStart >= SETTLE_MS[settleStep]) {
     settleStep++;
+    dirty();
     if (!darkened) {
       measure();
       darken();
@@ -6836,6 +6934,7 @@ function tabShown() {
     if (pendingScheme && themeCfg && typeof themeRun === "function")
       themeRun(themeCfg, false);
     hiddenSkipped = pendingScheme = false;
+    dirty();
     update();
     timed(inkState, markInk);
   });
@@ -6847,6 +6946,7 @@ function apply(domains, dark, themes, liteFlag) {
     return;
   appliedKey = key;
   lite = liteFlag === true;
+  dirty();
   helperDark = dark === true;
   off = Array.isArray(domains) && hostExcluded(location.hostname.toLowerCase().replace(/\.$/, ""), domains);
   themeCfg = {dark: helperDark, excluded: Array.isArray(domains) ? domains : [], themes: themes || {}};
@@ -6887,6 +6987,7 @@ const observer = new MutationObserver((records) => {
   watch();
   if (records.some((r) => r.type === "childList"
       || (r.attributeName !== "style" && !r.attributeName.startsWith(OWN)))) {
+    dirty();
     measure();
     darken();
     watchLayers();
@@ -6919,6 +7020,7 @@ function recoloured() {
     return;
   recolouredFrame = requestAnimationFrame(() => {
     recolouredFrame = 0;
+    dirty();
     measure();
     darken();
     paint();
@@ -6987,6 +7089,7 @@ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () 
     pendingScheme = true;
     return;
   }
+  dirty();
   if (themeCfg && typeof themeRun === "function")
     themeRun(themeCfg, false);
   update();
@@ -7001,8 +7104,23 @@ document.addEventListener("transitionend", transitioned, {capture: true, passive
 document.addEventListener("load", loaded, {capture: true, passive: true});
 for (const type of ["pointerover", "focusin"])
   document.addEventListener(type, hovered, {capture: true, passive: true});
-for (const type of ["scrollend", "resize", "load"])
-  window.addEventListener(type, layers, {passive: true});
+for (const type of ["resize", "load"])
+  window.addEventListener(type, () => {
+    dirty();
+    layers();
+  }, {passive: true});
+// A scroll at rest judges all the text again: SCROLL_REST_MS after the last
+// scrollend (a scroll by steps, keys or a script, ends after each step).
+const SCROLL_REST_MS = 150;
+let scrollRest = 0;
+window.addEventListener("scrollend", () => {
+  clearTimeout(scrollRest);
+  scrollRest = setTimeout(() => {
+    scrollRest = 0;
+    dirty();
+    layers();
+  }, SCROLL_REST_MS);
+}, {passive: true});
 for (const type of ["click", "submit"])
   document.addEventListener(type, armSettle, {capture: true, passive: true});
 for (const type of ["popstate", "hashchange", "load"])

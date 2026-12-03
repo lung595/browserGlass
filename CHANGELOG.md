@@ -11,10 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - A toast or tooltip added to the page no longer runs the full layer pass again: only its text is judged. Each part of the page is watched once instead of all again on each change.
 - The Dark Reader engine loads only on pages it darkens (the add-on injects it when a light page is about to be darkened), and a theme switch no longer wakes background tabs: they follow it once shown.
 - **Smoother scrolling on slow computers**: the page passes space themselves by how long they take (a third of the time at most), with timers instead of checks on every frame. A click that changes nothing, a carousel scrolling itself or a card's animation no longer re-runs them, and a hover menu gets its veil in its first frame.
+- **Less work while scrolling**: text already judged is not judged again on each scroll pass, and nothing is rewritten when nothing changed (only text in a bar or over what moves under it is); all the text is judged again once the scroll rests. A deep page skips the sections far from the window.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
 
 ### Fixed
 
+- **Text deep in very long pages gets its ink**, and **no ink blink while a page's colours fade**: a text whose colour eases keeps its mark until the transition ends.
 - **A tab opened in the background looks the same as one opened in front** (dark pages): its layers are judged once it is shown, not against the dark fallback Dark Reader shows in a hidden tab.
 - **Pages darkened before start sooner on the next visit**: the add-on remembers, per site, whether the page's own dark theme did it, so a later visit darkens at once with no second full-page restyle. The add-on keeps it for a week, 300 sites at most, never for a private tab, and forgets it when the darkening is switched off.
 - **No more opaque flash when a single-page app swaps its view** (with Live control): the new view keeps the glass and veils of the one it replaces until the next pass judges it.

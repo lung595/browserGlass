@@ -282,9 +282,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('ask({type: "verdict", native: nativeVerdict})', js)
         self.assertIn('ask({type: "darkreader"})', js)
         # timers: the judgment of a theme written early (theme.js), the
-        # pass gap (throttled), the late hover pass, the settle steps and
-        # the end of a click's watch (armSettle)
-        self.assertEqual(js.count("setTimeout"), 5)
+        # pass gap (throttled), the late hover pass, the settle steps,
+        # the end of a click's watch (armSettle) and a scroll at rest
+        self.assertEqual(js.count("setTimeout"), 6)
         self.assertIn("if (typeof themeState !== \"undefined\" && themeState.early)\n"
                       "    setTimeout(update, THEME_JUDGE_MS + 50);", js)
         self.assertNotIn("setInterval", js)
@@ -460,7 +460,8 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("const SETTLE_MS = [100, 500, 1500, 3000];", watch)
         for line in ('document.addEventListener("scroll", scrolled, {capture: true, passive: true});',
                      'document.addEventListener("transitionend", transitioned, {capture: true, passive: true});',
-                     'for (const type of ["scrollend", "resize", "load"])',
+                     'for (const type of ["resize", "load"])',
+                     'window.addEventListener("scrollend", () => {',
                      'for (const type of ["click", "submit"])',
                      'for (const type of ["popstate", "hashchange", "load"])'):
             self.assertIn(line, js)
@@ -690,7 +691,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("removeAttribute(INK)", mark)
         self.assertIn("contrast(fg, bg) < INK_RATIO", mark)
         self.assertIn("const texts = shownText(near);", mark)
-        self.assertIn("for (const el of texts)", mark)
+        self.assertIn("for (const el of rootFading ? [] : texts) {\n    if (fresh(el))\n      continue;", mark)
+        # a scroll alone judges again only text in a bar or over what moves
+        self.assertIn("const fresh = (el) => easing.has(el) || (!full && judged.get(el) === inkGen && !moving.has(el));", mark)
+        self.assertIn("behindMoved || inBar(el) ? moving.add(el) : moving.delete(el);", mark)
+        self.assertIn("for (const el of rootFading ? [] : marked(\"[\" + INK + \"]\"))\n    if (near(el) && !fresh(el)) {", mark)
         # the text near the window: blank nodes, and text hidden or far
         # away, do not count against the elements read
         shown = js[js.index("function shownText("):js.index("function contrast(")]
@@ -799,9 +804,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("::after { background-color: currentcolor !important; }", layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(GLYPH)", ink)
-        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(near);"))
+        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(near, empty);"))
         mark = js[js.index("function markGlyphs("):js.index("function sample(")]
-        for part in ('everywhere(":empty")',
+        # the :empty elements, read once for the glyphs and the rules
+        self.assertIn('const empty = everywhere(":empty");', ink)
+        for part in ("for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {",
                      "r.width > GLYPH_BOX || r.height > GLYPH_BOX",
                      "!el.closest(CONTROLS)",
                      "Math.min(w, h) > THIN || Math.max(w, h) > GLYPH_BOX",
@@ -821,10 +828,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                       % (bg.ATTR_RULE, bg.RULE_OPACITY), layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(RULE)", ink)
-        self.assertLess(ink.index("markGlyphs(near);"), ink.index("markRules(near);"))
+        self.assertLess(ink.index("markGlyphs(near, empty);"), ink.index("markRules(near, empty);"))
         mark = js[js.index("function markRules("):js.index("function sample(")]
         for part in ("if (!darkened) {",
-                     ':empty:not([" + RULE + "]):not([" + GLYPH + "])',
+                     "all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH))",
                      "Math.min(r.width, r.height) > RULE_THIN || Math.max(r.width, r.height) < RULE_LONG",
                      "chroma(paint) >= MONO_CHROMA",
                      "behind(el.parentElement || document.documentElement)",
@@ -1054,16 +1061,16 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('return tone === "light" && isLight(style.backgroundColor) === false', js)
         shown = js[js.index("function shownText("):js.index("function contrast(")]
         self.assertIn("shadows.add(n.shadowRoot);", shown)
-        self.assertIn("walkers.push(document.createTreeWalker(n.shadowRoot, show));", shown)
+        self.assertIn("walkers.push(document.createTreeWalker(n.shadowRoot, show, far));", shown)
         self.assertIn("return el.assignedSlot || el.parentElement || (el.parentNode && el.parentNode.host) || null;", js)
         self.assertIn('for (const el of marked("[" + CANVAS + "], [" + FILLED + "], [" + BLOCK + "], [" + UNDER + "], [" + SEAM + "]"))',
                       js[js.index("function darken()"):js.index("function frameSchemes()")])
         # judged again once the tone changes (a page measured dark while it
         # loads) or the page is darkened
         self.assertIn('for (const el of marked("[" + KEPT + "]"))\n    el.removeAttribute(KEPT);', keep)
-        self.assertIn("root.setAttribute(TONE, tone);\n    unkeep();",
+        self.assertIn("root.setAttribute(TONE, tone);\n    dirty();\n    unkeep();",
                       js[js.index("function paint()"):js.index("function paint()") + 2000])
-        self.assertIn("darkened = true;\n    darkMarks = ownDark();\n    unkeep();",
+        self.assertIn("darkened = true;\n    dirty();\n    darkMarks = ownDark();\n    unkeep();",
                       js[js.index("function darken()"):js.index("function frameSchemes()")])
         # a page layer off the tone's side and shorter than the page is a
         # section of the site's own (a dark section that made the layer of
