@@ -303,6 +303,8 @@ function launcherText(key) {
         return "Opacity %1%, forced";
     case "opacityDms":
         return "Opacity %1%, from the DMS window rules";
+    case "opacityOwn":
+        return "Opacity %1% (Browser Glass default)";
     case "restart":
         return "Restart %1 to see the change";
     case "sync":
@@ -969,7 +971,12 @@ function statusParts(state) {
     var reason = glass ? String(glass.reason || "") : String(sync.reason || "");
     var parts = [[s.glassActive === true ? launcherText("isOn") : Logic.reasonText(reason), ""]];
     if (glass && typeof glass.opacity === "number") {
-        var source = glass.opacity_source === "override" ? "opacityOverride" : (glass.opacity_source === "forced" ? "opacityForced" : "opacityDms");
+        var sources = {
+            "override": "opacityOverride",
+            "forced": "opacityForced",
+            "default": "opacityOwn"
+        };
+        var source = sources[glass.opacity_source] || "opacityDms";
         parts.push([launcherText(source), String(Math.round(glass.opacity * 100))]);
     }
     var restart = (status && Array.isArray(status.browsers) ? status.browsers : []).filter(function (b) {
@@ -1013,11 +1020,12 @@ function commandItems(cmds, state) {
                 item.id += ":default";
                 item.name = launcherText("opacityDefault");
                 item.bgValue = "default";
-                // What it gives, when the status knows DMS's opacity
+                // What it gives, when the status knows DMS's opacity: at
+                // 100% (opaque DMS windows) the plugin's own opacity
                 var dms = dmsOpacity(s);
-                item.comment = launcherText(dms === null ? "opacityNow" : "opacityDms");
+                item.comment = launcherText(dms === null ? "opacityNow" : (dms >= 100 ? "opacityOwn" : "opacityDms"));
                 if (dms !== null)
-                    item.commentArg = String(dms);
+                    item.commentArg = String(dms >= 100 ? Math.round(Logic.opacityFraction(s.opacity) * 100) : dms);
             } else if (value === null) {
                 item.comment = launcherText("opacityHint");
             } else {

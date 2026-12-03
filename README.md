@@ -23,7 +23,7 @@ Opacity, blur and colours follow DMS, light or dark.
 | Python 3 | 3.9 or newer, standard library only | Everything (the plugin's helper script) |
 | DMS blur | **Settings → Interface style → Background blur** on | The glass itself: with blur off, Browser Glass stays off |
 
-The glass uses the opacity of your DMS window rules (**Settings → Applications → Window rules**, the first rule with no match that sets an opacity), or your own value from the plugin settings. At 100% there is nothing to see through, so Browser Glass stays off.
+The glass uses the opacity of your DMS window rules (**Settings → Applications → Window rules**, the first rule with no match that sets an opacity), or your own value from the plugin settings. At 100% (DMS's default) Browser Glass uses its own opacity, 85%, which you can change; set the plugin's own opacity to 100% to turn the glass off.
 
 ### 1. Install
 
@@ -329,7 +329,7 @@ Turn on **Settings → Interface style → Background blur**. Without blur, glas
 <details>
 <summary><b>The status says <i>Window opacity is 100%</i></b></summary>
 
-Your DMS window rules give windows an opacity of 1 (or none at all). Set an opacity below 100% in **Settings → Applications → Window rules**, or turn on **Override** in the Browser Glass settings and pick a **Browser opacity**.
+The opacity in use is 100%: **Override** is on with a **Browser opacity** of 100%, or the command line forced it. Pick a lower **Browser opacity**, or turn **Override** off to follow DMS (or Browser Glass's own 85% while DMS windows are opaque).
 </details>
 
 <details>

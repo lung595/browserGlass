@@ -628,5 +628,14 @@
   },
   "Automatic: lite mode is off for this computer": {
     "Automatic: lite mode is off for this computer": "Automatique : le mode léger est désactivé pour cet ordinateur"
+  },
+  "Opacity %1% (Browser Glass default)": {
+    "Opacity %1% (Browser Glass default)": "Opacité %1 % (par défaut de Browser Glass)"
+  },
+  "%1%, Browser Glass default": {
+    "%1%, Browser Glass default": "%1 %, par défaut de Browser Glass"
+  },
+  "Opacity %1%, Browser Glass's default (DMS windows are opaque)": {
+    "Opacity %1%, Browser Glass's default (DMS windows are opaque)": "Opacité %1 %, celle de Browser Glass par défaut (les fenêtres DMS sont opaques)"
   }
 }

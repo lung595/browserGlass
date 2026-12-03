@@ -396,6 +396,21 @@ Item {
                 t.check("DMS opacity while overridden: both values", control("dmsOpacity").text, "DMS window opacity: 85%, the glass uses 70%");
                 t.ok("Zen warning raised", root.page.zenWarning);
                 t.check("override opacity line", control("statusOpacity").text, "Opacity 70%, set by the override");
+                setGlass({
+                    "opacity": 0.85,
+                    "opacity_source": "default",
+                    "dms_opacity": 1
+                });
+                t.check("DMS windows opaque: the plugin's own opacity", [control("statusOpacity").text, control("dmsOpacity").text], ["Opacity 85%, Browser Glass's default (DMS windows are opaque)", "DMS window opacity: 100%, the glass uses 85%"]);
+                setGlass({
+                    "opacity": 0.7,
+                    "opacity_source": "override"
+                }, [{
+                        "code": "zen_transparency_mod",
+                        "message": "x",
+                        "family": "zen",
+                        "profile": "p"
+                    }]);
                 t.check("the warning says what it means, for which browser", findAll(control("statusBlock"), "statusWarning", []).map(i => i.text), ["Zen: Zen transparency mod detected: it may stack with Browser Glass"]);
                 setGlass({
                     "opacity": 0.7,
