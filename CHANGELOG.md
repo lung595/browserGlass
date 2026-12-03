@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Lite mode**, for older computers. The bars Browser Glass veils (with Live control) are a denser colour of the DMS surface, without the blur and the veil drawn under them, which cost the most to draw on a computer without a fast graphics card. The mode is also sent to the companion add-on with the excluded sites, so it can skip its costliest work.
+
 ### Fixed
 
 - **No more white flash when a page loads or the theme switches.** The site styles faded the page's background, borders and shadows over half a second each time the add-on set a page's tone, marked a bar or the theme changed, so a light page under a dark theme showed white before the glass. These background-only fades are left out of the stylesheet (the site styles' other transitions, hover effects and the like, stay), and the light or dark tint of a page now appears at once, with the browser's own.

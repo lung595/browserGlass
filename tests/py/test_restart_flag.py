@@ -77,7 +77,7 @@ class RestartCase(unittest.TestCase):
 
     def sync(self, *extra, acked=(), **over):
         """sync in-process; the fake host acknowledges for the pids `acked`."""
-        def fake_push(env, domains, darken=False):
+        def fake_push(env, domains, darken=False, lite=False):
             self.pushes.append(list(domains))
             return len(acked), frozenset(acked)
 
@@ -352,7 +352,7 @@ class LiveTest(RestartCase):
         holder = self.browser(FF)
         pid = holder.child.pid
 
-        def editing_push(env, domains, darken=False):
+        def editing_push(env, domains, darken=False, lite=False):
             self.edit_later(FF + "/chrome/userChrome.css", "#nav-bar { color: red; }\n")
             return 1, frozenset({pid})
 
@@ -485,15 +485,15 @@ class LiveTest(RestartCase):
         pid = holder.child.pid
 
         def raising(exc):
-            def push(env, domains, darken=False):
+            def push(env, domains, darken=False, lite=False):
                 raise exc
             return push
 
         pushes = [raising(OSError("no socket")), raising(TypeError("bad reply")),
-                  raising(KeyError("ack")), lambda env, domains, darken=False: None,
-                  lambda env, domains, darken=False: 1,
-                  lambda env, domains, darken=False: (1, None),
-                  lambda env, domains, darken=False: (1, 2, 3)]
+                  raising(KeyError("ack")), lambda env, domains, darken=False, lite=False: None,
+                  lambda env, domains, darken=False, lite=False: 1,
+                  lambda env, domains, darken=False, lite=False: (1, None),
+                  lambda env, domains, darken=False, lite=False: (1, 2, 3)]
         for number, push in enumerate(pushes):
             with self.subTest(number=number):
                 excluded = ["n%d.example.org" % number]
@@ -508,7 +508,7 @@ class LiveTest(RestartCase):
                 self.assertEqual(doc["running_changed"], [self.pid(FF)])
         self.assertEqual(bg._live_push_safe(self.fh.env(), []), (0, frozenset()))
         # An unusable count with usable acks: only the pids count.
-        with mock.patch.object(bg, "live_push", lambda env, domains, darken=False: ("1", [pid, True, "7"])):
+        with mock.patch.object(bg, "live_push", lambda env, domains, darken=False, lite=False: ("1", [pid, True, "7"])):
             self.assertEqual(bg._live_push_safe(self.fh.env(), []), (1, frozenset({pid})))
 
     def test_unsaved_state_is_no_live_change(self):

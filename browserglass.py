@@ -484,6 +484,7 @@ SETTINGS_DEFAULTS = collections.OrderedDict([
     ("privateGlass", True),
     ("liveControl", False),
     ("darkPages", True),
+    ("lite", False),
 ])
 # The largest `sync --settings-file` the script reads (bytes)
 SETTINGS_FILE_MAX = 4 * 1024 * 1024
@@ -2045,6 +2046,8 @@ _CONTENT_DARKEN = (
 # Two ids in :not() outweigh the selectors of the generic and site styles
 # (user !important rules too, so specificity decides).
 NAV_BAR_OPACITY = 0.65
+# lite: no blur and no veil, so a denser bar keeps the text behind it unreadable
+NAV_BAR_LITE_OPACITY = 0.9
 SCROLL_THUMB_OPACITY = 0.4
 BLOCK_VEIL_OPACITY = 0.35
 RULE_OPACITY = 0.25
@@ -2165,7 +2168,7 @@ _CONTENT_LAYERS = (
     " min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;"
     " transform: none !important; opacity: 1 !important;"
     " border-radius: inherit !important; background: none !important;"
-    " backdrop-filter: " + NAV_BAR_BLUR + " !important; }}\n"
+    " backdrop-filter: {blur} !important; }}\n"
     + "  " + _FLAT_SELECTOR + "::before {{ content: none !important; }}\n"
     # a flat bar has no ::before to hold: no stacking context of its own,
     # or its fixed sheets and menus (IKEA's, at 400) would paint under the
@@ -2176,7 +2179,7 @@ _CONTENT_LAYERS = (
     # a tucked bar's clip-path would make it the Backdrop Root of its
     # ::before: its blur on the bar itself
     # (bars only: a row tucked under a bar, such as a full-window scrim, no blur)
-    + "  " + _TUCK_BAR_SELECTOR + " {{ backdrop-filter: " + NAV_BAR_BLUR + " !important; }}\n"
+    + "  " + _TUCK_BAR_SELECTOR + " {{ backdrop-filter: {blur} !important; }}\n"
     + "  " + _TUCK_BAR_SELECTOR + "::before {{ backdrop-filter: none !important; }}\n"
     "  :root {{ " + NAV_BAR_VAR + ": rgba({dark}, {nav}); }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
@@ -2832,15 +2835,18 @@ def content_css(settings, opacity, sites_css="", off=False, surfaces=None, sites
     surfaces = surfaces if isinstance(surfaces, dict) else {}
     rgb = {mode: "%d, %d, %d" % surface_rgb(surfaces.get(mode), mode) for mode in MODES}
     bar = format_number(SITES_BAR_OPACITY)
+    lite = settings["lite"]
+    nav = format_number(NAV_BAR_LITE_OPACITY if lite else NAV_BAR_OPACITY)
     if sites_css and sites_css.strip():
-        parts.append(_content_block("https?://.*", _CONTENT_BAR_VAR.format(a=bar, nav=format_number(NAV_BAR_OPACITY), **rgb), gate))
+        parts.append(_content_block("https?://.*", _CONTENT_BAR_VAR.format(a=bar, nav=nav, **rgb), gate))
         parts.append(sites_css if sites_css.endswith("\n") else sites_css + "\n")
     if gate:
         # one block for every page: ATTR_TONE comes with the add-on, which
         # also sets ATTR_OFF on an excluded page (see "live gating")
         parts.append(_content_block("https?://.*", _CONTENT_TONE.format(
             a=format_number(SITES_TONE_OPACITY), bar=bar, **rgb), gate))
-        parts.append(_content_block("https?://.*", _CONTENT_LAYERS.format(nav=format_number(NAV_BAR_OPACITY), **rgb)
+        parts.append(_content_block("https?://.*", _CONTENT_LAYERS.format(
+            nav=nav, blur="none" if lite else NAV_BAR_BLUR, **rgb)
                                     + _CONTENT_TINT.format(a=format_number(_clamp01(opacity))), gate))
         if settings["darkPages"]:
             hexes = {mode + "_hex": "#%02x%02x%02x" % surface_rgb(surfaces.get(mode), mode)
@@ -4901,7 +4907,7 @@ def host_wrapper_text(plugin_dir):
 # (its pid, the host's parent):
 #   host-<pid>.sock    the host listens there: a sync (live_push) connects,
 #                      sends one line {"excluded": [domain...], "darken":
-#                      bool} and reads back {"acked": seq} once the add-on
+#                      bool, "lite": bool} and reads back {"acked": seq} once the add-on
 #                      has applied it
 #   active-<pid>.json  {"version": 1, "browser_pid", "host", "domain",
 #                      "title_hash", "ts"}: the site of the browser's focused
@@ -4913,7 +4919,7 @@ def host_wrapper_text(plugin_dir):
 # A host removes its own files when the browser closes (EOF on stdin), and
 # exits quietly when the folder disappears (uninstall).
 #
-# The add-on gets {"type": "excluded", "seq", "domains", "darken", "themes"}: the
+# The add-on gets {"type": "excluded", "seq", "domains", "darken", "lite", "themes"}: the
 # excluded sites and the darken flag of the last sync (live_darken():
 # darkPages, only when the style file holds the darkening colours; false
 # before any sync). darken is the one switch of the darkening: the colour
@@ -4924,6 +4930,8 @@ def host_wrapper_text(plugin_dir):
 # reads its absence as false. "themes" (themes_load(): the generic rule and
 # the per-site recipes of data/themes.json, {} without the file) was added
 # the same way: an add-on that does not know it ignores it.
+# "lite" (the lite setting as the daemon resolved it: skip the costliest
+# optional passes) too, false when absent or not a boolean.
 
 NM_PROTO = 1
 NM_MAX_MESSAGE = 1024 * 1024   # larger incoming frame: the host exits
@@ -5073,6 +5081,7 @@ class _NativeHost:
         self.applied = 0
         self.current = []
         self.darken = False
+        self.lite = False
         self.outdated = False
         self.done = False
         self.psl = None
@@ -5185,30 +5194,33 @@ class _NativeHost:
     def send(self, doc):
         nm_write(self.stdout, doc)
 
-    def send_list(self, domains, darken):
-        """Send the exclusion list `domains` and the darkPages flag
-        `darken` (True only for True), with the site theme recipes
+    def send_list(self, domains, darken, lite=False):
+        """Send the exclusion list `domains`, the darkPages flag `darken`
+        and the lite flag `lite` (True only for True), with the site theme recipes
         (themes_load(), read again when data/themes.json changes); returns
         its seq."""
         self.current = domains
         self.darken = darken is True
+        self.lite = lite is True
         self.seq += 1
         self.send({"type": "excluded", "seq": self.seq, "domains": domains, "darken": self.darken,
+                   "lite": self.lite,
                    "themes": themes_load(self.data_dir) if self.data_dir else {}})
         return self.seq
 
     def startup_list(self):
-        """(exclusion list, darken flag) of the last full sync (state.json,
-        read without the lock: sync saves it before it pushes); ([], False)
-        before any sync."""
+        """(exclusion list, darken flag, lite flag) of the last full sync
+        (state.json, read without the lock: sync saves it before it
+        pushes); ([], False, False) before any sync."""
         try:
             state, _ = state_load(state_dir(self.env), [])
         except Exception:  # unreadable or newer: no list yet
-            return [], False
+            return [], False, False
         last = state.get("last_sync")
         if not last:
-            return [], False
-        return live_domains(last["settings"].get("excluded")), last.get("darken") is True
+            return [], False, False
+        return (live_domains(last["settings"].get("excluded")), last.get("darken") is True,
+                last["settings"].get("lite") is True)
 
     def domain_of(self, host):
         """registrable_domain() of `host`; the host itself when the public
@@ -5233,7 +5245,7 @@ class _NativeHost:
                 self.write_runtime("active", {"version": 1, "browser_pid": self.bpid,
                                               "outdated": True, "ts": time.time()})
             else:
-                self.send_list(self.current, self.darken)
+                self.send_list(self.current, self.darken, self.lite)
         elif self.outdated:
             return  # another protocol: nothing else is understood
         elif kind == "active":
@@ -5289,9 +5301,10 @@ class _NativeHost:
                 return
             if not isinstance(doc, dict) or not isinstance(doc.get("excluded"), list):
                 return
-            # darken: a boolean only, anything else (or none, an older
-            # sync) is false
-            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True)
+            # darken, lite: booleans only, anything else (or none, an
+            # older sync) is false
+            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True,
+                                 doc.get("lite") is True)
             if not self.wait_applied(seq):
                 return
             self.write_runtime("ack", {"seq": seq, "ts": time.time()})
@@ -5313,7 +5326,7 @@ class _NativeHost:
         # Read after the socket is bound: a sync that pushes before the bind
         # saved its list to state.json first, one that pushes after it
         # reaches the socket.
-        self.current, self.darken = self.startup_list()
+        self.current, self.darken, self.lite = self.startup_list()
         self.send({"type": "hello", "proto": NM_PROTO})
         while not self.done:
             fds = [self.stdin] + ([self.listener] if self.listener is not None else [])
@@ -6592,8 +6605,9 @@ def _read_profile_texts(path):
 _INSTANCE_KEY = re.compile(r"([0-9]{1,10}):[0-9]+")
 
 
-def live_push(env, domains, darken=False):
-    """Send the exclusion list `domains` and the darkPages flag `darken` to
+def live_push(env, domains, darken=False, lite=False):
+    """Send the exclusion list `domains`, the darkPages flag `darken` and
+    the lite flag `lite` to
     the native hosts of the running browsers. Returns (delivered, acked):
     the number of hosts the list was sent to, and the frozenset of browser
     pids whose host acknowledged that the list is applied.
@@ -6621,7 +6635,8 @@ def live_push(env, domains, darken=False):
     if not pids:
         return 0, frozenset()
     import select
-    line = (json.dumps({"excluded": list(domains), "darken": darken is True}) + "\n").encode("ascii")
+    line = (json.dumps({"excluded": list(domains), "darken": darken is True, "lite": lite is True})
+            + "\n").encode("ascii")
     waiting = {}
     acked = set()
     try:
@@ -6674,12 +6689,12 @@ def live_push(env, domains, darken=False):
     return delivered, frozenset(acked)
 
 
-def _live_push_safe(env, domains, darken=False):
+def _live_push_safe(env, domains, darken=False, lite=False):
     """live_push() as (delivered, acked pids), where any failure or unusable
     result counts as nothing delivered: the push is best effort, and sync
     must still save its state after it."""
     try:
-        delivered, acked = live_push(env, list(domains), darken is True)
+        delivered, acked = live_push(env, list(domains), darken is True, lite is True)
         acked = frozenset(pid for pid in acked if isinstance(pid, int) and not isinstance(pid, bool))
         if not isinstance(delivered, int) or isinstance(delivered, bool):
             delivered = 0
@@ -7765,7 +7780,7 @@ def cmd_sync(args, env):
             # first list from state.json once its socket is bound, so it
             # gets this list either way (a failure is reported below).
             state_save(sdir, state, [])
-            delivered, acked = _live_push_safe(env, settings["excluded"], darken)
+            delivered, acked = _live_push_safe(env, settings["excluded"], darken, settings["lite"])
         _live_update(ctx, acked)
         saved = state_save(sdir, state, warnings)
         if saved:

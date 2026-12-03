@@ -616,11 +616,31 @@ class LayersTest(unittest.TestCase):
     NAV_BAR_OPACITY, blurred (by the page's tone, else the theme), over the
     generic style's transparency (which reaches (1,1,2) with ids)."""
 
+    def test_lite(self):
+        # lite: no blur and no veil on the bars (their ::before, a tucked
+        # bar), a denser bar instead; everything else as without lite
+        sites = bg.Sites({"a.test.css": {"glass": "body { color: red; }"}}, {})
+        css = bg._render_content(settings(liveControl=True, lite=True), 0.8, sites, False, None)
+        full = bg._render_content(settings(liveControl=True), 0.8, sites, False, None)
+        bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
+        tuck = "[%s][%s]:not(#browserglass-a):not(#browserglass-b)" % (bg.ATTR_BAR, bg.ATTR_TUCK)
+        self.assertNotIn('url("#browserglass-veil")', css)
+        self.assertNotIn("backdrop-filter: blur(", css)
+        self.assertIn("backdrop-filter: none !important; }", css[css.index(bar + ":where(&,& *)::before"):])
+        self.assertIn("%s:where(&,& *) { backdrop-filter: none !important; }" % tuck, css)
+        self.assertIn("isolation: isolate !important;", css)
+        dark = "%d, %d, %d" % bg.surface_rgb(None, "dark")
+        self.assertIn("--browserglass-nav: rgba(%s, 0.9);" % dark, css)
+        self.assertNotIn(", 0.65);", css)
+        self.assertEqual(css.replace(", 0.9);", ", 0.65);").replace("none !important; }", "X"),
+                         full.replace("%s !important; }" % bg.NAV_BAR_BLUR, "X").replace(
+                             "none !important; }", "X"))
+
     def test_block(self):
         css = bg._render_content(settings(liveControl=True, darkPages=False), 0.8, None, False, None)
         rgb = {mode: "%d, %d, %d" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         block = bg._content_block("https?://.*", bg._CONTENT_LAYERS.format(
-            nav="0.65", **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
+            nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
         self.assertEqual(css.count(block), 1)
         bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
         self.assertIn("[%s]:where(&,& *) { background-color: transparent !important; }"
@@ -675,7 +695,7 @@ class ContentTest(unittest.TestCase):
         tint = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                 % bg._CONTENT_TONE.format(a="0.88", bar="0.8", **rgb))
         bars = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
-                % (bg._CONTENT_LAYERS.format(nav="0.65", **rgb) + bg._CONTENT_TINT.format(a="0.8")))
+                % (bg._CONTENT_LAYERS.format(nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8")))
         hexes = {mode + "_hex": "#%02x%02x%02x" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         darken = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                   % bg._CONTENT_DARKEN.format(**hexes))
