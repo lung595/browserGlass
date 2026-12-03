@@ -89,6 +89,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         # The npm build of Dark Reader, unmodified, with its MIT licence.
         js = read("vendor/darkreader.js")
         self.assertTrue(js.startswith("/**\n * Dark Reader v4.9.135\n * https://darkreader.org/\n"))
+        # the add-on's patches of the engine (CONTRIBUTING.md lists them)
+        self.assertEqual(js.count("// browserglass patch:"), 2)
+        self.assertIn("image.close();", js)
         self.assertIn("exports.enable = enable;", js)
         self.assertIn("exports.setFetchMethod = setFetchMethod;", js)
         lic = read("vendor/darkreader-LICENSE.txt")
@@ -215,7 +218,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("seen < BOARD_COVER * w * h", board)
         self.assertIn('getComputedStyle(c).filter !== "none"', board)
         self.assertIn("s && s.clear <= BOARD_CLEAR", board)
-        self.assertIn('s.inks[INK_STEPS / 2] > 0.179 ? "light" : "dark"', board)
+        # read again once BOARD_MS old, near mid-grey kept on its side
+        self.assertIn(": y > 0.179 ? \"light\" : \"dark\";", board)
+        self.assertIn("(was.tone === \"dark\" ? (y > BOARD_LIGHT ? \"light\" : \"dark\") : (y < BOARD_DARK ? \"dark\" : \"light\"))", board)
+        self.assertIn("performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS)", board)
         self.assertIn("&& !unseen(p)", measure)
         hidden = js[js.index("function unseen("):js.index("function measure()")]
         self.assertIn("style.overflow !== \"visible\"", hidden)
@@ -1211,8 +1217,13 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ("if (samples.size >= SAMPLES_MAX)",
                      # drawn SAMPLE_SIDE px long, a small icon larger
                      "const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);",
-                     # another origin: an anonymous copy, read if allowed
-                     'copy.crossOrigin = "anonymous";',
+                     # another origin: a CORS copy with the page's credentials
+                     # (the same request, from the cache), read if allowed;
+                     # none with lite, nor for a JPEG on a page not darkened
+                     'copy.crossOrigin = "use-credentials";',
+                     "if (lite || (!darkened && /\\.jpe?g$/i.test(new URL(src, location.href).pathname)))",
+                     "copy.decode().then(() => {",
+                     "samples.delete(samples.keys().next().value);",
                      "samples.set(src, s && {...s, far: true});"):
             self.assertIn(part, pixels)
         # an inline icon in its text colour is read as text is

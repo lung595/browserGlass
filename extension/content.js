@@ -431,8 +431,18 @@ function unseen(el) {
 const BOARD_COVER = 0.8;
 const BOARD_CLEAR = 0.1;
 
+// A board's tone is read again once BOARD_MS old (three times that with
+// lite), at once when its size or the page's classes change, and on the
+// first settle step; near mid-grey it keeps its side until the median
+// passes BOARD_LIGHT or BOARD_DARK (no flip on each redraw).
+const BOARD_MS = 400;
+const BOARD_LIGHT = 0.20;
+const BOARD_DARK = 0.16;
+const boards = new WeakMap();
+
 function boardTone() {
   const w = window.innerWidth, h = window.innerHeight;
+  const key = document.documentElement.className + "|" + document.body.className;
   for (const c of document.body.getElementsByTagName("canvas")) {
     const r = c.getBoundingClientRect();
     const seen = Math.max(0, Math.min(r.right, w) - Math.max(r.left, 0))
@@ -440,9 +450,20 @@ function boardTone() {
     if (seen < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
         || !c.checkVisibility({visibilityProperty: true, opacityProperty: true}))
       continue;
+    const was = boards.get(c);
+    const same = was && was.w === c.width && was.h === c.height && was.key === key;
+    if (same && settleStep !== 1 && performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS))
+      return was.tone;
     const s = pixels(c, r);
-    if (s && s.clear <= BOARD_CLEAR)
-      return s.inks[INK_STEPS / 2] > 0.179 ? "light" : "dark";
+    if (s && s.clear <= BOARD_CLEAR) {
+      const y = s.inks[INK_STEPS / 2];
+      const tone = same && was.tone
+        ? (was.tone === "dark" ? (y > BOARD_LIGHT ? "light" : "dark") : (y < BOARD_DARK ? "dark" : "light"))
+        : y > 0.179 ? "light" : "dark";
+      boards.set(c, {w: c.width, h: c.height, at: performance.now(), tone, key});
+      return tone;
+    }
+    boards.delete(c);
   }
   return null;
 }
@@ -747,10 +768,15 @@ let fetching = 0;
 
 function fetchStylesheet(url) {
   fetching++;
-  return fetch(url, {credentials: "omit", cache: "force-cache", referrerPolicy: "no-referrer"})
+  // a body that is no stylesheet is not downloaded
+  const controller = new AbortController();
+  return fetch(url, {credentials: "omit", cache: "force-cache", referrerPolicy: "no-referrer",
+    signal: controller.signal})
     .then((r) => {
-      if (!r.ok || !/^text\/css\b/i.test(r.headers.get("Content-Type") || ""))
+      if (!r.ok || !/^text\/css\b/i.test(r.headers.get("Content-Type") || "")) {
+        controller.abort();
         throw new Error("not a stylesheet");
+      }
       return r.text().then((text) => new Response(text, {headers: r.headers}));
     })
     .finally(() => {
@@ -6421,7 +6447,14 @@ function sample(img, r = img.getBoundingClientRect()) {
   if (!img.complete)
     return null;
   if (samples.size >= SAMPLES_MAX)
-    samples.clear();
+    samples.delete(samples.keys().next().value);
+  // a picture of another origin loaded without CORS taints the canvas:
+  // not drawn for nothing (the copy is read instead)
+  if (!img.crossOrigin && !/^(data|blob):/.test(src) && new URL(src, location.href).origin !== location.origin) {
+    samples.set(src, null);
+    borrow(src, r);
+    return null;
+  }
   try {
     samples.set(src, pixels(img, r));
   } catch (e) {
@@ -6440,7 +6473,7 @@ const backImages = new Map();
 function backImage(src) {
   if (!backImages.has(src)) {
     if (backImages.size >= SAMPLES_MAX)
-      backImages.clear();
+      backImages.delete(backImages.keys().next().value);
     const img = new Image();
     img.onload = () => ink();
     img.src = src;
@@ -6449,10 +6482,18 @@ function backImage(src) {
   return backImages.get(src);
 }
 
+// The copy of a picture of another origin, loaded with CORS. With its
+// credentials, as the page's own load: the same request, served from the
+// cache, not downloaded a second time. Decoded off the main thread. Not
+// with lite, and not for a JPEG on a page not darkened: an opaque photo
+// never changes a verdict there.
 function borrow(src, r) {
+  if (lite || (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname)))
+    return;
   const copy = new Image();
-  copy.crossOrigin = "anonymous";
-  copy.onload = () => {
+  copy.crossOrigin = "use-credentials";
+  copy.src = src;
+  copy.decode().then(() => {
     try {
       const s = pixels(copy, r);
       samples.set(src, s && {...s, far: true});
@@ -6460,32 +6501,43 @@ function borrow(src, r) {
       return;
     }
     ink();
-  };
-  copy.src = src;
+  }, () => {});
 }
+
+// One canvas for every sample (its size set again clears it), and the
+// linear value of each channel level computed once.
+let scratch = null;
+const LEVELS = new Float64Array(256);
+for (let v = 0; v < 256; v++)
+  LEVELS[v] = linear(v / 255);
 
 function pixels(img, r) {
   const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);
   const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext("2d", {willReadFrequently: true});
-  g.drawImage(img, 0, 0, w, h);
-  const data = g.getImageData(0, 0, w, h).data;
+  if (!scratch) {
+    const canvas = document.createElement("canvas");
+    scratch = canvas.getContext("2d", {willReadFrequently: true});
+  }
+  scratch.canvas.width = w;
+  scratch.canvas.height = h;
+  scratch.drawImage(img, 0, 0, w, h);
+  const data = scratch.getImageData(0, 0, w, h).data;
   const white = whiteRing(data, w, h);
-  // [luminance, chroma] of each opaque pixel
-  const px = [];
+  // the luminance and chroma of each opaque pixel, sorted by luminance
+  // (stable: the order of the pixels kept for equal values)
+  const ys = new Float64Array(w * h), cs = new Float64Array(w * h);
+  let n = 0;
   for (let i = 0; i < data.length; i += 4)
     if (data[i + 3] >= CLEAR * 255) {
-      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-      px.push([rgbLuminance(linear(r / 255), linear(g / 255), linear(b / 255)),
-        (Math.max(r, g, b) - Math.min(r, g, b)) / 255]);
+      const red = data[i], green = data[i + 1], blue = data[i + 2];
+      ys[n] = rgbLuminance(LEVELS[red], LEVELS[green], LEVELS[blue]);
+      cs[n++] = (Math.max(red, green, blue) - Math.min(red, green, blue)) / 255;
     }
-  if (!px.length)
+  if (!n)
     return null;
-  const steps = quantiles(px.sort((a, b) => a[0] - b[0]));
-  return {clear: 1 - px.length / (w * h), inks: steps.map(([y]) => y), tints: steps.map(([, c]) => c), white,
+  const order = Array.from({length: n}, (_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  const steps = quantiles(order);
+  return {clear: 1 - n / (w * h), inks: steps.map((i) => ys[i]), tints: steps.map((i) => cs[i]), white,
     far: false};
 }
 
