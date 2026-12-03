@@ -12,10 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The Dark Reader engine loads only on pages it darkens (the add-on injects it when a light page is about to be darkened), and a theme switch no longer wakes background tabs: they follow it once shown.
 - **Smoother scrolling on slow computers**: the page passes space themselves by how long they take (a third of the time at most), with timers instead of checks on every frame. A click that changes nothing, a carousel scrolling itself or a card's animation no longer re-runs them, and a hover menu gets its veil in its first frame.
 - **Less work while scrolling**: text already judged is not judged again on each scroll pass, and nothing is rewritten when nothing changed (only text in a bar or over what moves under it is); all the text is judged again once the scroll rests. A deep page skips the sections far from the window.
+- Pages that rewrite attributes of `<html>` or `<body>` while scrolling no longer measure their tone on every event: a value written again, or a scroll counter, measures nothing, and a theme switch is measured in the next frame, then at most once per pass gap.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
 
 ### Fixed
 
+- **A section kept for its text no longer blinks when the page's tone changes**: it is judged again in the same task. A page's own hover fade is no longer cut short by a style read of the add-on.
 - **Text deep in very long pages gets its ink**, and **no ink blink while a page's colours fade**: a text whose colour eases keeps its mark until the transition ends.
 - **A tab opened in the background looks the same as one opened in front** (dark pages): its layers are judged once it is shown, not against the dark fallback Dark Reader shows in a hidden tab.
 - **Pages darkened before start sooner on the next visit**: the add-on remembers, per site, whether the page's own dark theme did it, so a later visit darkens at once with no second full-page restyle. The add-on keeps it for a week, 300 sites at most, never for a private tab, and forgets it when the darkening is switched off.

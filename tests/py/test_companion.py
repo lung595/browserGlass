@@ -128,7 +128,9 @@ class ExtensionSourcesTest(unittest.TestCase):
             "document, {childList: true}",
             # the body's size (not its DOM), while the tone is unsettled
             "document.body",
-            "root, {attributes: true}",
+            # (old values: a write of the same value, or of a bare number
+            # over another, a scroll counter, measures nothing)
+            "root, {attributes: true, attributeOldValue: true}",
             # the layers: the size of the document, the body, its children
             # and the marked elements, each once (observeLayer); the body's
             # children (not its subtree)
@@ -137,7 +139,7 @@ class ExtensionSourcesTest(unittest.TestCase):
             # the style sheets of <head> (its children only) and the
             # attributes of <body>: the page's own colours changing late
             "head, {childList: true}",
-            "body, {attributes: true}",
+            "body, {attributes: true, attributeOldValue: true}",
             # new frames, while the page is darkened
             "document, {childList: true, subtree: true}",
             # a click's change of the body, until the last settle step
@@ -1502,6 +1504,16 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("off === null", paint)
         self.assertLess(paint.index("off === null"), paint.index("setAttribute(LIVE"))
         self.assertEqual(js.count("setAttribute(LIVE"), 1)
+
+    def test_content_retones_throttled(self):
+        js = strip_comments(read("content.js"))
+        self.assertIn("const COUNTER = /^-?\\d+(\\.\\d+)?$/;", js)
+        self.assertIn("return value !== r.oldValue && !(COUNTER.test(value || \"\") && COUNTER.test(r.oldValue || \"\"));", js)
+        self.assertIn("throttled(retoneState, () => {", js)
+        # a theme switch measured in the next frame, not in the observer
+        obs = js[js.index("const observer = new MutationObserver"):js.index("function watch()")]
+        self.assertNotIn("measure()", obs)
+        self.assertIn("retone();", obs)
 
     def test_content_waits_for_a_stored_list(self):
         # Fix E on a fresh install: a missing stored list is not an empty

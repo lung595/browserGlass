@@ -361,8 +361,12 @@ function onPicture(el, pictures) {
   return value;
 }
 
+const PICTURE_SELECTOR = [...PICTURES].join(", ");
+
 function pictureUnder(el, r) {
   const covers = (b) => b.left <= r.left && b.right >= r.right && b.top <= r.top && b.bottom >= r.bottom;
+  // a picture met at a lower level is not tested again higher up
+  const tested = new Set();
   for (let e = el.parentElement, i = 0; e && e !== document.body && i < PICTURE_DEPTH;
        e = e.parentElement, i++) {
     if (e.hasAttribute(CANVAS))
@@ -370,9 +374,13 @@ function pictureUnder(el, r) {
     const style = getComputedStyle(e);
     if (/url\(/.test(style.backgroundImage) && /cover|contain/.test(style.backgroundSize))
       return true;
-    for (const p of e.querySelectorAll([...PICTURES].join(", ")))
-      if (!holds(p, el) && !holds(el, p) && covers(p.getBoundingClientRect()))
+    for (const p of e.querySelectorAll(PICTURE_SELECTOR)) {
+      if (tested.has(p))
+        continue;
+      tested.add(p);
+      if (covers(p.getBoundingClientRect()) && !holds(p, el) && !holds(el, p))
         return true;
+    }
     if (alpha(style.backgroundColor) >= OWN_BG)
       return false;
   }
@@ -477,7 +485,10 @@ let nativeKey = null, nativeFill = null;
 
 function nativeBody() {
   const root = document.documentElement, body = document.body;
-  const key = root.className + "|" + body.className + "|" + document.styleSheets.length;
+  // once the tone is settled, a class of the root or the body changing
+  // (a page marking its scroll) reads nothing again; a new sheet does
+  const key = (sampled >= ENOUGH_TEXT && tone !== null ? "" : root.className + "|" + body.className)
+    + "|" + document.styleSheets.length;
   if (key === nativeKey)
     return nativeFill;
   if (root.hasAttribute(OFF))
@@ -631,18 +642,15 @@ function measure() {
 // observer's callback: marks, styles and the layers observed there change
 // sizes the browser is still delivering, and Firefox reports its loop
 // error to the page (crates.io shows an error notice on any error).
-let sizesFrame = 0;
+const sizesState = {frame: 0, timer: 0, next: 0};
 
 const sizes = new ResizeObserver(() => {
-  if (sizesFrame)
+  if (sizesState.frame || sizesState.timer)
     return;
   if (++resizeMeasures > RESIZE_MEASURES)
     sizes.disconnect();
   else
-    sizesFrame = requestAnimationFrame(() => {
-      sizesFrame = 0;
-      update();
-    });
+    throttled(sizesState, update);
 });
 
 function update() {
@@ -674,11 +682,18 @@ function paint() {
   // recolour its text (white on the glass): the tone is measured again at
   // once, so it is that of the text shown. They depend on the tone being
   // set, not on its value, so a second pass never changes it back.
+  const before = root.getAttribute(TONE);
   for (let pass = 0; pass < 2 && tone !== null && root.getAttribute(TONE) !== tone; pass++) {
     root.setAttribute(TONE, tone);
     dirty();
     unkeep();
     measure();
+  }
+  // a tone flipped: the surfaces kept for their text are judged in the
+  // same task, before a frame shows them unkept
+  if (before !== null && root.getAttribute(TONE) !== before && off === false) {
+    dirty();
+    timed(inkState, markInk);
   }
 }
 
@@ -840,6 +855,7 @@ function liftRestore() {
 // are the final ones.
 function steady(fn) {
   const hold = document.createElement("style");
+  hold.className = "browserglass-hold";
   hold.textContent = NO_TRANSITIONS;
   (document.head || document.documentElement).append(hold);
   fn();
@@ -5129,6 +5145,8 @@ function unmarked(el, attr) {
 // Reads `el`'s style with `change` made for the time of the read (`read`),
 // its transitions held, then cancelled once `undo` puts it back.
 function readWith(el, change, undo, read) {
+  // the page's own transitions running already (a hover fade) go on
+  const before = new Set(el.getAnimations());
   const style = el.getAttribute("style");
   el.style.setProperty("transition", "none", "important");
   change();
@@ -5137,7 +5155,7 @@ function readWith(el, change, undo, read) {
   style === null ? el.removeAttribute("style") : el.setAttribute("style", style);
   getComputedStyle(el).backgroundColor;
   for (const a of el.getAnimations())
-    if (a instanceof CSSTransition && FADED.test(a.transitionProperty))
+    if (a instanceof CSSTransition && FADED.test(a.transitionProperty) && !before.has(a))
       a.cancel();
   return value;
 }
@@ -6983,15 +7001,37 @@ function load() {
 // style is not a theme switch: pages rewrite it on scroll or pointer
 // moves (CSS variables), and measuring forces a style flush.
 let watched = null;
-const observer = new MutationObserver((records) => {
-  watch();
-  if (records.some((r) => r.type === "childList"
-      || (r.attributeName !== "style" && !r.attributeName.startsWith(OWN)))) {
+
+// A theme switch measures the tone again in the next frame, then at most
+// once per gap (throttled): a page rewriting a class on every scroll event
+// does not measure on each. A value written again the same, or a bare
+// number becoming another (a scroll counter, data-scroll="120"), is no
+// theme switch.
+const retoneState = {frame: 0, timer: 0, next: 0};
+const COUNTER = /^-?\d+(\.\d+)?$/;
+
+function retone() {
+  throttled(retoneState, () => {
     dirty();
     measure();
     darken();
-    watchLayers();
+    paint();
     layers();
+  });
+}
+
+function rewritten(r) {
+  const value = r.target.getAttribute(r.attributeName);
+  return value !== r.oldValue && !(COUNTER.test(value || "") && COUNTER.test(r.oldValue || ""));
+}
+
+const observer = new MutationObserver((records) => {
+  watch();
+  if (records.some((r) => r.type === "childList")) {
+    watchLayers();
+    retone();
+  } else if (records.some((r) => r.attributeName !== "style" && !r.attributeName.startsWith(OWN) && rewritten(r))) {
+    retone();
   }
   paint();
 });
@@ -7000,7 +7040,7 @@ function watch() {
   const root = document.documentElement;
   if (root && root !== watched) {
     watched = root;
-    observer.observe(root, {attributes: true});
+    observer.observe(root, {attributes: true, attributeOldValue: true});
   }
 }
 
@@ -7013,29 +7053,21 @@ function watch() {
 // Reader's own style elements are not the page's, nor is the inline style
 // of the body (rewritten on scroll); a darkened page stays dark.
 const SHEET_NODES = "style, link[rel~=stylesheet i]";
-let recolouredFrame = 0;
-
 function recoloured() {
-  if (darkened || off === true || recolouredFrame)
+  if (darkened || off === true)
     return;
-  recolouredFrame = requestAnimationFrame(() => {
-    recolouredFrame = 0;
-    dirty();
-    measure();
-    darken();
-    paint();
-    layers();
-  });
+  retone();
 }
 
 function sheetNode(node) {
-  return node.nodeType === Node.ELEMENT_NODE && node.matches(SHEET_NODES) && !node.classList.contains("darkreader");
+  return node.nodeType === Node.ELEMENT_NODE && node.matches(SHEET_NODES) && !node.classList.contains("darkreader")
+    && !node.classList.contains("browserglass-hold");
 }
 
 const sheets = new MutationObserver((records) => {
   if (records.some((r) => r.type === "childList"
       ? [...r.addedNodes, ...r.removedNodes].some(sheetNode)
-      : r.attributeName !== "style" && !r.attributeName.startsWith(OWN)))
+      : r.attributeName !== "style" && !r.attributeName.startsWith(OWN) && rewritten(r)))
     recoloured();
 });
 
@@ -7049,7 +7081,7 @@ function watchSheets() {
   if (head)
     sheets.observe(head, {childList: true});
   if (body)
-    sheets.observe(body, {attributes: true});
+    sheets.observe(body, {attributes: true, attributeOldValue: true});
 }
 
 observer.observe(document, {childList: true});
