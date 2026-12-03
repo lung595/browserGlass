@@ -57,6 +57,18 @@ var PLUGIN_ID = "browserGlass";
 // at 128 KiB and the script is larger).
 var STDIN_BOOTSTRAP = "import sys; exec(compile(sys.stdin.read(), 'browserglass', 'exec'))";
 
+// Runs browserglass.py (the path after -c) as an imported module, so
+// python3 keeps its bytecode (-X pycache_prefix) instead of compiling the
+// script on every call. spec_from_file_location loads that exact file:
+// sys.path stays as -I leaves it, so no file beside the script can shadow a
+// standard module. main() reads the command from sys.argv once the path is
+// popped.
+var IMPORT_BOOTSTRAP = "import sys, importlib.util as u; s = u.spec_from_file_location('browserglass', sys.argv.pop(1)); m = u.module_from_spec(s); s.loader.exec_module(m); sys.exit(m.main())";
+// The bytecode folder in $XDG_RUNTIME_DIR (per user, mode 700, cleared at
+// logout); never in the cache folder, which a sync clears as the v0 cache,
+// nor in the browserGlass/ socket folder, which uninstall removes
+var PYCACHE_NAME = "browserGlass-pyc";
+
 // browserglass.py EXIT_KEPT: `uninstall --if-gone` found plugin.json back
 // after its grace period (an update or a reinstall) and did nothing.
 var EXIT_KEPT = 3;
@@ -207,37 +219,54 @@ function settingsFilePath(runtimeDir) {
     return dir.charAt(0) === "/" ? dir + "/" + SETTINGS_FILE_NAME : "";
 }
 
+// Where python3 keeps the script's bytecode: an absolute runtime folder
+// only, else "" (the script then runs without a cache)
+function pycachePath(runtimeDir) {
+    var dir = String(runtimeDir || "").replace(/\/+$/, "");
+    return dir.charAt(0) === "/" ? dir + "/" + PYCACHE_NAME : "";
+}
+
+// The python3 command that runs browserglass.py: through IMPORT_BOOTSTRAP
+// with a bytecode folder, else as a script
+function _python(pluginDir, cacheDir) {
+    if (cacheDir)
+        return ["python3", "-I", "-X", "pycache_prefix=" + cacheDir, "-c", IMPORT_BOOTSTRAP, scriptPath(pluginDir)];
+    return ["python3", "-I", scriptPath(pluginDir)];
+}
+
 // --settings-file FILE (settingsFilePath()), or --settings with the JSON
 // when there is no file. --if-plugin: the script refuses ("plugin_gone:")
 // when plugin.json is gone or plugin_settings.json has the plugin disabled,
 // so a sync started just before the folder was deleted, or the plugin
 // disabled, writes nothing back after the uninstall. --plugin-dir: where
 // the companion add-on and the native host wrapper come from (live control).
-function syncArgv(pluginDir, settingsText, settingsFile) {
+// cacheDir (pycachePath()), last in every runtime command: see _python().
+function syncArgv(pluginDir, settingsText, settingsFile, cacheDir) {
     var input = settingsFile ? ["--settings-file", settingsFile] : ["--settings", settingsText];
-    return ["python3", "-I", scriptPath(pluginDir), "sync", "--data", dataDir(pluginDir)].concat(input,
+    return _python(pluginDir, cacheDir).concat(["sync", "--data", dataDir(pluginDir)], input,
         ["--if-plugin", manifestPath(pluginDir), "--plugin-dir", _dir(pluginDir)]);
 }
 // The site a niri window shows (w: {id, pid, app_id}). The title never goes
 // in the argv (every local user can read it in /proc/PID/cmdline): the
 // script asks niri for the title of window --window-id. The "--opt=value"
 // form keeps an app-id that starts with "-" a value.
-function activeSiteArgv(pluginDir, w) {
+function activeSiteArgv(pluginDir, w, cacheDir) {
     var win = w || {};
     var id = parseInt(win.id, 10);
-    return ["python3", "-I", scriptPath(pluginDir), "active-site", "--json",
+    return _python(pluginDir, cacheDir).concat(["active-site", "--json",
         "--pid=" + (parseInt(win.pid, 10) || 0), "--app-id=" + String(win.app_id || ""),
-        "--window-id=" + (isNaN(id) ? -1 : id), "--data", dataDir(pluginDir)];
+        "--window-id=" + (isNaN(id) ? -1 : id), "--data", dataDir(pluginDir)]);
 }
-function statusArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "status", "--json"];
+function statusArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["status", "--json"]);
 }
-function sitesArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "sites", "--json", "--data", dataDir(pluginDir)];
+function sitesArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["sites", "--json", "--data", dataDir(pluginDir)]);
 }
-function reportArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "report"];
+function reportArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["report"]);
 }
+// No bytecode cache: the uninstall leaves nothing behind
 function uninstallArgv(pluginDir) {
     return ["python3", "-I", scriptPath(pluginDir), "uninstall"];
 }

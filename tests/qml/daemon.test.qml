@@ -27,6 +27,7 @@ Item {
     readonly property string colorsPath: "/tmp/fakehome/.cache/dms/dms-colors.json"
     readonly property string runDir: "/tmp/fakehome/run"
     readonly property string runFile: runDir + "/browserGlass-sync-settings.json"
+    readonly property string pyc: runDir + "/browserGlass-pyc"
     readonly property string syncId: "browserGlass.sync"
     readonly property string statusId: "browserGlass.status"
     readonly property string sitesId: "browserGlass.sites"
@@ -222,10 +223,10 @@ Item {
                         "isLight": true,
                         "opacity": 0.7
                     }));
-                    t.check("argv", root.syncs()[0], Logic.syncArgv(root.dir, JSON.stringify(s), root.runFile));
+                    t.check("argv", root.syncs()[0], Logic.syncArgv(root.dir, JSON.stringify(s), root.runFile, root.pyc));
                     t.check("the settings file is read at launch, then gone", [Proc.launched.filter(l => l.id === root.syncId)[0].settingsFile, FileViewLog.has(root.runFile)], [JSON.stringify(s), false]);
-                    t.check("then one status", Proc.commandsFor(root.statusId), [Logic.statusArgv(root.dir)]);
-                    t.check("and the sites list once", Proc.commandsFor(root.sitesId), [Logic.sitesArgv(root.dir)]);
+                    t.check("then one status", Proc.commandsFor(root.statusId), [Logic.statusArgv(root.dir, root.pyc)]);
+                    t.check("and the sites list once", Proc.commandsFor(root.sitesId), [Logic.sitesArgv(root.dir, root.pyc)]);
                     t.check("sites are shared", root.gv("sites"), JSON.parse(root.fx.sites).map(x => ({
                                 "name": x.name,
                                 "domains": x.domains
@@ -420,7 +421,7 @@ Item {
                 "wait": 900,
                 "run": () => {
                     t.check("a status is asked for every POLL interval", Proc.isPending(root.statusId), true);
-                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir));
+                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir, root.pyc));
                     t.check("nothing else", Proc.pendingIds(), [root.statusId]);
                     // The browser restarted
                     Proc.setResult(root.statusId, root.statusWith(false, []), 0);
@@ -478,7 +479,7 @@ Item {
                 "wait": 300,
                 "run": () => {
                     t.check("a new window process: one status read", Proc.pendingIds(), [root.statusId]);
-                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir));
+                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir, root.pyc));
                     Proc.flush();
                     t.check("it ran", Proc.commandsFor(root.statusId).length, root.mark + 1);
                     root.mark = Proc.calls.length;
@@ -598,7 +599,7 @@ Item {
                     t.check("sync answers OK", IpcRegistry.call("browserGlass", "sync"), "OK");
                     Proc.flush();
                     t.check("and runs one sync", root.syncs().length, root.mark + 1);
-                    t.check("with the sync argv", Proc.lastCommand(root.syncId), Logic.syncArgv(root.dir, Logic.settingsJson({}, true, false), root.runFile));
+                    t.check("with the sync argv", Proc.lastCommand(root.syncId), Logic.syncArgv(root.dir, Logic.settingsJson({}, true, false), root.runFile, root.pyc));
                     Proc.flush();
 
                     t.check("toggle turns glass off", IpcRegistry.call("browserGlass", "toggle"), "glass off");
@@ -659,7 +660,7 @@ Item {
                     Proc.setResult(root.reportId, "browserGlass report\nversion 1.0.0\n", 0);
                     t.check("report answers OK", IpcRegistry.call("browserGlass", "report"), "OK");
                     Proc.flush();
-                    t.check("it runs the report argv", Proc.commandsFor(root.reportId), [Logic.reportArgv(root.dir)]);
+                    t.check("it runs the report argv", Proc.commandsFor(root.reportId), [Logic.reportArgv(root.dir, root.pyc)]);
                     t.check("and copies it with dms cl copy", Quickshell.detached, [["dms", "cl", "copy", "--", "browserGlass report\nversion 1.0.0\n"]]);
                     t.check("one info toast", ToastService.log.slice(-1).map(x => [x.level, x.message]), [["info", "Report copied to the clipboard"]]);
                     Proc.setResult(root.reportId, JSON.stringify({
@@ -668,7 +669,7 @@ Item {
                     IpcRegistry.call("browserGlass", "report");
                     Proc.flush();
                     t.check("a failed report: an error toast, nothing copied", [ToastService.log.slice(-1).map(x => [x.level, x.details]), Quickshell.detached.length], [[["error", "boom"]], 1]);
-                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || l.command[2].indexOf(root.dir + "/") === 0), true);
+                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
                     root.d.destroy();
                 }
             },
@@ -714,6 +715,7 @@ Item {
                     const argv = root.syncs()[0];
                     t.check("no runtime dir: the settings in argv", [argv.indexOf("--settings-file"), argv[argv.indexOf("--settings") + 1]], [-1, root.d.lastSettingsText]);
                     t.check("and no file written", FileViewLog.writes.filter(w => w[0].indexOf("sync-settings") >= 0), []);
+                    t.check("nor a bytecode folder: the script form", argv.slice(0, 4), ["python3", "-I", root.scriptPath, "sync"]);
                     root.d.destroy();
                 }
             },
@@ -860,7 +862,7 @@ Item {
                     t.check("an active-site lookup starts", Proc.isPending(root.siteId), true);
                     t.check("asked once while it runs", [root.d.siteFor(), Proc.calls.filter(c => c.id === root.siteId).length], [null, 1]);
                     Proc.flush();
-                    t.check("for the focused window", Proc.lastCommand(root.siteId), Logic.activeSiteArgv(root.dir, NiriService.windows[0]));
+                    t.check("for the focused window", Proc.lastCommand(root.siteId), Logic.activeSiteArgv(root.dir, NiriService.windows[0], root.pyc));
                     t.check("by its window id, never its title", [Proc.lastCommand(root.siteId).indexOf("--window-id=3") >= 0, Proc.lastCommand(root.siteId).join(" ").indexOf("Proton Mail")], [true, -1]);
                     t.check("the launcher is asked to update", PluginService.launcherUpdates, ["browserGlass"]);
                     t.check("then the site is known", root.d.siteFor().domain, "proton.me");

@@ -44,6 +44,9 @@ PluginComponent {
     // The --settings JSON of the next sync goes there, never in the argv
     // ("" without a runtime folder: the argv then)
     readonly property string settingsFile: Logic.settingsFilePath(Quickshell.env("XDG_RUNTIME_DIR"))
+    // python3's bytecode of the script ("" without a runtime folder: the
+    // script is compiled on each call then)
+    readonly property string pycacheDir: Logic.pycachePath(Quickshell.env("XDG_RUNTIME_DIR"))
     // Set by the settings file's saveFailed (synchronous, blockWrites)
     property bool settingsWriteFailed: false
 
@@ -205,7 +208,7 @@ PluginComponent {
             if (root.settingsWriteFailed)
                 file = "";
         }
-        Proc.runCommand(root.syncId, Logic.syncArgv(root.pluginDir, text, file), (stdout, exitCode) => root.syncDoneSafe(stdout, exitCode), waitMs, 60000, root);
+        Proc.runCommand(root.syncId, Logic.syncArgv(root.pluginDir, text, file, root.pycacheDir), (stdout, exitCode) => root.syncDoneSafe(stdout, exitCode), waitMs, 60000, root);
     }
 
     // Proc logs the command of a callback that throws: nothing may get out.
@@ -291,7 +294,7 @@ PluginComponent {
     function refreshStatus() {
         if (!root.pluginDir)
             return false;
-        Proc.runCommand(root.statusId, Logic.statusArgv(root.pluginDir), (stdout, exitCode) => root.statusDone(stdout, exitCode), 0, 15000, root);
+        Proc.runCommand(root.statusId, Logic.statusArgv(root.pluginDir, root.pycacheDir), (stdout, exitCode) => root.statusDone(stdout, exitCode), 0, 15000, root);
         return true;
     }
 
@@ -330,7 +333,7 @@ PluginComponent {
     function loadSites() {
         if (!root.pluginDir)
             return false;
-        Proc.runCommand(root.sitesId, Logic.sitesArgv(root.pluginDir), (stdout, exitCode) => {
+        Proc.runCommand(root.sitesId, Logic.sitesArgv(root.pluginDir, root.pycacheDir), (stdout, exitCode) => {
             const parsed = Logic.parseSites(stdout, exitCode);
             if (parsed.ok)
                 root.publish(sitesVar, parsed.sites);
@@ -383,7 +386,7 @@ PluginComponent {
     function copyReport() {
         if (!root.pluginDir)
             return false;
-        Proc.runCommand(root.reportId, Logic.reportArgv(root.pluginDir), (stdout, exitCode) => {
+        Proc.runCommand(root.reportId, Logic.reportArgv(root.pluginDir, root.pycacheDir), (stdout, exitCode) => {
             if (exitCode !== 0) {
                 root.toast("error", "Could not build the report", Logic.errorText(stdout, exitCode));
                 return;
@@ -458,7 +461,7 @@ PluginComponent {
         root.siteLookupAt = Date.now();
         // Proc logs the command of a callback that throws, so nothing may
         // get out of this one (the argv holds the window id, never the title)
-        Proc.runCommand(root.siteId, Logic.activeSiteArgv(root.pluginDir, w), (stdout, exitCode) => root.siteDoneSafe(key, stdout, exitCode), 0, Launcher.SITE_WAIT_MS, root);
+        Proc.runCommand(root.siteId, Logic.activeSiteArgv(root.pluginDir, w, root.pycacheDir), (stdout, exitCode) => root.siteDoneSafe(key, stdout, exitCode), 0, Launcher.SITE_WAIT_MS, root);
         return true;
     }
 

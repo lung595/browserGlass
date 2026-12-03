@@ -152,6 +152,23 @@ Item {
                     t.check("sites argv", Logic.sitesArgv(base), ["python3", "-I", base + "/browserglass.py", "sites", "--json", "--data", base + "/data"]);
                     t.check("report argv", Logic.reportArgv(base), ["python3", "-I", base + "/browserglass.py", "report"]);
                     t.check("uninstall argv", Logic.uninstallArgv(base), ["python3", "-I", base + "/browserglass.py", "uninstall"]);
+                    // With a bytecode folder: the script is imported, the rest unchanged
+                    const pyc = "/run/user/1/browserGlass-pyc";
+                    const head = ["python3", "-I", "-X", "pycache_prefix=" + pyc, "-c", Logic.IMPORT_BOOTSTRAP, base + "/browserglass.py"];
+                    const w = {
+                        "id": 7,
+                        "pid": 4242,
+                        "app_id": "firefox"
+                    };
+                    t.check("cached sync argv", Logic.syncArgv(dir, "{}", "/run/user/1/f.json", pyc), head.concat(Logic.syncArgv(dir, "{}", "/run/user/1/f.json").slice(3)));
+                    t.check("cached active-site argv", Logic.activeSiteArgv(base, w, pyc), head.concat(Logic.activeSiteArgv(base, w).slice(3)));
+                    t.check("cached status argv", Logic.statusArgv(base, pyc), head.concat(["status", "--json"]));
+                    t.check("cached sites argv", Logic.sitesArgv(base, pyc), head.concat(["sites", "--json", "--data", base + "/data"]));
+                    t.check("cached report argv", Logic.reportArgv(base, pyc), head.concat(["report"]));
+                    t.check("the bytecode folder goes in the runtime dir", [Logic.pycachePath("/run/user/1"), Logic.pycachePath("/run/user/1/")], [pyc, pyc]);
+                    t.check("no (or a relative) runtime dir: no bytecode folder", [Logic.pycachePath(""), Logic.pycachePath(undefined), Logic.pycachePath("rel")], ["", "", ""]);
+                    t.check("the uninstall keeps no cache", Logic.uninstallArgv(base, pyc), ["python3", "-I", base + "/browserglass.py", "uninstall"]);
+                    t.ok("the import bootstrap never touches sys.path", Logic.IMPORT_BOOTSTRAP.indexOf("sys.path") < 0 && Logic.IMPORT_BOOTSTRAP.indexOf("spec_from_file_location") > 0);
                     t.check("manifest path", Logic.manifestPath(base + "//"), base + "/plugin.json");
                     t.check("sweep argv", Logic.sweepArgv(base), ["python3", "-I", "-c", Logic.STDIN_BOOTSTRAP, "uninstall", "--if-gone", base + "/plugin.json"]);
                     t.ok("EXIT_KEPT is the script's own code", t.readFile("browserglass.py").indexOf("\nEXIT_KEPT = " + Logic.EXIT_KEPT + "  #") >= 0);
