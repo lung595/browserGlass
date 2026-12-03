@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Lite mode**: automatic on older computers, or on and off by hand (Settings → Pages). Page bars get a plain see-through tint instead of a live blur, and the companion add-on does less work.
+
 ### Changed
 
 - **Lighter while a browser waits for a restart**: Browser Glass checks when browser windows open or close, and otherwise only once a minute (it was every 10 s).

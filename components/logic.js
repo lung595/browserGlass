@@ -27,6 +27,8 @@
 //   lastError      string   the last error ("" when the last sync and status
 //                           succeeded)
 //   syncing        bool     a sync is scheduled or running
+//   liteActive     bool     lite mode is on (liteActive() of the lite
+//                           setting and the hardware probe)
 // Daemon functions (PluginService.pluginDaemonInstances["browserGlass"],
 // also reachable with `dms ipc call browserGlass ...`):
 //   requestSync(reason)  refreshStatus()  loadSites()  toggleGlass()
@@ -48,6 +50,8 @@
 //   newTabGlass, readerOpaque, privateGlass   bool, defaults true
 //   liveControl      bool, default false (companion add-on, live exclusions)
 //   darkPages        bool, default true (companion add-on darkens light pages)
+//   lite             "auto" | "on" | "off", default "auto" -> lite bool
+//                    (auto: weakHardware()), last key
 //   blur <- SettingsData.blurEnabled, isLight <- SessionData.isLightMode
 
 var PLUGIN_ID = "browserGlass";
@@ -110,8 +114,12 @@ var DEFAULTS = {
     "readerOpaque": true,
     "privateGlass": true,
     "liveControl": false,
-    "darkPages": true
+    "darkPages": true,
+    "lite": "auto"
 };
+var LITE_MODES = ["auto", "on", "off"];
+// Auto lite mode at this many logical CPUs or fewer
+var LITE_MAX_CPUS = 4;
 var SITE_THEMES = ["follow", "dark", "light", "none"];
 var BOOL_KEYS = ["glassEnabled", "opacityOverride", "pagesTransparent", "genericStyle",
     "newTabGlass", "readerOpaque", "privateGlass", "liveControl", "darkPages"];
@@ -164,7 +172,8 @@ function _items(list, field) {
 
 // The --settings object for `sync` (contract spec "settings"), every key
 // present. pluginData may be null or partial.
-function buildSettings(pluginData, blurEnabled, isLightMode) {
+// hardwareWeak: weakHardware()'s answer, for the "auto" lite mode.
+function buildSettings(pluginData, blurEnabled, isLightMode, hardwareWeak) {
     var d = pluginData || {};
     var s = {
         "blur": blurEnabled !== false,
@@ -179,18 +188,51 @@ function buildSettings(pluginData, blurEnabled, isLightMode) {
     s.siteTheme = SITE_THEMES.indexOf(theme) >= 0 ? theme : DEFAULTS.siteTheme;
     s.excluded = _items(d.excludedSites, "domain");
     s.disabledStyles = _items(d.disabledStyles, "name");
+    s.lite = liteActive(d.lite, hardwareWeak);
     // Key order of the contract (stable JSON text, comparable between syncs)
     var ordered = {};
     var order = ["blur", "isLight", "glassEnabled", "opacityOverride", "opacity", "siteTheme",
         "pagesTransparent", "genericStyle", "excluded", "disabledStyles", "newTabGlass",
-        "readerOpaque", "privateGlass", "liveControl", "darkPages"];
+        "readerOpaque", "privateGlass", "liveControl", "darkPages", "lite"];
     for (var j = 0; j < order.length; j++)
         ordered[order[j]] = s[order[j]];
     return ordered;
 }
 
-function settingsJson(pluginData, blurEnabled, isLightMode) {
-    return JSON.stringify(buildSettings(pluginData, blurEnabled, isLightMode));
+function settingsJson(pluginData, blurEnabled, isLightMode, hardwareWeak) {
+    return JSON.stringify(buildSettings(pluginData, blurEnabled, isLightMode, hardwareWeak));
+}
+
+// Whether lite mode is on: "on" and "off" say it, "auto" (or anything
+// else) follows weak (weakHardware())
+function liteActive(mode, weak) {
+    var m = typeof mode === "string" ? mode.trim().toLowerCase() : "";
+    if (LITE_MODES.indexOf(m) < 0)
+        m = DEFAULTS.lite;
+    if (m === "on")
+        return true;
+    if (m === "off")
+        return false;
+    return weak === true;
+}
+
+// The daemon's hardware probe: line 1 the logical CPU count, line 2 the
+// number of /dev/dri/renderD* nodes. {cpus, renderNodes}: 0 cpus or null
+// nodes when a line cannot be read (the exit code says nothing: grep -c
+// exits 1 on a count of 0)
+function parseHardware(stdout) {
+    var lines = String(stdout || "").split("\n");
+    var cpus = /^\s*\d+\s*$/.test(lines[0] || "") ? parseInt(lines[0], 10) : 0;
+    var nodes = /^\s*\d+\s*$/.test(lines[1] || "") ? parseInt(lines[1], 10) : null;
+    return {"cpus": cpus, "renderNodes": nodes};
+}
+
+// Weak hardware for the "auto" lite mode: software rendering asked for in
+// the environment, LITE_MAX_CPUS logical CPUs or fewer, or no GPU render node.
+// shortcut: no render node or software env only, a blocklisted GPU on a fast CPU is not detected; upgrade if the backend reports software WR
+function weakHardware(hw, softwareEnv) {
+    var h = hw || {};
+    return softwareEnv === true || (h.cpus > 0 && h.cpus <= LITE_MAX_CPUS) || h.renderNodes === 0;
 }
 
 function _dir(pluginDir) {

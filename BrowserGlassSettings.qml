@@ -255,6 +255,7 @@ PluginSettings {
                         }
                         PagesPage {
                             view: view
+                            settings: root
                         }
                         SitesPage {
                             view: view

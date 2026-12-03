@@ -34,6 +34,7 @@ Item {
     readonly property string reportId: "browserGlass.report"
     readonly property string pasteId: "browserGlass.paste"
     readonly property string siteId: "browserGlass.site"
+    readonly property string hwId: "browserGlass.hw"
     readonly property string busyText: "another browserGlass command holds the state lock; try again"
 
     property string script: ""
@@ -97,6 +98,7 @@ Item {
         Proc.setResult(root.syncId, root.fx.sync, 0);
         Proc.setResult(root.statusId, root.fx.status, 0);
         Proc.setResult(root.sitesId, root.fx.sites, 0);
+        Proc.setResult(root.hwId, "16\n1\n", 0);
         root.d = daemonComponent.createObject(root);
         return root.d;
     }
@@ -129,8 +131,12 @@ Item {
         const vars = PluginService.globalVars.browserGlass || {};
         return vars[name];
     }
+    // The contract defaults, with "lite" last (the fixture gains it with the
+    // backend)
     function defaults(changes) {
-        return Object.assign(JSON.parse(root.fx.settings), changes || {});
+        const d = JSON.parse(root.fx.settings);
+        d.lite = d.lite === true;
+        return Object.assign(d, changes || {});
     }
     // The status fixture with other warnings and restart_needed
     function statusWith(restartNeeded, warnings) {
@@ -251,8 +257,8 @@ Item {
                     Proc.flush();
                     t.check("the start sync ran", root.syncs().length, 1);
                     const first = root.syncs()[0];
-                    t.check("no setting yet: the contract defaults", root.settingsOf(first), JSON.parse(root.fx.settings));
-                    t.check("keys in the contract's order", Object.keys(root.settingsOf(first)), Object.keys(JSON.parse(root.fx.settings)));
+                    t.check("no setting yet: the contract defaults", root.settingsOf(first), root.defaults());
+                    t.check("keys in the contract's order", Object.keys(root.settingsOf(first)), Object.keys(root.defaults()));
                     t.ok("--settings is compact JSON", first[first.indexOf("--settings") + 1].indexOf("\n") < 0);
                     Proc.flush();
                     root.mark = Proc.calls.length;
@@ -452,6 +458,48 @@ Item {
                     root.d.statusDone(root.statusWith(true, []), 0);
                     root.d.statusDone("", 1);
                     t.check("a good status resets the count", root.d.polling, true);
+                    root.d.destroy();
+                }
+            },
+            // --- Lite mode: the hardware probe -----------------------------------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    t.check("one hardware probe at start", Proc.calls.filter(c => c.id === root.hwId).map(c => c.command[0]), ["sh"]);
+                    t.check("liteActive is off before the probe", root.gv("liteActive") === true, false);
+                    Proc.flush();
+                    t.check("a strong computer: lite off, one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true);
+                    Proc.setResult(root.hwId, "2\n1\n", 0);
+                    Proc.flush();
+                    t.check("2 CPUs: lite on in the first sync, still one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite], [1, true]);
+                    t.check("liteActive is shared", root.gv("liteActive"), true);
+                    Proc.flush();
+                    root.save("lite", "off");
+                    t.check("lite off by hand: shared at once", root.gv("liteActive"), false);
+                    Proc.flush();
+                    t.check("and synced", root.settingsOf(Proc.lastCommand(root.syncId)).lite, false);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true, {
+                        "lite": "off"
+                    });
+                    Proc.setResult(root.hwId, "2\n0\n", 1);
+                    Proc.flush();
+                    t.check("lite off on a weak computer", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true, {
+                        "lite": "on"
+                    });
+                    Proc.flush();
+                    t.check("lite on on a strong computer", [root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive")], [true, true]);
+                    Proc.flush();
                     root.d.destroy();
                 }
             },
@@ -669,7 +717,7 @@ Item {
                     IpcRegistry.call("browserGlass", "report");
                     Proc.flush();
                     t.check("a failed report: an error toast, nothing copied", [ToastService.log.slice(-1).map(x => [x.level, x.details]), Quickshell.detached.length], [[["error", "boom"]], 1]);
-                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
+                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || (l.id === root.hwId && l.command[0] === "sh") || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
                     root.d.destroy();
                 }
             },
@@ -1126,7 +1174,7 @@ Item {
             },
             {
                 "run": () => {
-                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId].sort());
+                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId, root.hwId].sort());
                     t.check("a pending sync never runs after unload", [Proc.flush(), Proc.isPending(root.syncId)], [0, false]);
                     t.check("reload/quit: no uninstall", Quickshell.detached, []);
                     t.check("no sweep either", ProcessLog.runs.length, 0);

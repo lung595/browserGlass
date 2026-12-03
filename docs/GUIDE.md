@@ -12,6 +12,7 @@ This guide explains what Browser Glass does to your browsers and to niri, how to
 - [Sites](#sites)
   - [Light pages under a dark theme](#light-pages-under-a-dark-theme)
 - [Live control](#live-control)
+- [Lite mode](#lite-mode)
 - [Restart detection](#restart-detection)
 - [Status and report](#status-and-report)
 - [Warnings](#warnings)
@@ -242,6 +243,15 @@ With the unsigned add-on, a Firefox profile that has never been started follows 
 **Turning it off.** At the next sync the add-on, its preferences, the manifest and the helper script are removed, and the style file goes back to the same rules as without Live control. A helper still running goes away with its browser.
 
 **Uninstalling** also removes all of it: the add-on of each profile, the manifest (and the folders created for it), the helper script, `$XDG_RUNTIME_DIR/browserGlass/`, and its preferences come back to their original values. Once the browser is closed, the clean-up also removes the add-on's own leftovers in the profile: its storage folder, its entry in `extensions.webextensions.uuids` (only that entry; the other add-ons keep theirs) and its storage-migration preference. The browser removes the add-on from its own list, `extensions.json`, at its next start.
+
+## Lite mode
+
+**Settings → Pages → Lite mode** makes Browser Glass lighter for older computers:
+
+- page bars get a plain see-through tint instead of a live blur of what is under them;
+- the companion add-on (with **Live control**) skips its costliest passes and works less often.
+
+The look stays close: the browser frame and the page backgrounds are unchanged. *Automatic*, the default, turns it on when the computer has 4 logical processors or fewer, no GPU render node (`/dev/dri/renderD*`), or software rendering asked for in DMS's environment (`LIBGL_ALWAYS_SOFTWARE`, `QT_QUICK_BACKEND=software`); the line under the setting says what it chose. A GPU the browser refuses on a fast processor is not detected: choose *On* there. The bars change at the next browser restart, as the other style settings do; the add-on's part changes at once.
 
 ## Restart detection
 

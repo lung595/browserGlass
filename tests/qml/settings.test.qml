@@ -246,6 +246,18 @@ Item {
                 t.check("always light", synced().siteTheme, "light");
                 control("siteTheme").choose("Leave as is");
                 t.check("leave as is", synced().siteTheme, "none");
+                // Lite mode: automatic by default, says what it chose
+                openCategory("pages");
+                t.check("lite mode: its label and default", [control("lite").label, control("lite").value], ["Lite mode", "auto"]);
+                t.ok("automatic: the state line shows", control("liteState").visible);
+                t.check("automatic, a strong computer", control("liteState").text, "Automatic: lite mode is off for this computer");
+                PluginService.setGlobalVar(root.pid, "liteActive", true);
+                t.check("automatic, a weak computer", control("liteState").text, "Automatic: lite mode is on for this computer");
+                control("lite").choose("On");
+                t.check("lite saves its value", lastSave(), [root.pid, "lite", "on"]);
+                t.check("lite in the sync settings", synced().lite, true);
+                t.ok("on by hand: no state line", !control("liteState").visible);
+                control("lite").choose("Automatic");
             }
         },
         {
@@ -486,7 +498,7 @@ Item {
                 };
                 walk(control("settingsShell"));
                 t.check("every setting is indexed", settings.filter(n => !indexed[n]), []);
-                t.check("all the settings are there", settings.slice().sort(), ["darkPages", "excludedSites", "genericStyle", "glassEnabled", "liveControl", "newTabGlass", "opacity", "opacityOverride", "pagesTransparent", "privateGlass", "readerOpaque", "siteList", "siteTheme"]);
+                t.check("all the settings are there", settings.slice().sort(), ["darkPages", "excludedSites", "genericStyle", "glassEnabled", "lite", "liveControl", "newTabGlass", "opacity", "opacityOverride", "pagesTransparent", "privateGlass", "readerOpaque", "siteList", "siteTheme"]);
                 t.check("the labels come from the index", [control("opacityOverride").label, control("siteList").label, control("openGuide").text], ["Override", "Dedicated site styles", "Guide"]);
             }
         },

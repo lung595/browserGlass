@@ -607,5 +607,26 @@
   },
   "Python's compiled cache of the script in $XDG_RUNTIME_DIR/browserGlass-pyc/, cleared at logout.": {
     "Python's compiled cache of the script in $XDG_RUNTIME_DIR/browserGlass-pyc/, cleared at logout.": "Le cache compilé du script par Python, dans $XDG_RUNTIME_DIR/browserGlass-pyc/, effacé à la déconnexion."
+  },
+  "Lite mode": {
+    "Lite mode": "Mode léger"
+  },
+  "Lighter effects for older computers: bars get a plain see-through tint instead of a live blur, and the companion add-on does less work. The look stays close. Automatic turns it on with 4 processors or fewer, or without graphics acceleration.": {
+    "Lighter effects for older computers: bars get a plain see-through tint instead of a live blur, and the companion add-on does less work. The look stays close. Automatic turns it on with 4 processors or fewer, or without graphics acceleration.": "Des effets plus légers pour les ordinateurs anciens : les barres reçoivent une simple teinte transparente au lieu d'un flou en direct, et le module compagnon travaille moins. L'aspect reste proche. Automatique l'active avec 4 processeurs ou moins, ou sans accélération graphique."
+  },
+  "Automatic": {
+    "Automatic": "Automatique"
+  },
+  "On": {
+    "On": "Activé"
+  },
+  "Off": {
+    "Off": "Désactivé"
+  },
+  "Automatic: lite mode is on for this computer": {
+    "Automatic: lite mode is on for this computer": "Automatique : le mode léger est activé pour cet ordinateur"
+  },
+  "Automatic: lite mode is off for this computer": {
+    "Automatic: lite mode is off for this computer": "Automatique : le mode léger est désactivé pour cet ordinateur"
   }
 }

@@ -99,6 +99,7 @@ The widget is optional: the glass works without it. It shows whether the glass i
 - **Knows when to restart**: Browser Glass sees which running browser has not loaded the latest change yet and names it.
 - **Every Firefox-family browser and profile**: Firefox, LibreWolf, Zen, Floorp and Waterfox, native, Flatpak and Snap, all profiles at once. Tested live: native Firefox and LibreWolf; the others follow their documented layouts, and Snap Firefox needs one extra niri rule (see [Known limits](ROADMAP.md#known-limits)).
 - **Leaves nothing behind.** Disabling the plugin restores `userChrome.css`, `userContent.css` and `user.js` byte for byte, even with the browsers open; the original preference values go back into `prefs.js` once each browser closes. A file you edited yourself keeps your edits.
+- **Light on older computers**: *Lite mode* trades the live blur of page bars for a plain see-through tint, and turns itself on with 4 processors or fewer, or without graphics acceleration.
 - **No network.** Everything, site styles included, ships with the plugin.
 
 ## Usage
@@ -190,6 +191,7 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| **Lite mode** | Automatic | Lighter effects for older computers (see [Lite mode](docs/GUIDE.md#lite-mode)): *Automatic* turns it on with 4 processors or fewer, or without graphics acceleration; *On*; *Off* |
 | **Site theme** | Follow DMS | The light or dark scheme websites are asked for: *Follow DMS*, *Always dark*, *Always light* or *Leave as is* (your browser's own choice) |
 | **Dark pages** | On | Under a dark theme, the companion add-on switches light pages to their own dark theme when they have one, otherwise turns them dark with the bundled [Dark Reader](https://darkreader.org) engine, and their background becomes glass. Needs *Live control* |
 | **Glass web pages** | On | Off: only the browser's own interface (tabs, address bar) is glass |

@@ -34,7 +34,8 @@ PluginComponent {
     readonly property string reportId: "browserGlass.report"
     readonly property string pasteId: "browserGlass.paste"
     readonly property string siteId: "browserGlass.site"
-    readonly property var procIds: [syncId, statusId, sitesId, reportId, pasteId, siteId]
+    readonly property string hwId: "browserGlass.hw"
+    readonly property var procIds: [syncId, statusId, sitesId, reportId, pasteId, siteId, hwId]
 
     // Captured at load: DMS forgets a plugin's path once it is unloaded
     property string pluginDir: ""
@@ -47,6 +48,10 @@ PluginComponent {
     // python3's bytecode of the script ("" without a runtime folder: the
     // script is compiled on each call then)
     readonly property string pycacheDir: Logic.pycachePath(Quickshell.env("XDG_RUNTIME_DIR"))
+    // The hardware probe's answer (probeHardware()), for the "auto" lite
+    // mode, and software rendering asked for in the shell's environment
+    property bool hardwareWeak: false
+    readonly property bool softwareEnv: /^(1|true|yes)$/i.test(Quickshell.env("LIBGL_ALWAYS_SOFTWARE") || "") || Quickshell.env("QT_QUICK_BACKEND") === "software"
     // Set by the settings file's saveFailed (synchronous, blockWrites)
     property bool settingsWriteFailed: false
 
@@ -122,6 +127,11 @@ PluginComponent {
         defaultValue: ""
     }
     PluginGlobalVar {
+        id: liteActiveVar
+        varName: "liteActive"
+        defaultValue: false
+    }
+    PluginGlobalVar {
         id: syncingVar
         varName: "syncing"
         defaultValue: false
@@ -135,7 +145,7 @@ PluginComponent {
     // --- Sync ----------------------------------------------------------------
 
     function currentSettingsText() {
-        return Logic.settingsJson(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode);
+        return Logic.settingsJson(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak);
     }
 
     // A shared variable is written only when its value changes: every write
@@ -268,7 +278,7 @@ PluginComponent {
                     "details": outcome.error
                 }]);
         }
-        const live = Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode).liveControl;
+        const live = Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak).liveControl;
         let list = toasts;
         const resolved = [];
         for (let i = 0; i < pending.length; i++) {
@@ -341,6 +351,21 @@ PluginComponent {
         return true;
     }
 
+    // One probe per shell start for the "auto" lite mode: the logical CPUs
+    // and the GPU render nodes. Its answer usually lands within the start
+    // sync's debounce, which settingsChanged() restarts with it: one sync
+    function probeHardware() {
+        Proc.runCommand(root.hwId, ["sh", "-c", "getconf _NPROCESSORS_ONLN; ls /dev/dri 2>/dev/null | grep -c '^renderD'"], (out, code) => {
+            root.hardwareWeak = Logic.weakHardware(Logic.parseHardware(out), root.softwareEnv);
+            root.publishLite();
+            root.settingsChanged("hardware");
+        }, 0, 5000, root);
+    }
+
+    function publishLite() {
+        root.publish(liteActiveVar, Logic.liteActive(root.pluginData.lite, root.hardwareWeak));
+    }
+
     function publishError() {
         root.publish(lastErrorVar, root.syncError || root.statusError);
     }
@@ -354,7 +379,7 @@ PluginComponent {
 
     // Turns glass on or off (not an uninstall); returns the new state
     function toggleGlass() {
-        const next = !Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode).glassEnabled;
+        const next = !Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak).glassEnabled;
         root.savePluginData("glassEnabled", next);
         return next;
     }
@@ -633,7 +658,10 @@ PluginComponent {
 
     // --- Triggers ------------------------------------------------------------
 
-    onPluginDataChanged: settingsChanged("settings")
+    onPluginDataChanged: {
+        root.publishLite();
+        root.settingsChanged("settings");
+    }
 
     Connections {
         target: SettingsData
@@ -762,6 +790,8 @@ PluginComponent {
         const service = root.pluginService || PluginService;
         if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null)
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
+        root.publishLite();
+        root.probeHardware();
         root.requestSync("start");
         root.loadSites();
         root.started = true;
