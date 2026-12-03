@@ -42,6 +42,13 @@ SCROLL = ("const hits = {n: 0};"
           "  });"
           "});".replace("arguments[0]", str(FRAMES)))
 
+# Only the counter of SCROLL, kept as window.__hits.
+COUNT = ("window.__hits = {n: 0};"
+         "for (const proto of [Document.prototype, ShadowRoot.prototype]) {"
+         "  const f = proto.elementsFromPoint;"
+         "  proto.elementsFromPoint = function (...a) { window.__hits.n++; return f.apply(this, a); };"
+         "}")
+
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
 class ScrollPassesE2E(unittest.TestCase):
@@ -75,6 +82,44 @@ class ScrollPassesE2E(unittest.TestCase):
                     b.js("window.scrollTo(0, 0);")
                     self.assertTrue(b.wait_for("return !document.getElementById('bar').hasAttribute(arguments[0]);",
                                                mn.WAIT_TIMEOUT, ly.BAR), "nav still a bar at the top")
+
+    def test_lite_scroll_passes(self):
+        # lite (weak hardware): the passes are spaced twice as far apart
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/s.html": ("text/html; charset=utf-8", ly.STICKY_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(),
+                                   firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/s.html", "dark.test"))
+                    b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, True)
+                    b.js("window.scrollTo(0, 400);")
+                    self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", ly.BAR), "nav not a bar")
+                    time.sleep(3.5)
+                    busy = b.js(SCROLL)
+                    self.assertLessEqual(busy, 3, "lite: hit-tested on %d of %d scrolled frames" % (busy, FRAMES))
+
+    def test_same_push_no_pass(self):
+        # a sync that changes nothing runs no pass; a real change still does
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/s.html": ("text/html; charset=utf-8", ly.STICKY_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(),
+                                   firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/s.html", "dark.test"))
+                    b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                    time.sleep(3.5)
+                    b.js(COUNT)
+                    b.js(dk.MESSAGE, [], None)
+                    b.js(dk.MESSAGE, [], None)
+                    time.sleep(0.6)
+                    self.assertEqual(b.js("return window.__hits.n;"), 0, "an identical push ran a pass")
+                    b.js(dk.MESSAGE, ["other.test"], None)
+                    self.assertTrue(b.wait_for("return window.__hits.n > 0;", mn.WAIT_TIMEOUT),
+                                    "a changed push ran no pass")
 
 
 if __name__ == "__main__":

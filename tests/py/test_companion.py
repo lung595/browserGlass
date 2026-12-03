@@ -1241,7 +1241,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         throttle = js[js.index("function ink()"):]
         throttle = throttle[:throttle.index("\n}")]
         self.assertIn("requestAnimationFrame(", throttle)
-        self.assertIn("now - inkAt < INK_MS", throttle)
+        self.assertIn("now - inkAt < inkGap()", throttle)
         self.assertNotIn("setTimeout", throttle)
 
     def test_theme_writer_static(self):
@@ -1339,9 +1339,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("helperDark = dark === true;", apply_)
         self.assertLess(apply_.index("helperDark ="), apply_.index("darken()"))
         load = js[js.index("function load()"):js.index("let watched")]
-        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes"])', load)
-        self.assertIn("apply(s.excluded, s.darken, s.themes)", load)
-        self.assertIn("apply(msg.domains, msg.darken, msg.themes)", js)
+        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite"])', load)
+        self.assertIn("apply(s.excluded, s.darken, s.themes, s.lite)", load)
+        self.assertIn("apply(msg.domains, msg.darken, msg.themes, msg.lite)", js)
         # the site's own stored theme: run again once the list is known
         # (a restore, a late write), before the marks and Dark Reader
         self.assertIn("themeRun(themeCfg, false);", apply_)
@@ -1499,7 +1499,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         wait = int(re.search(r"const TAB_WAIT_MS = (\d+);", js).group(1))
         self.assertLess(wait / 1000.0, bg.LIVE_ACK_TIMEOUT / 2)
         self.assertRegex(js, r"Promise\.race\(\[\s*browser\.tabs\.sendMessage\(tab\.id, "
-                             r"\{type: \"excluded\", domains, darken: dark, themes: theme\}\)\.catch\(\(\) => \{\}\),\s*"
+                             r"\{type: \"excluded\", domains, darken: dark, themes: theme, lite\}\)\.catch\(\(\) => \{\}\),\s*"
                              r"new Promise\(\(resolve\) => setTimeout\(resolve, TAB_WAIT_MS\)\)")
         # Fix B: lists are applied one at a time.
         self.assertIn("queue = queue.then(job)", js)
@@ -1509,19 +1509,23 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertEqual(js.count("++reportGen"), 1)
         # "applied" goes back only on the port the list came on.
         self.assertIn("applyList(cleanList(msg.domains), msg.darken === true, "
-                      "cleanThemes(msg.themes), msg.seq, self)", js)
+                      "cleanThemes(msg.themes), msg.lite === true, msg.seq, self)", js)
         self.assertIn("&& from === port)", js)
         # darken (the darkPages setting) is stored with the list and read
         # back at startup: only true counts.
-        self.assertIn("browser.storage.local.set({excluded: domains, darken: dark, themes: theme})", js)
-        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes"])', js)
+        self.assertIn("browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})", js)
+        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite"])', js)
+        self.assertIn("lite = s.lite === true;", js)
+        # a push that changes nothing reaches no tab, and is still acked
+        self.assertIn("if (changed || first) {", js)
+        self.assertLess(js.index("if (changed || first) {"), js.index('send({type: "applied", seq})'))
         self.assertIn("themes = cleanThemes(s.themes);", js)
         self.assertIn("darken = s.darken === true;", js)
         # a failed write is retried by the next list, even an identical one:
         # storage must not keep an old darken the helper switched off
         self.assertIn("let saved = false;", js)
         self.assertIn("if (changed || !saved)", js)
-        self.assertIn("saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme})"
+        self.assertIn("saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})"
                       "\n      .then(() => true, () => false);", js)
         # the theme payload: data for theme.js before the page's scripts,
         # registered again when the list, darken or the recipes change

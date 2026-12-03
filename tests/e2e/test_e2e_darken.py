@@ -213,18 +213,19 @@ html[data-fr-theme="dark"], html[data-fr-theme="dark"] body, html[data-fr-theme=
 # Dark Reader as a module (its UMD wrapper fills `exports`), then content.js
 # with it and a stand-in WebExtension API (the stored exclusion list and
 # darken flag, arguments[3]: left out, as test_e2e_layers.py does, none is
-# stored, which is false). The fetch method content.js hands Dark Reader is
+# stored, which is false; the lite flag, arguments[4], likewise). The fetch method content.js hands Dark Reader is
 # kept as window.bgFetch, its message listener as window.bgMessage.
 RUN = ("const exp = {}; (new Function('exports', 'module', arguments[1]))(exp, {exports: exp});"
        "const setFetch = exp.setFetchMethod;"
        "exp.setFetchMethod = (f) => { window.bgFetch = f; setFetch(f); };"
        "const stored = {excluded: arguments[2]};"
        "if (arguments[3] !== undefined) stored.darken = arguments[3];"
+       "if (arguments[4] !== undefined) stored.lite = arguments[4];"
        "const stub = {storage: {local: {get: () => Promise.resolve(stored)}},"
        "  runtime: {onMessage: {addListener(f) { window.bgMessage = f; }}}};"
        "(new Function('browser', 'DarkReader', arguments[0]))(stub, exp);")
 # The helper's list as background.js forwards it to the page.
-MESSAGE = "window.bgMessage({type: 'excluded', domains: arguments[0], darken: arguments[1]});"
+MESSAGE = "window.bgMessage({type: 'excluded', domains: arguments[0], darken: arguments[1], lite: arguments[2]});"
 DARKENED = "return !!document.querySelector('style.darkreader');"
 FETCHED = ("return window.bgFetch(arguments[0]).then((r) => r.text(), () => 'refused');")
 

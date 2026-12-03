@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **Lighter on old computers**: the companion add-on reads the lite setting the sync sends, and spaces its page passes twice as far apart with it. A sync without it is the full mode.
+- The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
+
+### Fixed
+
+- **A sync that changes nothing no longer repaints every open tab** (with Live control): the add-on still confirms it, but no page runs its passes again. A page back from the back/forward cache with nothing new runs none either, and a tab title that changes every second is reported once it rests.
+
 ## [1.5.3] - 2026-12-02
 
 ### Fixed

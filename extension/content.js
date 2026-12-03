@@ -6246,7 +6246,7 @@ function hovered() {
 function passFloats() {
   if (off === false && !floatFrame)
     floatFrame = requestAnimationFrame(function tick(now) {
-      if (now - floatsAt < INK_MS) {
+      if (now - floatsAt < inkGap()) {
         floatFrame = requestAnimationFrame(tick);
         return;
       }
@@ -6260,7 +6260,7 @@ function passFloats() {
 function ink() {
   if (!inkFrame)
     inkFrame = requestAnimationFrame(function tick(now) {
-      if (now - inkAt < INK_MS) {
+      if (now - inkAt < inkGap()) {
         inkFrame = requestAnimationFrame(tick);
         return;
       }
@@ -6289,7 +6289,7 @@ let layerFrame = 0, layersAt = -Infinity;
 function layers() {
   if (!layerFrame)
     layerFrame = requestAnimationFrame(function tick(now) {
-      if (now - layersAt < INK_MS) {
+      if (now - layersAt < inkGap()) {
         layerFrame = requestAnimationFrame(tick);
         return;
       }
@@ -6360,7 +6360,22 @@ function settleTick(now) {
     settleFrame = requestAnimationFrame(settleTick);
 }
 
-function apply(domains, dark, themes) {
+// lite: weak hardware (the plugin's lite setting), passes spaced further
+// apart. appliedKey: the inputs of the last apply; the same ones again (a
+// sync that changed nothing, a page back from the back/forward cache)
+// change nothing and run no pass.
+let lite = false, appliedKey = null;
+
+function inkGap() {
+  return lite ? 2 * INK_MS : INK_MS;
+}
+
+function apply(domains, dark, themes, liteFlag) {
+  const key = JSON.stringify([Array.isArray(domains) ? domains : null, dark === true, themes && themes.rev || "", liteFlag === true]);
+  if (key === appliedKey)
+    return;
+  appliedKey = key;
+  lite = liteFlag === true;
   helperDark = dark === true;
   off = Array.isArray(domains) && hostExcluded(location.hostname.toLowerCase().replace(/\.$/, ""), domains);
   themeCfg = {dark: helperDark, excluded: Array.isArray(domains) ? domains : [], themes: themes || {}};
@@ -6380,9 +6395,9 @@ function apply(domains, dark, themes) {
 // of turning on the live styles of a site excluded at sync. darken is
 // stored with it (no darken stored: an older add-on's list, false).
 function load() {
-  browser.storage.local.get(["excluded", "darken", "themes"]).then((s) => {
+  browser.storage.local.get(["excluded", "darken", "themes", "lite"]).then((s) => {
     if (!fromMessage && Array.isArray(s.excluded))
-      apply(s.excluded, s.darken, s.themes);
+      apply(s.excluded, s.darken, s.themes, s.lite);
   }, () => {});
 }
 
@@ -6468,7 +6483,7 @@ watch();
 browser.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "excluded") {
     fromMessage = true;
-    apply(msg.domains, msg.darken, msg.themes);
+    apply(msg.domains, msg.darken, msg.themes, msg.lite);
   }
 });
 
