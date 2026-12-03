@@ -1899,7 +1899,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -2179,7 +2179,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?!(?:[^/]*\\.)?(?:example\\.org|my-site\\.net)\\.?(?:[:/]|$))(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -2750,7 +2750,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -3020,7 +3020,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?!(?:[^/]*\\.)?(?:example\\.org|my-site\\.net)\\.?(?:[:/]|$))(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -3597,7 +3597,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -3879,7 +3879,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?!(?:[^/]*\\.)?(?:example\\.org|my-site\\.net)\\.?(?:[:/]|$))(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -4454,7 +4454,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }
@@ -4726,7 +4726,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
 /* Site styles: sameerasw/my-internet (MIT); generated, do not edit */
 
 /* a.test.css */
-@-moz-document regexp("https?://(?!(?:[^/]*\\.)?(?:example\\.org|my-site\\.net)\\.?(?:[:/]|$))(?:[^/]*\\.)?a\\.test\\.?(?:[:/].*)?") {
+@-moz-document domain("a.test"), domain("a.test.") {
 @media not (prefers-color-scheme: dark) {
 :where(:root:not([data-browserglass-off]),:not(:root,* *)){body:where(&,& *) { background: none !important; }}
 }

@@ -39,8 +39,9 @@ MAX_GROWTH = 0.45
 MAX_GROWTH_LIVE = 0.65
 # The content file with each site style once per colour scheme, against
 # one copy (see test_scheme_size).
-MAX_SCHEME_RATIO = 2.75
-BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document regexp\("(?P<rx>[^"]*)"\) \{\n')
+MAX_SCHEME_RATIO = 2.95
+BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document (?:regexp\("(?P<rx>[^"]*)"\)'
+                   r'|domain\("(?P<dom>[^"]*)"\), domain\("(?P=dom)\."\)) \{\n')
 
 # Selector list -> the list gated with G. 19 cases: lists, :root/html,
 # pseudo-elements (legacy ones included), combinators, :has/:is/:not,
@@ -119,8 +120,11 @@ def braces(text):
 
 
 def blocks(css):
-    """[(comment, compiled pattern, start)] of the regexp() blocks of `css`."""
-    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx"))), m.start())
+    """[(comment, compiled pattern, start)] of the regexp() and domain()
+    blocks of `css` (a domain() block as the regexp it stands for)."""
+    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx")) if m.group("rx") is not None
+                                            else r"[a-z][a-z0-9+.-]*://(?:[^/]*\.)?%s\.?(?:[:/].*)?"
+                                            % m.group("dom").replace(".", "\\.")), m.start())
             for m in BLOCK.finditer(css)]
 
 
@@ -482,11 +486,11 @@ class SchemeTest(unittest.TestCase):
             css = bg.sites_build_css(sites, gate=gate)
             found = blocks(css)
             self.assertGreater(len(found), 3)
-            rows = bg._sites_blocks(sites)
+            rows = bg._sites_block_rows(sites)
             self.assertEqual(len(rows), len(found))
-            for comment, tail, body in rows:
+            for comment, tail, body, _, cond in rows:
                 with self.subTest(gate=gate, block=comment):
-                    want = bg._sites_block_text(comment, "https?://" + tail, body, gate)
+                    want = bg._sites_block_text(comment, cond or 'regexp("https?://%s")' % tail, body, gate)
                     self.assertIn(want, css)
                     self.assertIn('") {\n@media not (prefers-color-scheme: dark) {\n', want)
                     shadow = comment != bg.SITES_GENERIC_COMMENT
@@ -770,7 +774,8 @@ class ContentTest(unittest.TestCase):
         """The scheme gating (_scheme_gated) writes each site style twice,
         once per colour scheme, the dark copy gated: the file is at most
         MAX_SCHEME_RATIO times the one with a single copy (the live gating
-        alone; measured: x2.51 with liveControl off, x2.13 on)."""
+        alone; measured: x2.90 with liveControl off, x2.25 on: the domain()
+        blocks shrank the single copy most)."""
         sites = real_sites()
         single = bg._scheme_gated
 
@@ -864,7 +869,7 @@ class LiveSectionTest(unittest.TestCase):
             known = sorted(set(index.suffix) | {h for _, hosts in index.mapped for h in hosts}
                            | {b + ".test" for b in index.dash})
             hosts = bg._live_hosts(index, known + ["nothing.test"])
-            for comment, tail, _, may_match in bg._sites_block_rows(sites):
+            for comment, tail, _, may_match, _ in bg._sites_block_rows(sites):
                 rx = re.compile(bg.css_unescape("https?://" + tail))
                 for host in hosts:
                     if rx.fullmatch("https://%s/" % host):

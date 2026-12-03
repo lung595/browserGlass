@@ -2910,12 +2910,12 @@ def content_live_section(settings, sites):
         generic = settings["genericStyle"]
         hosts = _live_hosts(_sites_index(sites, generic), domains)
         rows = _sites_block_rows(sites, (), settings["disabledStyles"], generic)
-        for comment, tail, body, may_match in rows:
+        for comment, tail, body, may_match, _ in rows:
             if not any(may_match(host) for host in hosts):
                 continue
             rx = re.compile(css_unescape("https?://" + tail))
             if any(rx.fullmatch("https://%s/" % host) for host in hosts):
-                out.append(_sites_block_text(comment, "https?://" + look + tail, body,
+                out.append(_sites_block_text(comment, 'regexp("https?://%s%s")' % (look, tail), body,
                                              GATE_LIVE_ROOT) + "\n")
     return "\n".join(out)
 
@@ -3314,7 +3314,8 @@ def _deeper_domains(suffix):
 
 def sites_build_css(sites, excluded=(), disabled=(), generic=True, problems=None, gate=None):
     """userContent CSS of the site styles: one @-moz-document regexp() block
-    per dedicated style, per mapping entry, then the generic style. "" when
+    (domain() for most dedicated styles, see _sites_block_rows) per
+    dedicated style, per mapping entry, then the generic style. "" when
     there is nothing to emit.
 
     `excluded`: domains (normalize_domain) refused by every block.
@@ -3328,24 +3329,25 @@ def sites_build_css(sites, excluded=(), disabled=(), generic=True, problems=None
     (live_gate; None: not gated by liveControl). Every block is also gated
     on the colour scheme (_scheme_gated), with or without `gate`.
     """
-    blocks = _sites_blocks(sites, excluded, disabled, generic, problems)
-    if not blocks:
+    rows = _sites_block_rows(sites, excluded, disabled, generic, problems)
+    if not rows:
         return ""
     out = [SITES_HEADER]
-    out += [_sites_block_text(comment, "https?://" + tail, body, gate)
-            for comment, tail, body in blocks]
+    out += [_sites_block_text(comment, cond or 'regexp("https?://%s")' % tail, body, gate)
+            for comment, tail, body, _, cond in rows]
     return "\n\n".join(out) + "\n"
 
 
-def _sites_block_text(comment, rx, body, gate=None):
+def _sites_block_text(comment, cond, body, gate=None):
     """One site style block: `comment` line, then `body` in an
-    @-moz-document regexp("`rx`") block, gated on the colour scheme and
+    @-moz-document `cond` block (its regexp() or domain() condition text),
+    gated on the colour scheme and
     `gate` (_scheme_gated; the generic style without the shadow branch
     under a dark theme, and, live-gated, never on an element carrying
     ATTR_OWN: the add-on's marks need liveControl)."""
     generic = comment == SITES_GENERIC_COMMENT
-    return '%s\n@-moz-document regexp("%s") {\n%s\n}' % (
-        comment, rx, _scheme_gated(body, gate, not generic, generic and gate is not None))
+    return '%s\n@-moz-document %s {\n%s\n}' % (
+        comment, cond, _scheme_gated(body, gate, not generic, generic and gate is not None))
 
 
 def _sites_blocks(sites, excluded=(), disabled=(), generic=True, problems=None):
@@ -3385,7 +3387,13 @@ def _sites_errors(text):
 def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=None):
     """_sites_blocks with a fourth item per block, `may_match(host)`: False
     when the block's regexp cannot match https://host/ (a test cheaper than
-    the regexp, for content_live_section)."""
+    the regexp, for content_live_section), and a fifth, `cond`: the
+    domain() condition sites_build_css writes instead of the regexp, or
+    None. A dedicated style D with no deeper dedicated style and no
+    excluded domain under or above it matches exactly D and its
+    subdomains: domain("D"), domain("D.") (the final dot), which Firefox
+    tests much faster than a regexp on every document (frames included).
+    The scheme is not tested: harmless."""
     index = _sites_index(sites, generic)
     excluded = [d for d in (normalize_domain(x) for x in excluded) if d]
     skip = {name + ".css" for name in (normalize_style_name(x) for x in disabled) if name}
@@ -3401,18 +3409,21 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
     www = "(?:www\\\\.)?"
     out = []
 
-    def block(comment, tail, text, may_match):
-        out.append(("/* %s */" % comment, tail, _drop_bg_fades(text), may_match))
+    def block(comment, tail, text, may_match, cond=None):
+        out.append(("/* %s */" % comment, tail, _drop_bg_fades(text), may_match, cond))
 
     deeper = _deeper_domains(index.suffix)
     for domain, key in sorted(index.suffix.items()):
         if key in skip:
             continue
         neg = ""
+        cond = None
         if deeper.get(domain):
             neg = "(?!%s(?:%s)%s)" % (any_sub, css_rx_alt(deeper[domain]), _HOST_END)
+        elif not any(_covered(e, [domain]) or _covered(domain, [e]) for e in excluded):
+            cond = 'domain("%s"), domain("%s.")' % (domain, domain)
         block(key, "%s%s%s%s%s" % (neg_excl, neg, any_sub, css_rx_escape(domain), end),
-              index.css[key], lambda host, d=domain: host == d or host.endswith("." + d))
+              index.css[key], lambda host, d=domain: host == d or host.endswith("." + d), cond)
     for base, key in sorted(index.dash.items()):
         if key in skip:
             continue
@@ -3436,7 +3447,7 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
             known.append("%s(?:%s)%s" % (www, css_rx_alt(hosts), _HOST_END))
         lookahead = "(?!%s)" % "|".join(known) if known else ""
         out.append((SITES_GENERIC_COMMENT, "%s%s.*" % (neg_excl, lookahead),
-                    _drop_bg_fades(index.css[SITES_GENERIC_KEY]), lambda host: True))
+                    _drop_bg_fades(index.css[SITES_GENERIC_KEY]), lambda host: True, None))
     return out
 
 
