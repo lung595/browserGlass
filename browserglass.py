@@ -123,6 +123,8 @@ STATE_DIR_REL = "dms/browserGlass"
 STATE_FILE = "state.json"
 STATE_LOCK = "state.lock"
 BACKUP_DIR = "backup"  # backup/<profile-hash>/{userChrome.css,userContent.css,user.js}
+RENDER_DIR = "render"  # render/<key>.json: the last content renders (_render_content_cached)
+RENDER_KEEP = 6
 
 # Embedded data (relative to the --data folder, <plugin>/data).
 PSL_FILE = "public_suffix_list.dat"   # Mozilla Public Suffix List (section psl)
@@ -5470,6 +5472,12 @@ def native_host(env, data_dir, stdin, stdout, bpid):
 #   backup/<profile_id>/{userChrome.css,userContent.css,user.js}
 #                original files without any v0/v1 addition, taken once
 #                before the first write, never overwritten
+#   render/<key>.json
+#                {"content", "problems"}: a content stylesheet rendered by a
+#                sync with --plugin-dir and --data, keyed on everything it
+#                depends on (_render_cache_base, _render_content_cached),
+#                so a sync that changes nothing skips the gating of the site
+#                styles; the RENDER_KEEP newest are kept
 #   pending/<profile_id>.json
 #                written by uninstall for a profile whose prefs.js cleanup
 #                waits for the browser to close: {version, path, plan
@@ -6846,6 +6854,68 @@ def _render_content(settings, opacity, sites, off, surfaces, problems=None):
     return content_css(settings, opacity, sites_css, off, surfaces, sites)
 
 
+def _render_cache_base(plugin_dir, data_dir):
+    """sha256 (an object) over what the content render depends on besides
+    its arguments: the version, the script's own bytes (a code change
+    without a version bump), and the site style files sites_load reads.
+    None when one of them cannot be read: no cache then."""
+    digest = hashlib.sha256(VERSION.encode("ascii") + b"\0")
+    try:
+        paths = [os.path.join(plugin_dir, PROG + ".py"),
+                 os.path.join(data_dir, SITES_STYLES_FILE), os.path.join(data_dir, SITES_MAPPING_FILE)]
+        own = os.path.join(data_dir, SITES_OWN_DIR)
+        names = sorted(n for n in os.listdir(own) if n.endswith(".css")) if os.path.isdir(own) else []
+        paths += [os.path.join(own, name) for name in names]
+        for path in paths:
+            try:
+                text = read_text(path, DATA_READ_LIMIT)
+            except FileNotFoundError:
+                text = "\0missing"
+            digest.update(("%s\0%d\0" % (os.path.basename(path), len(text))).encode("utf-8", "surrogateescape"))
+            digest.update(text.encode("utf-8", "surrogateescape"))
+    except (OSError, ValueError):
+        return None
+    return digest
+
+
+def _render_content_cached(cache, settings, opacity, sites, off, surfaces, problems=None):
+    """_render_content(), read back from RENDER_DIR when the same inputs
+    were rendered before (`cache`: None, or (folder, _render_cache_base));
+    a miss renders and saves it. A broken cache is a miss, and a failed
+    write is ignored: the cache never fails a sync."""
+    if cache is None:
+        return _render_content(settings, opacity, sites, off, surfaces, problems)
+    folder, base = cache
+    digest = base.copy()
+    digest.update(json.dumps([settings, opacity, off, surfaces, sites is not None],
+                             sort_keys=True).encode("utf-8"))
+    path = os.path.join(folder, digest.hexdigest() + ".json")
+    try:
+        doc = json.loads(read_text(path, DATA_READ_LIMIT))
+        content, found = doc["content"], doc["problems"]
+        if isinstance(content, str) and isinstance(found, list) and all(isinstance(p, str) for p in found):
+            if problems is not None:
+                problems.extend(found)
+            return content
+    except (OSError, ValueError, RecursionError, KeyError, TypeError):
+        pass
+    found = []
+    content = _render_content(settings, opacity, sites, off, surfaces, found)
+    if problems is not None:
+        problems.extend(found)
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        write_if_changed(path, json.dumps({"content": content, "problems": found}), mode=0o600,
+                         make_dirs=False)
+        names = sorted((e for e in os.scandir(folder) if e.name.endswith(".json") and e.is_file()),
+                       key=lambda e: e.stat().st_mtime, reverse=True)
+        for entry in names[RENDER_KEEP:]:
+            os.unlink(entry.path)
+    except OSError:
+        pass
+    return content
+
+
 def sync_base(settings, opacity, off, chrome, content, restart_content=None):
     """The profile-independent part of what sync writes, for profile_output().
 
@@ -7733,8 +7803,12 @@ def cmd_sync(args, env):
                                              % (getattr(exc, "strerror", None) or exc)))
         surfaces = dms_surfaces(env)
         chrome = chrome_css(settings, opacity, surfaces, args.off)
+        cache = None
+        if args.plugin_dir and args.data:
+            base = _render_cache_base(args.plugin_dir, args.data)
+            cache = (os.path.join(sdir, RENDER_DIR), base) if base is not None else None
         problems = []
-        content = _render_content(settings, opacity, sites, args.off, surfaces, problems)
+        content = _render_content_cached(cache, settings, opacity, sites, args.off, surfaces, problems)
         for problem in problems:
             warnings.append(make_warning(WARN_SITE_STYLE, "site style skipped: %s" % problem))
         # restart_hash: the content rendered for real with no exclusion
@@ -7746,7 +7820,7 @@ def cmd_sync(args, env):
             bare["excluded"] = []
 
             def restart_content():
-                return _render_content(bare, opacity, sites, args.off, surfaces)
+                return _render_content_cached(cache, bare, opacity, sites, args.off, surfaces)
 
         ctx = {
             "env": env, "sdir": sdir, "state": state, "warnings": warnings,
@@ -8530,6 +8604,7 @@ def cmd_uninstall(args, env):
                 state["synced"] = False
                 state["signed_xpi"] = None
                 state_save(sdir, state, warnings)
+                shutil.rmtree(os.path.join(sdir, RENDER_DIR), ignore_errors=True)
             else:
                 try:
                     _clear_state_dir(sdir, keep_names)

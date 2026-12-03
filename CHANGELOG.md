@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Syncs that change nothing are much faster.** The page stylesheet of the last syncs is kept in Browser Glass's state folder and read back when nothing it depends on changed (about 0.25 s instead of 0.8 s with Live control).
 - **Fullscreen video is opaque behind the player**, lighter for the compositor: in a page's fullscreen (a video, not F11) the window is black, so niri need not blur and blend under it.
 
 ### Fixed
