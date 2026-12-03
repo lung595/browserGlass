@@ -8,10 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - **Lighter on old computers**: the companion add-on reads the lite setting the sync sends, and spaces its page passes twice as far apart with it. A sync without it is the full mode.
+- A toast or tooltip added to the page no longer runs the full layer pass again: only its text is judged. Each part of the page is watched once instead of all again on each change.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
 
 ### Fixed
 
+- **No more opaque flash when a single-page app swaps its view** (with Live control): the new view keeps the glass and veils of the one it replaces until the next pass judges it.
 - **A chat's title bar over its own scrolling column gets the veil** (an AI chat site, with Live control): a header held at the top of a column that scrolls under it is a bar, even when the column is narrower than the window; the text no longer shows through it. A header placed inside the scrolling text, which scrolls away with it, stays no bar.
 - **A bar's tint and blur switch together**: a site fading its header's background no longer shows the old tint over the new veil for a moment.
 - **A sync that changes nothing no longer repaints every open tab** (with Live control): the add-on still confirms it, but no page runs its passes again. A page back from the back/forward cache with nothing new runs none either, and a tab title that changes every second is reported once it rests.

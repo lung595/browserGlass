@@ -115,15 +115,10 @@ class ExtensionSourcesTest(unittest.TestCase):
             "document.body",
             "root, {attributes: true}",
             # the layers: the size of the document, the body, its children
-            # and the marked elements; the body's children (not its subtree)
-            "document.documentElement",
-            "document.body",
-            "el",
-            "el",
+            # and the marked elements, each once (observeLayer); the body's
+            # children (not its subtree)
             "el",
             "document.body, {childList: true}",
-            # each canvas once, to judge a backdrop shown or grown later
-            "canvas",
             # the style sheets of <head> (its children only) and the
             # attributes of <body>: the page's own colours changing late
             "head, {childList: true}",

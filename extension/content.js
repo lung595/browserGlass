@@ -1242,6 +1242,7 @@ let schemed = new Map();
 let framesWatched = false;
 
 const newFrames = new MutationObserver((records) => {
+  carryMarks(records);
   for (const r of records)
     for (const el of r.addedNodes)
       if (el.localName === "iframe" || el.firstElementChild && el.querySelector("iframe"))
@@ -1257,6 +1258,9 @@ function frameSchemes() {
     framesWatched = false;
     return;
   }
+  for (const el of schemed.keys())
+    if (!el.isConnected)
+      schemed.delete(el);
   if (!framesWatched) {
     framesWatched = true;
     newFrames.observe(document, {childList: true, subtree: true});
@@ -1424,7 +1428,7 @@ const layerColors = new WeakMap();
 // swapped) look again.
 function mark(el, attr) {
   el.setAttribute(attr, "");
-  layerSizes.observe(el);
+  observeLayer(el);
 }
 
 // Whether an element covers most of the window: a layer of the page's
@@ -1809,7 +1813,7 @@ function hideBackdrops() {
   for (const canvas of everywhere("canvas")) {
     if (!canvasesWatched.has(canvas)) {
       canvasesWatched.add(canvas);
-      layerSizes.observe(canvas);
+      observeLayer(canvas);
     }
     if (canvasBackdrop(canvas))
       canvas.setAttribute(UNDER, "");
@@ -2248,6 +2252,9 @@ function markBars() {
     liftHeads();
     return;
   }
+  for (const el of heads)
+    if (!el.isConnected)
+      heads.delete(el);
   veil(root);
   const w = root.clientWidth, h = window.innerHeight;
   // The inner scroller the content scrolls in under `el`, or null: a chat
@@ -6368,19 +6375,60 @@ function layers() {
     });
 }
 
-const layerSizes = new ResizeObserver(layers);
+// A size report: a target gone from the page is no longer watched (the
+// pass still runs: a removal is how a swapped view is looked at again).
+// A small out-of-flow box with a size (a tooltip, a toast) is no layer,
+// bar or column: only its text is judged (ink).
+const LAYER_MARKS = "[" + CANVAS + "], [" + BAR + "], [" + FILLED + "], [" + UNDER + "]";
+
+function layersFrom(entries) {
+  for (const e of entries)
+    if (!e.target.isConnected) {
+      layerSizes.unobserve(e.target);
+      observedLayers.delete(e.target);
+    }
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  for (const e of entries) {
+    const el = e.target, box = e.borderBoxSize && e.borderBoxSize[0];
+    const bw = box ? box.inlineSize : e.contentRect.width, bh = box ? box.blockSize : e.contentRect.height;
+    if (el === document.documentElement || el === document.body || el.localName === "canvas"
+        || !el.isConnected || el.matches(LAYER_MARKS) || !(bw > 0 && bh > 0 && bw < 0.5 * w && bh < 0.35 * h)
+        || !/^(fixed|absolute)$/.test(getComputedStyle(el).position)) {
+      layers();
+      return;
+    }
+  }
+  ink();
+}
+
+const layerSizes = new ResizeObserver(layersFrom);
+
+// Each element is observed once: observing it again would report it again
+// (a second pass). Taken off together, once the add-on is off.
+let observedLayers = new WeakSet();
+
+function observeLayer(el) {
+  if (!observedLayers.has(el)) {
+    observedLayers.add(el);
+    layerSizes.observe(el);
+  }
+}
 
 function watchLayers() {
-  if (off !== false || !document.body)
+  if (off !== false) {
+    layerSizes.disconnect();
+    observedLayers = new WeakSet();
+    canvasesWatched = new WeakSet();
     return;
-  layerSizes.disconnect();
-  canvasesWatched = new WeakSet();
-  layerSizes.observe(document.documentElement);
-  layerSizes.observe(document.body);
+  }
+  if (!document.body)
+    return;
+  observeLayer(document.documentElement);
+  observeLayer(document.body);
   for (const el of document.body.children)
-    layerSizes.observe(el);
+    observeLayer(el);
   for (const el of marked("[" + CANVAS + "], [" + BAR + "]"))
-    layerSizes.observe(el);
+    observeLayer(el);
   if (bodyKids.body !== document.body) {
     bodyKids.disconnect();
     bodyKids.body = document.body;
@@ -6388,10 +6436,83 @@ function watchLayers() {
   }
 }
 
-const bodyKids = new MutationObserver(() => {
-  watchLayers();
-  layers();
+// A child added to the body is watched (its size reported, layersFrom); a
+// child removed is no longer, and runs a pass only when it held a layer
+// (a swapped view: what it covered is looked at again).
+const bodyKids = new MutationObserver((records) => {
+  if (off !== false)
+    return;
+  carryMarks(records);
+  let gone = false;
+  for (const r of records) {
+    for (const n of r.addedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE)
+        observeLayer(n);
+    for (const n of r.removedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        layerSizes.unobserve(n);
+        observedLayers.delete(n);
+        gone ||= n.matches(LAYER_MARKS) || !!n.querySelector(LAYER_MARKS);
+      }
+  }
+  if (gone)
+    layers();
 });
+
+// A single-page app swaps a view for a new one (same element, new text):
+// the new one keeps the glass and the veils of the one it replaces (same
+// tag, id and class) until the next pass judges it, instead of showing
+// opaque for a frame or more. Observers run before the next paint. Only
+// when a removed subtree held a mark; CARRY_SCAN added elements at most.
+// INK is not carried: it needs its colour read (inkFrom).
+const CARRIED = "[" + CANVAS + "], [" + BAR + "], [" + BLOCK + "], [" + FILLED + "]";
+const CARRY_SCAN = 200;
+
+function carryMarks(records) {
+  let old = null;
+  for (const r of records)
+    for (const n of r.removedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        const found = n.querySelectorAll(CARRIED);
+        if (!found.length && !n.matches(CARRIED))
+          continue;
+        old = old || new Map();
+        for (const el of n.matches(CARRIED) ? [n, ...found] : found) {
+          const key = el.localName + "#" + el.id + "." + el.getAttribute("class");
+          if (!old.has(key))
+            old.set(key, {canvas: el.getAttribute(CANVAS), filled: el.getAttribute(FILLED), bar: el.hasAttribute(BAR),
+              block: el.getAttribute(BLOCK), bars: barColors.get(el), layer: layerColors.get(el)});
+        }
+      }
+  if (!old)
+    return;
+  let left = CARRY_SCAN;
+  for (const r of records)
+    for (const n of r.addedNodes) {
+      if (n.nodeType !== Node.ELEMENT_NODE || !n.isConnected)
+        continue;
+      const walker = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT);
+      for (let el = n; el && left > 0; el = walker.nextNode(), left--) {
+        const was = old.get(el.localName + "#" + el.id + "." + el.getAttribute("class"));
+        if (!was || el.matches(CARRIED))
+          continue;
+        if (was.canvas !== null) {
+          el.setAttribute(CANVAS, was.canvas);
+          if (was.layer !== undefined)
+            layerColors.set(el, was.layer);
+        }
+        if (was.filled !== null)
+          el.setAttribute(FILLED, was.filled);
+        if (was.block !== null)
+          el.setAttribute(BLOCK, was.block);
+        if (was.bar) {
+          mark(el, BAR);
+          if (was.bars)
+            barColors.set(el, was.bars);
+        }
+      }
+    }
+}
 
 const SETTLE_MS = [100, 500, 1500, 3000];
 let settleStart = 0, settleStep = 0, settleFrame = 0;
