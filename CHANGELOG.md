@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Works out of the box when DMS windows are fully opaque.** With a DMS window opacity of 100% (or no window rule), Browser Glass now uses its own **Browser opacity** (85% by default) instead of staying off. The status says the opacity is the plugin's default. Only an override or a forced opacity of 100% keeps the glass off.
 - **Pages and frames load faster: most site styles are matched by domain.** A site style for one domain and its subdomains is now picked by the browser's `domain()` test instead of a pattern it had to run on the address of every page and frame. The styles for a domain with a more specific style under it, or next to an excluded site, and those for a name under any ending (`-google.com`) keep their pattern.
 - **The browser helper starts faster and uses about half the memory.** The companion's native host runs from Python's cached bytecode (in `~/.cache/dms/browserGlass-pyc/`, removed by the uninstall) instead of compiling Browser Glass's script at each browser start, and no longer loads the public suffix list it did not need. Existing installs get the new helper at their next sync; a browser already running keeps the old one until it restarts.
 - **Syncs that change nothing are much faster.** The page stylesheet of the last syncs is kept in Browser Glass's state folder and read back when nothing it depends on changed (about 0.25 s instead of 0.8 s with Live control).

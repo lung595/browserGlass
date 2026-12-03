@@ -2294,11 +2294,15 @@ def _clamp01(value, default=DEFAULT_OPACITY):
 def effective_opacity(settings, dms_value, forced=None):
     """(opacity, source) of the glass: `forced` (sync --opacity) when given,
     else the settings override when opacityOverride is on, else DMS's global
-    opacity `dms_value`. source is "forced", "override" or "dms"."""
+    opacity `dms_value`, unless DMS's windows are opaque (1, also without a
+    rule): then the plugin's own opacity setting, so glass works out of the
+    box. source is "forced", "override", "dms" or "default"."""
     if forced is not None:
         return _clamp01(forced), "forced"
     if settings["opacityOverride"]:
         return _clamp01(settings["opacity"]), "override"
+    if _clamp01(dms_value) >= 1.0:
+        return _clamp01(settings["opacity"]), "default"
     return _clamp01(dms_value), "dms"
 
 
@@ -5682,7 +5686,7 @@ def new_state(synced=False):
 # leaves state.json untouched.
 _LAST_SYNC_SKIP = ("blur", "isLight", "opacity")
 _WARNING_CODE = re.compile(r"[a-z][a-z0-9_]{0,63}")
-OPACITY_SOURCES = ("dms", "override", "forced")
+OPACITY_SOURCES = ("dms", "override", "forced", "default")
 
 
 def last_sync_record(settings, glass, warnings, darken=None):

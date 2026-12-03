@@ -175,7 +175,7 @@ class SignedCase(CompanionCase):
 
     def sync_here(self, **over):
         """sync in-process (to count calls), live_push left out."""
-        argv = ["sync", "--settings", settings_json(**over), "--plugin-dir", str(self.plugin)]
+        argv = ["sync", "--settings", settings_json(**over), "--plugin-dir", str(self.plugin), "--opacity", "1"]
         out = io.StringIO()
         with mock.patch.object(bg, "live_push", lambda env, domains, darken=False: (0, frozenset())), \
                 contextlib.redirect_stdout(out):

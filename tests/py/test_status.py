@@ -231,16 +231,18 @@ class GlassInputsTest(StatusCase):
         self.assertTrue(doc["niri"]["rule"])
         self.sync()
         doc = self.status()
-        self.assertEqual((doc["glass"]["active"], doc["glass"]["reason"]), (False, "opaque"))
+        # DMS windows opaque: the plugin's own opacity
+        self.assertEqual((doc["glass"]["active"], doc["glass"]["opacity"], doc["glass"]["opacity_source"]),
+                         (True, 0.85, "default"))
         self.assertTrue(all(p["applied"] for b in doc["browsers"] for p in b["profiles"]))
-        self.assertFalse(doc["niri"]["rule"])
+        self.assertTrue(doc["niri"]["rule"])
 
     def test_preview_before_any_sync(self):
         self.home()
         self.fh.write(".config/niri/dms/windowrules.kdl", "window-rule {\n    opacity 1\n}\n")
         glass = self.status()["glass"]
-        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"]),
-                         (False, "opaque", "dms"))
+        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"], glass["opacity"]),
+                         (True, "active", "default", 0.85))
 
     def test_profile_sync_keeps_the_global_record(self):
         # A --profile sync (as the screenshot tools do) must not change what status shows

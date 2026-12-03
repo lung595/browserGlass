@@ -106,10 +106,10 @@ The rule covers **every** window of those browsers, including a profile Browser 
 | --- | --- |
 | **Tint** | The DMS `surface` colour of the current mode, from `~/.cache/dms/dms-colors.json`. Without that file: `#101418` in dark mode, `#f7f9ff` in light mode |
 | **Mode** | DMS light or dark mode |
-| **Opacity** | The first global window rule (a `window-rule` with no `match`) that sets an `opacity` in `~/.config/niri/dms/windowrules.kdl`, the file DMS writes from **Settings → Applications → Window rules**. 100% if there is none. With **Override** on, the **Browser opacity** slider instead |
+| **Opacity** | The first global window rule (a `window-rule` with no `match`) that sets an `opacity` in `~/.config/niri/dms/windowrules.kdl`, the file DMS writes from **Settings → Applications → Window rules**. When it is 100%, or there is none, the **Browser opacity** slider (85% by default), so the glass works out of the box. With **Override** on, the **Browser opacity** slider always |
 | **Blur** | **Settings → Interface style → Background blur**. With blur off, the glass stays off |
 
-The status shows where the opacity comes from: *from the DMS window rules*, *set by the override*, or *forced* (from the command line).
+The status shows where the opacity comes from: *from the DMS window rules*, *set by the override*, *the plugin's default* (DMS windows are opaque), or *forced* (from the command line).
 
 The glass is on only when all of these hold, checked in this order:
 
@@ -118,7 +118,7 @@ The glass is on only when all of these hold, checked in this order:
 | *Glass is forced off* | The helper was run with `--off` |
 | *Glass is turned off* | You switched **Glass** off |
 | *DMS blur is off* | DMS blur is off |
-| *Window opacity is 100%* | The opacity in use is 100% |
+| *Window opacity is 100%* | The opacity in use is 100% (the **Browser opacity** slider at 100%, or forced) |
 | *Glass is on* | All good |
 
 ### When Browser Glass acts
