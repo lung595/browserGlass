@@ -1837,9 +1837,9 @@ _CHROME_SPLIT = (
 # privateGlass=false: private windows get an opaque tint. "temporary" only:
 # "permanent" is the always-private mode, which must stay like normal windows.
 _CHROME_PRIVATE_SELECTOR = ':root[privatebrowsingmode="temporary"] body'
-# Last (it beats the private selector by source order): in DOM fullscreen
-# (a video) the window is opaque, so niri can skip its blur and blend; F11
-# is sizemode, not inDOMFullscreen, and keeps the glass.
+# lite only, last (it beats the private selector by source order): in DOM
+# fullscreen (a video) the window is a plain black, nothing to blend behind
+# the player; F11 is sizemode, not inDOMFullscreen, and keeps the glass.
 _CHROME_FULLSCREEN = (
     ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n"
     "  background: #000 !important;\n"
@@ -2806,7 +2806,7 @@ def chrome_css(settings, opacity, surfaces, off=False):
     if not settings["privateGlass"]:
         text += _CHROME_TINT.format(selector=_CHROME_PRIVATE_SELECTOR, a="1", **rgb_text)
         text += _chrome_split(_CHROME_PRIVATE_SELECTOR[:-len("body")], "1", rgb_text)
-    return text + _CHROME_FULLSCREEN
+    return text + (_CHROME_FULLSCREEN if settings["lite"] else "")
 
 
 def _chrome_split(root, a, rgb_text):
