@@ -52,7 +52,7 @@ With **Glass web pages** off, the content file is neutral too: only the interfac
 
 ### The preferences
 
-Browser Glass keeps a marked block in each profile's `user.js`. With **Follow DMS**, **Live control** turned on (it is off by default) and a profile that still has the browser's default add-on preferences, it reads:
+Browser Glass keeps a marked block in each profile's `user.js`. With **Follow DMS**, **Live control** turned on (a new install turns it on) and a profile that still has the browser's default add-on preferences, it reads:
 
 ```js
 // >>> browserGlass v1 managed block (generated, do not edit)
@@ -121,6 +121,18 @@ The glass is on only when all of these hold, checked in this order:
 | *DMS blur is off* | DMS blur is off |
 | *Window opacity is 100%* | The opacity in use is 100%: the **Override** at 100%, or forced |
 | *Glass is on* | All good |
+
+### First install
+
+The [README](../README.md#1-install) has a one-line install that clones the plugin and turns it on through `dms ipc call plugins enable browserGlass` (a plugin cannot turn itself on). On its first start, Browser Glass sets itself up so the glass works without a visit to the settings:
+
+- it turns DMS background blur on if it was off (DMS refuses when an administrator manages that setting; the notification then says why the glass is off);
+- it turns **Live control** on;
+- it picks [Lite mode](#lite-mode) on older computers;
+- it uses its own opacity while DMS windows are opaque (see above);
+- it shows one notification, *Browser Glass ready: restart your browser*. Warnings of that first sync show in the **Status** page instead of as notifications.
+
+It does not add the bar widget, and it never changes `privacy.resistFingerprinting`. An existing install keeps its settings: the first start is told apart by the `noTrigger` key, which every start since 1.1.0 saves. **Settings → Plugins → Browser Glass → Help → Getting started** lists the steps.
 
 ### When Browser Glass acts
 
@@ -194,7 +206,7 @@ You no longer need a site fix just because a site is light only.
 
 ## Live control
 
-The browser reads its style files only when it starts, so an exclusion would normally wait for a restart. **Live control** (**Settings → Plugins → Browser Glass → Live control**, off by default) removes that wait for exclusions, with a small companion add-on in each profile. The same add-on does the work on the pages described above (the sites' own dark themes, Dark pages, page layers, the bars' veil, readable text): with Live control off, the pages get only the glass of the style file. It is opt-in because it changes the browsers' add-on settings (see [The preferences](#the-preferences)); while it is off, the widget's popout and the Status page say what it would add.
+The browser reads its style files only when it starts, so an exclusion would normally wait for a restart. **Live control** (**Settings → Plugins → Browser Glass → Live control**, on for a new install, off for an install that predates it) removes that wait for exclusions, with a small companion add-on in each profile. The same add-on does the work on the pages described above (the sites' own dark themes, Dark pages, page layers, the bars' veil, readable text): with Live control off, the pages get only the glass of the style file. It is opt-in because it changes the browsers' add-on settings (see [The preferences](#the-preferences)); while it is off, the widget's popout and the Status page say what it would add.
 
 **How it works.**
 

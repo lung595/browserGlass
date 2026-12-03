@@ -66,7 +66,8 @@ Item {
     // A clean shell, then a daemon. manual: nothing launches until
     // Proc.flush() (otherwise Proc's debounce timers run, as in DMS)
     // `extra`: more saved settings of the plugin (liveControl, off by default)
-    function fresh(manual, extra) {
+    // (noTrigger: undefined makes it a first install); blur false: DMS blur off
+    function fresh(manual, extra, blur) {
         Proc.reset();
         Proc.autoRun = !manual;
         ProcessLog.reset();
@@ -81,11 +82,18 @@ Item {
         PopoutService.reset();
         NiriService.reset();
         SettingsData.reset();
+        SettingsData.blurEnabled = blur !== false;
         SessionData.isLightMode = false;
+        // An existing install unless extra says {noTrigger: undefined} (a
+        // first install: the daemon saved noTrigger at every start since 1.1.0)
+        const store = Object.assign({
+            "enabled": true,
+            "noTrigger": true
+        }, extra || {});
+        if (store.noTrigger === undefined)
+            delete store.noTrigger;
         SettingsData.pluginSettings = {
-            "browserGlass": Object.assign({
-                "enabled": true
-            }, extra || {})
+            "browserGlass": store
         };
         FileViewLog.reset();
         FileViewLog.put(root.manifest, "{\"id\": \"browserGlass\"}\n");
@@ -232,11 +240,7 @@ Item {
                     t.check("argv", root.syncs()[0], Logic.syncArgv(root.dir, JSON.stringify(s), root.runFile, root.pyc));
                     t.check("the settings file is read at launch, then gone", [Proc.launched.filter(l => l.id === root.syncId)[0].settingsFile, FileViewLog.has(root.runFile)], [JSON.stringify(s), false]);
                     t.check("then one status", Proc.commandsFor(root.statusId), [Logic.statusArgv(root.dir, root.pyc)]);
-                    t.check("and the sites list once", Proc.commandsFor(root.sitesId), [Logic.sitesArgv(root.dir, root.pyc)]);
-                    t.check("sites are shared", root.gv("sites"), JSON.parse(root.fx.sites).map(x => ({
-                                "name": x.name,
-                                "domains": x.domains
-                            })));
+                    t.check("no sites list at start: the settings page loads it", Proc.commandsFor(root.sitesId), []);
                     t.check("syncing is over", root.gv("syncing"), false);
                     // A change after the sync ran: a sync of its own
                     root.save("siteTheme", "dark");
@@ -314,12 +318,12 @@ Item {
                 "run": () => {
                     root.fresh(true);
                     Proc.flush();
-                    t.check("first run: the set-up toast, then the Zen warning", ToastService.log.map(x => [x.level, x.message]), [["info", "Browser Glass is set up: restart your browser to see the glass"], ["warning", "Zen transparency mod detected: it may stack with Browser Glass"]]);
-                    t.check("toasts carry the plugin's category", ToastService.log.map(x => x.category), ["browserGlass", "browserGlass"]);
+                    t.check("first run: one notification, the Zen warning only in the status", ToastService.log.map(x => [x.level, x.message]), [["info", "Browser Glass ready: restart your browser"]]);
+                    t.check("toasts carry the plugin's category", ToastService.log.map(x => x.category), ["browserGlass"]);
                     t.check("lastSync is shared", root.gv("lastSync"), Logic.parseSync(root.fx.sync, 0).result);
                     t.check("glassActive is shared", root.gv("glassActive"), true);
                     Proc.flush();
-                    t.check("the same warning in status: no second toast", ToastService.log.length, 2);
+                    t.check("the same warning in status: no toast", ToastService.log.length, 1);
                     t.check("status is shared", root.gv("status"), JSON.parse(root.fx.status));
                     t.check("restartNeeded is shared", [root.gv("restartNeeded"), root.d.restartNeeded], [true, true]);
                     t.check("no error", root.gv("lastError") ?? "", "");
@@ -329,19 +333,19 @@ Item {
                     root.d.requestSync("test");
                     Proc.flush();
                     Proc.flush();
-                    t.check("a no-op sync shows nothing", ToastService.log.length, 2);
+                    t.check("a no-op sync shows nothing", ToastService.log.length, 1);
 
                     // A failure: one toast per distinct error
                     Proc.setResult(root.syncId, root.fx.error, 2);
                     root.d.requestSync("test");
                     Proc.flush();
-                    t.check("an error toast with the error text", ToastService.log.slice(2).map(x => [x.level, x.message, x.details]), [["error", "Browser Glass sync failed", "invalid --settings: expected a JSON object"]]);
+                    t.check("an error toast with the error text", ToastService.log.slice(1).map(x => [x.level, x.message, x.details]), [["error", "Browser Glass sync failed", "invalid --settings: expected a JSON object"]]);
                     t.check("lastError is shared", root.gv("lastError"), "invalid --settings: expected a JSON object");
                     Proc.flush();
                     root.d.requestSync("test");
                     Proc.flush();
                     Proc.flush();
-                    t.check("the same error again: no second toast", ToastService.log.length, 3);
+                    t.check("the same error again: no second toast", ToastService.log.length, 2);
 
                     // The state lock: silent retries on a 2 s debounce, then one toast
                     Proc.setResult(root.syncId, JSON.stringify({
@@ -352,10 +356,10 @@ Item {
                     Proc.flush();
                     Proc.flush();
                     Proc.flush();
-                    t.check("busy: three retries, silent", ToastService.log.length, 3);
+                    t.check("busy: three retries, silent", ToastService.log.length, 2);
                     t.check("on the 2 s retry debounce", root.syncCalls().slice(root.mark + 1).map(c => c.debounceMs), [2000, 2000, 2000]);
                     Proc.flush();
-                    t.check("still busy after them: one error toast", ToastService.log.slice(3).map(x => [x.level, x.details]), [["error", root.busyText]]);
+                    t.check("still busy after them: one error toast", ToastService.log.slice(2).map(x => [x.level, x.details]), [["error", root.busyText]]);
                     t.check("and no more retries", Proc.isPending(root.syncId), false);
 
                     // Back to normal: the error clears
@@ -364,7 +368,7 @@ Item {
                     Proc.flush();
                     Proc.flush();
                     t.check("a good sync clears lastError", root.gv("lastError"), "");
-                    t.check("and shows nothing", ToastService.log.length, 4);
+                    t.check("and shows nothing", ToastService.log.length, 3);
                     root.d.destroy();
                 }
             },
@@ -458,6 +462,53 @@ Item {
                     root.d.statusDone(root.statusWith(true, []), 0);
                     root.d.statusDone("", 1);
                     t.check("a good status resets the count", root.d.polling, true);
+                    root.d.destroy();
+                }
+            },
+            // --- First install: set up without a visit to the settings ----------
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    }, false);
+                    t.check("first install, blur off: DMS blur turned on", SettingsData.sets, [["blurEnabled", true]]);
+                    t.check("and Live control saved on", PluginService.saves.filter(x => x[1] === "liveControl"), [["browserGlass", "liveControl", true]]);
+                    t.check("one start sync asked for", root.syncCalls().length, 1);
+                    Proc.flush();
+                    t.check("exactly one sync", root.syncs().length, 1);
+                    const s = root.settingsOf(root.syncs()[0]);
+                    t.check("it carries Live control and blur", [s.liveControl, s.blur], [true, true]);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    });
+                    t.check("first install, blur already on: no set", SettingsData.sets, []);
+                    Proc.flush();
+                    t.check("Live control on in its sync", root.settingsOf(root.syncs()[0]).liveControl, true);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {}, false);
+                    t.check("existing install, blur off: no set", SettingsData.sets, []);
+                    t.check("and no Live control save", PluginService.saves.filter(x => x[1] === "liveControl"), []);
+                    Proc.flush();
+                    t.check("its sync keeps blur off and Live control off", [root.settingsOf(root.syncs()[0]).blur, root.settingsOf(root.syncs()[0]).liveControl], [false, false]);
+                    Proc.flush();
+                    // The settings page asks for the sites list
+                    root.d.loadSites();
+                    Proc.flush();
+                    t.check("loadSites shares the list", root.gv("sites"), JSON.parse(root.fx.sites).map(x => ({
+                                "name": x.name,
+                                "domains": x.domains
+                            })));
                     root.d.destroy();
                 }
             },
@@ -724,7 +775,9 @@ Item {
             // --- Launcher: noTrigger -------------------------------------------------
             {
                 "run": () => {
-                    root.fresh(true);
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    });
                     t.check("noTrigger saved at start", PluginService.saves.filter(x => x[1] === "noTrigger"), [["browserGlass", "noTrigger", true]]);
                     t.check("and one start sync only", root.syncCalls().length, 1);
                     Proc.flush();

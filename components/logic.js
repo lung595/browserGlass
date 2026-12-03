@@ -22,8 +22,8 @@
 //                           spec "status"), null before the first one
 //   lastSync       object   the last successful `sync` line (contract spec
 //                           "sync"), null before the first one
-//   sites          array    `sites --json` ([{name, domains}]), loaded once
-//                           at start; null until loaded
+//   sites          array    `sites --json` ([{name, domains}]), loaded when
+//                           the settings page opens; null until loaded
 //   lastError      string   the last error ("" when the last sync and status
 //                           succeeded)
 //   syncing        bool     a sync is scheduled or running
@@ -779,10 +779,14 @@ function syncToasts(outcome, ctx, retrying) {
     c.lastErrorShown = "";
     var r = outcome.result;
     if (r.first_run) {
-        if (r.glass)
-            toasts.push({"level": "info", "text": "Browser Glass is set up: restart your browser to see the glass", "details": ""});
-        else
+        if (r.glass) {
+            toasts.push({"level": "info", "text": "Browser Glass ready: restart your browser", "details": ""});
+            // The one notification of an install: its warnings are marked
+            // shown (the status block lists them), never toasted
+            _warningToasts(r.warnings, c, []);
+        } else {
             toasts.push({"level": "info", "text": "Browser Glass is set up, but glass is off", "details": reasonText(r.reason), "detailsTr": true});
+        }
         if (r.running_changed.length > 0) {
             c.restartShown = true;
             c.restartOpacity = r.opacity;

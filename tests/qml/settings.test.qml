@@ -513,6 +513,7 @@ Item {
                 };
                 walk(control("settingsShell"));
                 t.check("every setting is indexed", settings.filter(n => !indexed[n]), []);
+                t.ok("the getting-started steps are on the Help page", find(control("page:help"), "setupGuide") !== null);
                 t.check("all the settings are there", settings.slice().sort(), ["darkPages", "excludedSites", "genericStyle", "glassEnabled", "lite", "liveControl", "newTabGlass", "opacity", "opacityOverride", "pagesTransparent", "privateGlass", "readerOpaque", "siteList", "siteTheme"]);
                 t.check("the labels come from the index", [control("opacityOverride").label, control("siteList").label, control("openGuide").text], ["Override", "Dedicated site styles", "Guide"]);
             }
@@ -545,7 +546,10 @@ Item {
                 t.press(control("excludeClipboard"));
                 t.check("the matched button works", root.daemon.calls[root.daemon.calls.length - 1], ["excludeClipboard"]);
                 control("searchInput").text = "opacity";
-                t.check("a search across pages", shownPages(), ["status", "opacity"]);
+                t.check("a search across pages (the getting-started steps name the opacity)", shownPages(), ["status", "opacity", "help"]);
+                control("searchInput").text = "install";
+                t.ok("searching install finds the getting-started steps", shownPages().indexOf("help") >= 0 && control("setupGuide").visible);
+                t.ok("which say to restart the browser, and name no bar widget added by itself", control("setupGuideSteps").text.indexOf("1. Restart your browser") === 0 && control("setupGuideSteps").text.indexOf("5. Optional: add the Browser Glass widget") > 0);
                 t.ok("no intro paragraph in a search", !control("about").visible);
                 control("searchInput").text = "slider";
                 t.check("the slider hidden (override off): its override switch shows instead", [control("opacityOverride").visible, control("opacity").visible, view.counts], [true, false, {

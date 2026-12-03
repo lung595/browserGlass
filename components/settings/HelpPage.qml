@@ -3,12 +3,43 @@ import qs.Common
 import qs.Widgets
 import qs.DCommon.Widgets
 
-// The notes worth knowing, the guide and the bug reports.
+// The getting-started steps, the notes worth knowing, the guide and the bug
+// reports.
 CategoryPage {
     id: page
     category: "help"
 
     required property var settings
+
+    Item {
+        objectName: "setupGuide"
+        visible: page.shown("setupGuide")
+        width: parent.width
+        height: guideColumn.implicitHeight
+
+        Column {
+            id: guideColumn
+            width: parent.width
+            spacing: Theme.spacingXS
+
+            StyledText {
+                width: parent.width
+                text: page.label("setupGuide")
+                font.pixelSize: Theme.fontSizeLarge
+                font.weight: Theme.fontWeightMedium
+                color: Theme.surfaceText
+            }
+
+            StyledText {
+                objectName: "setupGuideSteps"
+                width: parent.width
+                text: page.help("setupGuide")
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+        }
+    }
 
     StyledText {
         objectName: "zenWarning"

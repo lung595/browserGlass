@@ -54,11 +54,14 @@ the description. Run it locally on a draft with
 
 ## Development setup
 
-1. Clone the repository into the DMS plugin folder, then enable the plugin in **Settings → Plugins**:
+1. Clone the repository into the DMS plugin folder, then enable the plugin with `dms ipc call plugins enable browserGlass` (or in **Settings → Plugins**). The README's one-line install does both, through a hidden temporary folder so DMS never sees a half-cloned plugin:
 
    ```sh
    git clone https://github.com/lung595/browserGlass ~/.config/dms/plugins/browserGlass
+   dms ipc call plugins enable browserGlass
    ```
+
+   On a first install (no `noTrigger` key in the plugin data) the daemon turns DMS blur and `liveControl` on before its start sync; to see it again, remove the plugin's entry from `plugin_settings.json` while DMS is stopped.
 
 2. Add the widget to a bar to see the status at a glance.
 3. DMS reloads the plugin's root QML files, but it keeps `components/` and `.js` files (`components/logic.js` in particular) cached in the running shell. **Run `dms restart`** after you change them, and also after you add a new root QML file: until the shell restarts, DMS fails to load the new file with "File name case mismatch".

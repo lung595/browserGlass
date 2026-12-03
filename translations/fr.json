@@ -110,9 +110,6 @@
   "Browser Glass is set up, but glass is off": {
     "Browser Glass is set up, but glass is off": "Browser Glass est installé, mais le verre est désactivé"
   },
-  "Browser Glass is set up: restart your browser to see the glass": {
-    "Browser Glass is set up: restart your browser to see the glass": "Browser Glass est installé : redémarrez votre navigateur pour voir le verre"
-  },
   "Browser Glass removed, but restoring the browsers failed": {
     "Browser Glass removed, but restoring the browsers failed": "Browser Glass supprimé, mais la restauration des navigateurs a échoué"
   },
@@ -637,5 +634,26 @@
   },
   "Opacity %1%, Browser Glass's default (DMS windows are opaque)": {
     "Opacity %1%, Browser Glass's default (DMS windows are opaque)": "Opacité %1 %, celle de Browser Glass par défaut (les fenêtres DMS sont opaques)"
+  },
+  "Browser Glass ready: restart your browser": {
+    "Browser Glass ready: restart your browser": "Browser Glass est prêt : redémarrez votre navigateur"
+  },
+  "Getting started": {
+    "Getting started": "Premiers pas"
+  },
+  "1. Restart your browser: close every window, then open it again.": {
+    "1. Restart your browser: close every window, then open it again.": "1. Redémarrez votre navigateur : fermez toutes ses fenêtres, puis rouvrez-le."
+  },
+  "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turned DMS background blur on, and uses its own opacity while DMS windows are opaque.": {
+    "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turned DMS background blur on, and uses its own opacity while DMS windows are opaque.": "2. Les pages web et le cadre du navigateur montrent maintenant le bureau flouté. Browser Glass a activé le flou d'arrière-plan de DMS et utilise sa propre opacité tant que les fenêtres DMS sont opaques."
+  },
+  "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": {
+    "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": "3. Le contrôle en direct est activé : les commandes de verre du lanceur s'appliquent aussitôt. Les versions stables de Firefox refusent le module non signé ; là, les changements s'appliquent au prochain redémarrage."
+  },
+  "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on. Browser Glass leaves that setting to you.": {
+    "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on. Browser Glass leaves that setting to you.": "4. LibreWolf garde les pages claires tant que privacy.resistFingerprinting est activé. Browser Glass vous laisse ce réglage."
+  },
+  "5. Optional: add the Browser Glass widget to a bar in Settings → Bar widgets.": {
+    "5. Optional: add the Browser Glass widget to a bar in Settings → Bar widgets.": "5. Facultatif : ajoutez le widget Browser Glass à une barre dans Réglages → Widgets de barre."
   }
 }

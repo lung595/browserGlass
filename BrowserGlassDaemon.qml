@@ -786,14 +786,25 @@ PluginComponent {
         const dir = PluginService.getPluginPath(root.pluginId) || Paths.strip(Qt.resolvedUrl("."));
         root.pluginDir = String(dir).replace(/\/+$/, "");
         // The launcher answers without a trigger (a phrase, "glass ...");
-        // saved once, so a user's choice stays (noTrigger is no sync input)
+        // saved once, so a user's choice stays (noTrigger is no sync input).
+        // Saved at every start since 1.1.0: missing, it is a first install,
+        // which sets itself up so the glass works without a visit to the
+        // settings: Live control on, DMS background blur on. An existing
+        // install keeps its settings (Live control stays off by default).
+        // Before `started`: these saves sync nothing, the start sync carries
+        // them.
         const service = root.pluginService || PluginService;
-        if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null)
+        if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null) {
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
+            service.savePluginData(Logic.PLUGIN_ID, "liveControl", true);
+            // Refused for a key the administrator manages: the first-run
+            // toast then says why the glass is off
+            if (!SettingsData.blurEnabled && typeof SettingsData.set === "function")
+                SettingsData.set("blurEnabled", true);
+        }
         root.publishLite();
         root.probeHardware();
         root.requestSync("start");
-        root.loadSites();
         root.started = true;
     }
 

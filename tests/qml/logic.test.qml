@@ -400,10 +400,16 @@ Item {
                     t.ok("the signed xpi warning has its own sentence", Logic.warningText("signed_xpi_unusable") !== Logic.warningText("unknown_code"));
                     let ctx = Logic.newToastContext();
                     let out = Logic.syncToasts(Logic.parseSync(t.readFile("contract/sync.json"), 0), ctx);
-                    t.check("first run: set-up toast + the zen warning", out.toasts.map(x => x.level), ["info", "warning"]);
-                    t.ok("first run with glass on asks for a restart", /restart/i.test(out.toasts[0].text));
+                    t.check("first run with glass on: one toast, the ready one", out.toasts.map(x => [x.level, x.text, x.details]), [["info", "Browser Glass ready: restart your browser", ""]]);
                     t.ok("the first run counts as the restart toast", out.ctx.restartShown);
-                    t.check("the warning toast carries the message", out.toasts[1].details, "Zen transparency mod detected; it may stack with browserGlass.");
+                    t.check("its warnings are marked shown, not toasted", out.ctx.warningsShown, JSON.parse(t.readFile("contract/sync.json")).warnings.filter(w => Logic.TOAST_WARNINGS.indexOf(w.code) >= 0).map(w => w.code + "/" + (w.profile || "")));
+                    t.ok("there is one to mark", out.ctx.warningsShown.length === 1);
+                    const offWarn = Logic.syncToasts(Logic.parseSync(JSON.stringify(Object.assign(JSON.parse(t.readFile("contract/sync.json")), {
+                        "glass": false,
+                        "reason": "blur_disabled"
+                    })), 0), Logic.newToastContext());
+                    t.check("first run with glass off: why, then the warning", offWarn.toasts.map(x => [x.level, x.text]), [["info", "Browser Glass is set up, but glass is off"], ["warning", "Zen transparency mod detected: it may stack with Browser Glass"]]);
+                    t.check("the warning toast carries the message", offWarn.toasts[1].details, "Zen transparency mod detected; it may stack with browserGlass.");
                     const firstCtx = out.ctx;
                     const later = Logic.parseSync(JSON.stringify({
                         "glass": true,
