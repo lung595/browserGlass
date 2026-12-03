@@ -44,7 +44,6 @@
         "https://*/*"
       ],
       "js": [
-        "vendor/darkreader.js",
         "theme.js",
         "content.js"
       ],

@@ -64,8 +64,16 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertEqual(scripts[0]["js"], ["frame.js"])
         self.assertEqual(scripts[0]["run_at"], "document_start")
         self.assertIs(scripts[0]["all_frames"], True)
-        # Dark Reader first: content.js uses its global
-        self.assertEqual(scripts[1]["js"], ["vendor/darkreader.js", "theme.js", "content.js"])
+        # no Dark Reader: background.js injects it on demand (drLoad), in
+        # the top frame of the asking tab only
+        self.assertEqual(scripts[1]["js"], ["theme.js", "content.js"])
+        bg_js = read("background.js")
+        self.assertIn('browser.tabs.executeScript(sender.tab.id, {file: "/vendor/darkreader.js", frameId: 0, runAt: "document_start"})', bg_js)
+        self.assertIn("if (!msg || !sender.tab || sender.frameId !== 0)", bg_js)
+        # a verdict: the host of the sending tab, never a private one
+        self.assertIn('const host = hostOf(sender.tab.url || "");', bg_js)
+        self.assertIn("if (host && darken && !sender.tab.incognito)", bg_js)
+        self.assertIn("if (dark !== darken && !dark)\n    forgetVerdicts();", bg_js)
         self.assertEqual(scripts[1]["run_at"], "document_start")
         self.assertNotIn("all_frames", scripts[1])  # main document only (v1.1)
         for script in scripts:
@@ -257,7 +265,13 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("update();", scheme)
         self.assertIn('addEventListener("DOMContentLoaded", update)', js)
         self.assertIn('addEventListener("load", update)', js)
-        self.assertNotIn("sendMessage", js)
+        # two messages only, both to background.js: the darkening verdict
+        # of this site and the request for Dark Reader
+        self.assertEqual(js.count("sendMessage("), 1)
+        self.assertIn("return Promise.resolve(browser.runtime.sendMessage(msg));", js)
+        self.assertEqual(js.count("ask({"), 2)
+        self.assertIn('ask({type: "verdict", native: nativeVerdict})', js)
+        self.assertIn('ask({type: "darkreader"})', js)
         # one timer only: the judgment of a theme written early (theme.js)
         self.assertEqual(js.count("setTimeout"), 1)
         self.assertIn("if (typeof themeState !== \"undefined\" && themeState.early)\n"
@@ -1339,14 +1353,16 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("helperDark = dark === true;", apply_)
         self.assertLess(apply_.index("helperDark ="), apply_.index("darken()"))
         load = js[js.index("function load()"):js.index("let watched")]
-        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite"])', load)
+        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite", "verdicts"])', load)
         self.assertIn("apply(s.excluded, s.darken, s.themes, s.lite)", load)
         self.assertIn("apply(msg.domains, msg.darken, msg.themes, msg.lite)", js)
         # the site's own stored theme: run again once the list is known
         # (a restore, a late write), before the marks and Dark Reader
         self.assertIn("themeRun(themeCfg, false);", apply_)
         self.assertLess(apply_.index("themeRun(themeCfg, false);"), apply_.index("darken()"))
-        self.assertIn('typeof DarkReader === "undefined"', theme)
+        # Dark Reader not in yet: asked for on a light page, no theme yet
+        self.assertIn("if (!drReady()) {\n    if (tone === \"light\")\n      drLoad();\n    return null;", theme)
+        self.assertIn('return typeof DarkReader !== "undefined" && typeof DarkReader.enable === "function";', js)
         # their saturation capped (Dark Reader gives grey text the text
         # colour's: #f7f9ff turned Hacker News' grey lines bright blue)
         self.assertIn("darkSchemeBackgroundColor: muted(bg), darkSchemeTextColor: muted(fg)", theme)
@@ -1373,7 +1389,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertLess(darken.index("DarkReader.enable(theme, DR_FIXES);"), darken.rindex("frameSchemes();"))
         schemes = js[js.index("function frameSchemes()"):js.index("function alpha(")]
         self.assertIn('const frames = document.getElementsByTagName("iframe");', js)
-        self.assertIn('el.style.setProperty("color-scheme", value || "normal", "important");', schemes)
+        self.assertIn('setStyle(el, "color-scheme", value || "normal", "important");', schemes)
         self.assertIn('value ? el.style.setProperty("color-scheme", value, priority) : el.style.removeProperty("color-scheme");', schemes)
         self.assertIn("schemed = new Map();", schemes)
         layers_ = js[js.index("function layers()"):js.index("const layerSizes")]

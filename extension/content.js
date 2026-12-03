@@ -131,6 +131,16 @@ let darkened = false;
 // The page's own dark theme: tried once per dark theme (nativeTried), on
 // while it shows (native: {classes, attrs}, what was added, to take back).
 let nativeTried = false;
+// A page darkened in a background tab: Dark Reader shows its fallback
+// (everything dark) until the tab is shown, so the passes judging the
+// layers wait for it (asleep: hiddenSkipped); a scheme flip while hidden
+// waits too (pendingScheme). Both run once the tab is shown.
+let hiddenSkipped = false, pendingScheme = false;
+// This site's darkening verdict from an earlier visit ({native, at}), or
+// null: darkened at once, its own dark theme not tried when it failed.
+const VERDICT_MS = 7 * 24 * 3600 * 1000;
+const VERDICT_RENEW_MS = 24 * 3600 * 1000;
+let verdict = null, nativeSkipped = false;
 let native = null;
 // The marks of the page's own dark theme (ownDark) when Dark Reader
 // started, or when it was last taken off for them.
@@ -675,13 +685,19 @@ function paint() {
 // theme, which it cannot fake here, is checked as well.
 function darkTheme() {
   const root = document.documentElement;
-  if (!root || off !== false || !helperDark || typeof DarkReader === "undefined"
-      || !window.matchMedia("(prefers-color-scheme: dark)").matches)
+  if (!root || off !== false || !helperDark || !window.matchMedia("(prefers-color-scheme: dark)").matches)
     return null;
   const style = getComputedStyle(root);
   const bg = style.getPropertyValue(DARKEN_BG).trim();
   const fg = style.getPropertyValue(DARKEN_FG).trim();
-  return bg && fg ? {darkSchemeBackgroundColor: muted(bg), darkSchemeTextColor: muted(fg)} : null;
+  if (!bg || !fg)
+    return null;
+  if (!drReady()) {
+    if (tone === "light")
+      drLoad();
+    return null;
+  }
+  return {darkSchemeBackgroundColor: muted(bg), darkSchemeTextColor: muted(fg)};
 }
 
 // Dark Reader gives grey text (and grey backgrounds) the hue and
@@ -840,6 +856,13 @@ function nativeRestore() {
   native = null;
 }
 
+// Sets an inline property only when it changes: a write Dark Reader
+// watches (style attributes) is a restyle of that element for nothing.
+function setStyle(el, name, value, priority = "") {
+  if (el.style.getPropertyValue(name) !== value || el.style.getPropertyPriority(name) !== priority)
+    el.style.setProperty(name, value, priority);
+}
+
 // Turns on the page's own dark theme if it has one: the marks are set, the
 // tone measured at once (transitions held, so the colours are the final
 // ones), and kept only if the text turned light; true then. Else they go
@@ -912,11 +935,14 @@ function darken() {
     steady(measure);
   }
   if (!darkened && theme && tone === "light" && !themeWait
-      && (sampled >= ENOUGH_TEXT || document.readyState === "complete")) {
+      && (sampled >= ENOUGH_TEXT || document.readyState === "complete" || verdict)) {
     if (!nativeTried) {
       nativeTried = true;
-      if (nativeDark())
+      nativeSkipped = !!verdict && verdict.native === false;
+      if (!nativeSkipped && nativeDark()) {
+        remember(true);
         return;
+      }
     }
     darkened = true;
     darkMarks = ownDark();
@@ -925,10 +951,55 @@ function darken() {
     markPictured();
     DarkReader.setFetchMethod(fetchStylesheet);
     DarkReader.enable(theme, DR_FIXES);
+    restyleFull = true;
+    remember(false);
     frameSchemes();
     measure();
     settle();
   }
+}
+
+// Keeps this site's verdict (background.js stores it per host): sent when
+// none is known, it changed, or it is a day old.
+function remember(nativeVerdict) {
+  if (nativeSkipped)
+    return;  // not tried: kept as it is, to expire (the site may get a dark theme)
+  if (verdict && verdict.native === nativeVerdict && Date.now() - verdict.at < VERDICT_RENEW_MS)
+    return;
+  verdict = {native: nativeVerdict, at: Date.now()};
+  ask({type: "verdict", native: nativeVerdict}).catch(() => {});
+}
+
+// A message to background.js. Dark Reader wraps runtime.sendMessage once
+// in (its fetches), and its wrapper returns nothing: never a throw here.
+function ask(msg) {
+  try {
+    return Promise.resolve(browser.runtime.sendMessage(msg));
+  } catch (e) {
+    return Promise.reject(e);
+  }
+}
+
+// Dark Reader is not in every page: background.js injects it on the first
+// light measure of a page that could be darkened, while it waits for its
+// text (darkTheme). Once in, the darkening is looked at again.
+let drLoading = null;
+
+// Whether the engine is in: a script of the add-on may set a DarkReader of
+// its own on the window first (its plugin hooks, as a test's fetch).
+function drReady() {
+  return typeof DarkReader !== "undefined" && typeof DarkReader.enable === "function";
+}
+
+function drLoad() {
+  if (!drLoading)
+    drLoading = ask({type: "darkreader"}).then((ok) => {
+      if (ok && drReady()) {
+        darken();
+        paint();
+        layers();
+      }
+    }, () => {});
 }
 
 // Dark Reader darkens the style sheets a shadow tree adopts when it first
@@ -964,22 +1035,46 @@ function drOverride(sheet) {
 // methods.
 function undarkened(root, found = []) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-  for (let el = walker.nextNode(); el; el = walker.nextNode()) {
-    const tree = el.shadowRoot;
-    if (!tree)
-      continue;
-    const list = tree.adoptedStyleSheets.wrappedJSObject || tree.adoptedStyleSheets;
-    for (let i = 0; i < list.length; i++)
-      if (!drOverride(list[i]) && !drOverride(list[i + 1]) && !restyled.has(list[i]) && list[i].cssRules.length)
-        found.push(list[i]);
-    undarkened(tree, found);
-  }
+  for (let el = walker.nextNode(); el; el = walker.nextNode())
+    if (el.shadowRoot) {
+      shadowHosts.add(el);
+      adopted(el.shadowRoot, found);
+      undarkened(el.shadowRoot, found);
+    }
   return found;
 }
 
+function adopted(tree, found) {
+  const list = tree.adoptedStyleSheets.wrappedJSObject || tree.adoptedStyleSheets;
+  for (let i = 0; i < list.length; i++)
+    if (!drOverride(list[i]) && !drOverride(list[i + 1]) && !restyled.has(list[i]) && list[i].cssRules.length)
+      found.push(list[i]);
+}
+
+// The full walk of the document runs on the first and last step of a
+// settle and on the first restyle after Dark Reader started; the steps in
+// between look in the shadow trees already known (a tree attached later
+// is met by the next full walk).
+const shadowHosts = new Set();
+let restyleFull = true;
+
 function restyle() {
   const theme = darkened && restarts < RESTARTS ? darkTheme() : null;
-  const left = theme ? undarkened(document) : [];
+  let left = [];
+  if (theme && (restyleFull || settleStep === 1 || settleStep === SETTLE_MS.length)) {
+    restyleFull = false;
+    left = undarkened(document);
+  } else if (theme) {
+    for (const tree of shadows)
+      shadowHosts.add(tree.host);
+    for (const host of shadowHosts)
+      if (!host.isConnected)
+        shadowHosts.delete(host);
+      else if (host.shadowRoot) {
+        adopted(host.shadowRoot, left);
+        undarkened(host.shadowRoot, left);
+      }
+  }
   if (!left.length)
     return;
   if (fetching) {
@@ -991,6 +1086,7 @@ function restyle() {
   restarts++;
   DarkReader.disable();
   DarkReader.enable(theme, DR_FIXES);
+  restyleFull = true;
   measure();
   settle();
 }
@@ -1056,8 +1152,8 @@ function markBrands() {
       const kind = fill && brandKind(fill, ink, band);
       if (kind) {
         el.setAttribute(BRAND, part);
-        el.style.setProperty(BRAND_FILL, fill);
-        el.style.setProperty(BRAND_INK, ink);
+        setStyle(el, BRAND_FILL, fill);
+        setStyle(el, BRAND_INK, ink);
         break;
       }
     }
@@ -1178,7 +1274,7 @@ function markPictured() {
     if (!owner || el.hasAttribute(BRAND))
       continue;
     el.setAttribute(BRAND, PICTURED);
-    el.style.setProperty(BRAND_INK, getComputedStyle(el).color);
+    setStyle(el, BRAND_INK, getComputedStyle(el).color);
     pictured.set(el, [owner, pictureLook(owner)]);
   }
 }
@@ -1270,7 +1366,7 @@ function frameSchemes() {
       const value = el.style.getPropertyValue("color-scheme");
       if (!schemed.has(el))
         schemed.set(el, [value, el.style.getPropertyPriority("color-scheme")]);
-      el.style.setProperty("color-scheme", value || "normal", "important");
+      setStyle(el, "color-scheme", value || "normal", "important");
     }
 }
 
@@ -1603,6 +1699,8 @@ function tinted(root) {
 function markCanvas() {
   const root = document.documentElement;
   if (off !== false || !root || !document.body)
+    return;
+  if (asleep())
     return;
   const w = root.clientWidth, h = window.innerHeight;
   const clear = (el) => alpha(getComputedStyle(el).backgroundColor) < CLEAR;
@@ -1978,7 +2076,7 @@ function fades(style, ours = pageColor) {
 function fade(el, style, ours = pageColor) {
   if (el.hasAttribute(FADE) || !fades(style, ours))
     return;
-  el.style.setProperty(FADE_IMAGE, faded(style.backgroundImage, ours));
+  setStyle(el, FADE_IMAGE, faded(style.backgroundImage, ours));
   el.setAttribute(FADE, "");
 }
 
@@ -2061,7 +2159,7 @@ function clearPseudos(p, ours = pageColor, fadeOurs = ours) {
     if (style.content === "none" || style.display === "none")
       continue;
     if (!fading.includes(pseudo) && fades(style, fadeOurs)) {
-      p.style.setProperty(FADE_IMAGE + "-" + pseudo, faded(style.backgroundImage, fadeOurs));
+      setStyle(p, FADE_IMAGE + "-" + pseudo, faded(style.backgroundImage, fadeOurs));
       p.setAttribute(FADE_PSEUDO, ((p.getAttribute(FADE_PSEUDO) || "") + " " + pseudo).trim());
     }
     const color = style.backgroundColor;
@@ -2252,6 +2350,8 @@ function markBars() {
     liftHeads();
     return;
   }
+  if (asleep())
+    return;
   for (const el of heads)
     if (!el.isConnected)
       heads.delete(el);
@@ -2534,7 +2634,7 @@ function liftHeads() {
   for (const [el, was] of lifts)
     if (off !== false || !el.isConnected || !el.hasAttribute(BAR)) {
       for (const [name, value, priority] of was)
-        value ? el.style.setProperty(name, value, priority) : el.style.removeProperty(name);
+        value ? setStyle(el, name, value, priority) : el.style.removeProperty(name);
       lifts.delete(el);
     }
   for (const el of marked("[" + FLAT + "]"))
@@ -3320,7 +3420,7 @@ function cutSides(el, cut) {
   TUCK_SIDES.forEach((name, i) => {
     const value = cut[i] ? cut[i] + "px" : "";
     if (el.style.getPropertyValue(name) !== value)
-      value ? el.style.setProperty(name, value) : el.style.removeProperty(name);
+      value ? setStyle(el, name, value) : el.style.removeProperty(name);
   });
 }
 
@@ -3552,7 +3652,7 @@ function darkRow(el, style) {
 // goes too (Python's menu row, a lighter blue fading into its header's),
 // one veil. Taken off with the page's layers (unfade).
 function clearGradient(el) {
-  el.style.setProperty(FADE_IMAGE, "none");
+  setStyle(el, FADE_IMAGE, "none");
   el.setAttribute(FADE, "");
 }
 
@@ -4360,6 +4460,8 @@ function markFills() {
   const root = document.documentElement;
   if (!root || off !== false || !document.body)
     return;
+  if (asleep())
+    return;
   if (!pageColors.size || !marked("[" + CANVAS + "]:not([" + CANVAS + "=\"" + FILL + "\"])").length)
     return;
   const w = root.clientWidth, h = window.innerHeight;
@@ -5007,6 +5109,9 @@ function markInk() {
     unmarkInk();
     return;
   }
+  if (asleep()) {
+    return;
+  }
   if (darkened)
     unpicture();
   unkeepChrome();
@@ -5328,7 +5433,7 @@ function markHolders(near) {
     const ink = lost ? shadeInk(ph.color, bg) : null;
     if (ink) {
       el.setAttribute(HOLDER, "");
-      el.style.setProperty(HOLDER_INK, ink);
+      setStyle(el, HOLDER_INK, ink);
     }
   }
 }
@@ -5384,7 +5489,7 @@ function markRing() {
   const ink = shadeInk(style.outlineColor, bg, 1, RING_RATIO + SOFT_MARGIN);
   if (ink) {
     el.setAttribute(RING, "");
-    el.style.setProperty(RING_INK, ink);
+    setStyle(el, RING_INK, ink);
   }
 }
 
@@ -5635,7 +5740,7 @@ function setSides(el) {
   TILE_SIDES.forEach((name, i) => {
     const value = sides ? sides[i] + "px" : "";
     if (el.style.getPropertyValue(name) !== value)
-      value ? el.style.setProperty(name, value) : el.style.removeProperty(name);
+      value ? setStyle(el, name, value) : el.style.removeProperty(name);
   });
 }
 
@@ -6556,6 +6661,37 @@ function inkGap() {
   return lite ? 2 * INK_MS : INK_MS;
 }
 
+function asleep() {
+  if (document.hidden && darkened) {
+    hiddenSkipped = true;
+    return true;
+  }
+  return false;
+}
+
+// A tab shown: what waited runs in the next frame, after Dark Reader's own
+// listener swapped its fallback for the real styles, before the first
+// paint; while the fallback is still there, a frame later (DR_TRIES).
+const DR_TRIES = 3;
+
+function tabShown() {
+  if (document.hidden || !(hiddenSkipped || pendingScheme))
+    return;
+  let tries = 0;
+  requestAnimationFrame(function wake() {
+    if (document.querySelector(".darkreader--fallback") && ++tries < DR_TRIES) {
+      requestAnimationFrame(wake);
+      return;
+    }
+    if (pendingScheme && themeCfg && typeof themeRun === "function")
+      themeRun(themeCfg, false);
+    hiddenSkipped = pendingScheme = false;
+    update();
+    inkAt = performance.now();
+    markInk();
+  });
+}
+
 function apply(domains, dark, themes, liteFlag) {
   const key = JSON.stringify([Array.isArray(domains) ? domains : null, dark === true, themes && themes.rev || "", liteFlag === true]);
   if (key === appliedKey)
@@ -6581,7 +6717,9 @@ function apply(domains, dark, themes, liteFlag) {
 // of turning on the live styles of a site excluded at sync. darken is
 // stored with it (no darken stored: an older add-on's list, false).
 function load() {
-  browser.storage.local.get(["excluded", "darken", "themes", "lite"]).then((s) => {
+  browser.storage.local.get(["excluded", "darken", "themes", "lite", "verdicts"]).then((s) => {
+    const v = s.verdicts && s.verdicts[location.hostname];
+    verdict = v && typeof v.at === "number" && Date.now() - v.at < VERDICT_MS ? v : null;
     if (!fromMessage && Array.isArray(s.excluded))
       apply(s.excluded, s.darken, s.themes, s.lite);
   }, () => {});
@@ -6687,6 +6825,7 @@ window.addEventListener("pageshow", (e) => {
 // transition of the text colour of the root or the body (a theme switch
 // that animates).
 document.addEventListener("DOMContentLoaded", update);
+document.addEventListener("visibilitychange", tabShown);
 window.addEventListener("load", () => {
   loadedAt = performance.now();
   // a page whose theme was written early is judged once, a little later
@@ -6695,6 +6834,10 @@ window.addEventListener("load", () => {
 });
 window.addEventListener("load", update);
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (document.hidden) {
+    pendingScheme = true;
+    return;
+  }
   if (themeCfg && typeof themeRun === "function")
     themeRun(themeCfg, false);
   update();

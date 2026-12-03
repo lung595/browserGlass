@@ -2,7 +2,7 @@
 // Browser Glass helper (native messaging host "browserglass", run from the
 // DMS plugin). Protocol version PROTO; only these messages cross it:
 //   helper -> browser  {type: "hello", proto}
-//                      {type: "excluded", seq, domains: [host], darken, themes}
+//                      {type: "excluded", seq, domains: [host], darken, themes, lite}
 //                       the excluded sites, and whether light pages are
 //                       darkened (the darkPages setting; anything but true,
 //                       or no darken at all, is false). darken is the only
@@ -10,6 +10,8 @@
 //                       colours from the style file, whose variables a page
 //                       could set itself. themes: the site theme recipes
 //                       (data/themes.json, see theme.js), {} without.
+//                       lite: the lite setting (weak hardware), only true
+//                       counts.
 //   browser -> helper  {type: "hello", proto, version}          on connect
 //                      {type: "active", host, title_hash}         the site in the
 //                       focused window (host only, "" for a non-web page) and
@@ -193,6 +195,8 @@ async function applyList(domains, dark, theme, liteFlag, seq, from) {
   darken = dark;
   themes = theme;
   lite = liteFlag;
+  if (dark !== darken && !dark)
+    forgetVerdicts();
   if (changed || !saved) {
     saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})
       .then(() => true, () => false);
@@ -220,6 +224,53 @@ async function applyList(domains, dark, theme, liteFlag, seq, from) {
   if (Number.isInteger(seq) && from === port)
     send({type: "applied", seq});
 }
+
+// The darkening verdict of each site a page was darkened on (whether its
+// own dark theme did it): a later visit darkens at once with it, no second
+// full-page restyle. VERDICTS_MAX sites at most, the oldest dropped; only
+// the host of the tab that sent it, never one named by the page; nothing
+// from a private tab; forgotten when the darkening is switched off.
+const VERDICTS_MAX = 300;
+let verdicts = null;
+
+async function loadVerdicts() {
+  if (!verdicts)
+    verdicts = await browser.storage.local.get("verdicts")
+      .then((s) => s.verdicts && typeof s.verdicts === "object" ? s.verdicts : {}, () => ({}));
+  return verdicts;
+}
+
+function forgetVerdicts() {
+  verdicts = {};
+  browser.storage.local.remove("verdicts").catch(() => {});
+}
+
+async function keepVerdict(host, native) {
+  const all = await loadVerdicts();
+  delete all[host];
+  all[host] = {native, at: Date.now()};
+  const hosts = Object.keys(all);
+  for (let i = 0; i < hosts.length - VERDICTS_MAX; i++)
+    delete all[hosts[i]];
+  await browser.storage.local.set({verdicts: all}).catch(() => {});
+}
+
+// From content.js in a top frame: a verdict to keep, or Dark Reader to
+// inject (it is loaded only on pages about to be darkened).
+browser.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || !sender.tab || sender.frameId !== 0)
+    return undefined;
+  if (msg.type === "verdict") {
+    const host = hostOf(sender.tab.url || "");
+    if (host && darken && !sender.tab.incognito)
+      return enqueue(() => keepVerdict(host, msg.native === true));
+    return undefined;
+  }
+  if (msg.type === "darkreader")
+    return browser.tabs.executeScript(sender.tab.id, {file: "/vendor/darkreader.js", frameId: 0, runAt: "document_start"})
+      .then(() => true, () => false);
+  return undefined;
+});
 
 function hostOf(url) {
   try {

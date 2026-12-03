@@ -213,7 +213,8 @@ html[data-fr-theme="dark"], html[data-fr-theme="dark"] body, html[data-fr-theme=
 # Dark Reader as a module (its UMD wrapper fills `exports`), then content.js
 # with it and a stand-in WebExtension API (the stored exclusion list and
 # darken flag, arguments[3]: left out, as test_e2e_layers.py does, none is
-# stored, which is false; the lite flag, arguments[4], likewise). The fetch method content.js hands Dark Reader is
+# stored, which is false; the lite flag, arguments[4], likewise; the
+# darkening verdicts, arguments[5]). The fetch method content.js hands Dark Reader is
 # kept as window.bgFetch, its message listener as window.bgMessage.
 RUN = ("const exp = {}; (new Function('exports', 'module', arguments[1]))(exp, {exports: exp});"
        "const setFetch = exp.setFetchMethod;"
@@ -221,12 +222,37 @@ RUN = ("const exp = {}; (new Function('exports', 'module', arguments[1]))(exp, {
        "const stored = {excluded: arguments[2]};"
        "if (arguments[3] !== undefined) stored.darken = arguments[3];"
        "if (arguments[4] !== undefined) stored.lite = arguments[4];"
+       "if (arguments[5] !== undefined) stored.verdicts = arguments[5];"
        "const stub = {storage: {local: {get: () => Promise.resolve(stored)}},"
        "  runtime: {onMessage: {addListener(f) { window.bgMessage = f; }}}};"
        "(new Function('browser', 'DarkReader', arguments[0]))(stub, exp);")
 # The helper's list as background.js forwards it to the page.
 MESSAGE = "window.bgMessage({type: 'excluded', domains: arguments[0], darken: arguments[1], lite: arguments[2]});"
 DARKENED = "return !!document.querySelector('style.darkreader');"
+# content.js alone, Dark Reader injected on its request as background.js
+# does (window.__asked counts the messages it sends).
+RUN_LAZY = ("const drsrc = arguments[1];"
+            "const stored = {excluded: arguments[2], darken: true};"
+            "const stub = {storage: {local: {get: () => Promise.resolve(stored)}},"
+            "  runtime: {onMessage: {addListener(f) { window.bgMessage = f; }},"
+            "    sendMessage: (m) => {"
+            "      window.__asked = (window.__asked || 0) + 1;"
+            "      if (m.type === 'darkreader') {"
+            "        const exp = {}; (new Function('exports', 'module', drsrc))(exp, {exports: exp});"
+            "        window.DarkReader = exp; return Promise.resolve(true);"
+            "      }"
+            "      return Promise.resolve();"
+            "    }}};"
+            "(new Function('browser', arguments[0]))(stub);")
+# The page made to report itself hidden (window.__h) as a background tab.
+HIDE = ("window.__h = true;"
+        "Object.defineProperty(document, 'hidden', {configurable: true, get: () => !!window.__h});"
+        "Object.defineProperty(document, 'visibilityState', {configurable: true,"
+        "  get: () => window.__h ? 'hidden' : 'visible'});")
+SHOW = "window.__h = false; document.dispatchEvent(new Event('visibilitychange'));"
+TONE_OF = "return document.documentElement.getAttribute(arguments[0])"
+NO_CANVAS = "return !document.querySelector('[' + arguments[0] + ']');"
+DARK_WRAPPED_PAGE = WRAPPED_PAGE.replace("rgb(255,255,255)", "rgb(18,18,18)").replace("rgb(20,20,20)", "rgb(230,230,230)")
 FETCHED = ("return window.bgFetch(arguments[0]).then((r) => r.text(), () => 'refused');")
 
 # A light page that sets the darkening colours itself.
@@ -964,6 +990,79 @@ class DarkenE2E(unittest.TestCase):
                 self.check_blocks(binary)
                 self.check_brands(binary)
                 self.check_panel(binary)
+
+    def test_hidden_load(self):
+        # a tab loaded in the background: no layer judged against Dark
+        # Reader's fallback; once shown, the page's layers
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/w.html": ("text/html; charset=utf-8", WRAPPED_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/w.html", "light.test"))
+                    b.js(HIDE)
+                    self.run_content(b)
+                    self.assertTrue(b.wait_for(DARKENED), "not darkened")
+                    b.js("return new Promise((resolve) => setTimeout(resolve, 1000));")
+                    self.assertTrue(b.js(NO_CANVAS, CANVAS), "a layer judged while hidden")
+                    b.js(SHOW)
+                    self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "wrap", CANVAS), "wrapper not marked once shown")
+
+    def test_verdict(self):
+        # a site whose own dark theme failed before: Dark Reader at once,
+        # the theme not tried
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/n.html": ("text/html; charset=utf-8", NATIVE_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/n.html", "light.test"))
+                    at = int(time.time() * 1000)
+                    b.js(RUN, self.content_js, self.darkreader_js, [], True, None,
+                         {"light.test": {"native": False, "at": at}})
+                    self.assertTrue(b.wait_for(DARKENED), "not darkened")
+                    self.assertNotIn("dark", b.js(CLASSES).split(), "own dark theme tried")
+
+    def test_lazy_dark_reader(self):
+        # Dark Reader comes in only for a page it darkens
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/w.html": ("text/html; charset=utf-8", WRAPPED_PAGE.encode("utf-8")),
+                          "/dark.html": ("text/html; charset=utf-8", DARK_WRAPPED_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/w.html", "light.test"))
+                    b.js(RUN_LAZY, self.content_js, self.darkreader_js, [])
+                    self.assertTrue(b.wait_for(DARKENED), "not darkened once loaded")
+                    b.navigate(srv.url("/dark.html", "dark.test"))
+                    b.js(RUN_LAZY, self.content_js, self.darkreader_js, [])
+                    b.js("return new Promise((resolve) => setTimeout(resolve, 2000));")
+                    self.assertIsNone(b.js("return window.__asked;"), "a dark page asked for Dark Reader")
+                    self.assertFalse(b.js(DARKENED))
+
+    def test_hidden_scheme_flip(self):
+        # a background tab does not follow a scheme flip until it is shown
+        page = WRAPPED_PAGE.replace("</style>", "@media (prefers-color-scheme: dark) {html, body, #wrap"
+                                    " {background:rgb(18,18,18); color:rgb(230,230,230)}}</style>")
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/f.html": ("text/html; charset=utf-8", page.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/f.html", "light.test"))
+                    b.js(RUN, self.content_js, self.darkreader_js, [])
+                    self.assertTrue(b.wait_for(TONE_OF + " === 'dark';", mn.WAIT_TIMEOUT, tone.TONE), "tone not dark")
+                    b.js(HIDE)
+                    tone.set_scheme(b, False)
+                    b.js("return new Promise((resolve) => setTimeout(resolve, 1000));")
+                    self.assertEqual(b.js(TONE_OF + ";", tone.TONE), "dark", "a hidden tab measured its tone")
+                    b.js(SHOW)
+                    self.assertTrue(b.wait_for(TONE_OF + " === 'light';", mn.WAIT_TIMEOUT, tone.TONE),
+                                    "tone not measured once shown")
 
     def test_tinted_panels(self):
         for name, binary in tone.browsers():

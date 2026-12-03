@@ -9,10 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Lighter on old computers**: the companion add-on reads the lite setting the sync sends, and spaces its page passes twice as far apart with it. A sync without it is the full mode.
 - A toast or tooltip added to the page no longer runs the full layer pass again: only its text is judged. Each part of the page is watched once instead of all again on each change.
+- The Dark Reader engine loads only on pages it darkens (the add-on injects it when a light page is about to be darkened), and a theme switch no longer wakes background tabs: they follow it once shown.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
 
 ### Fixed
 
+- **A tab opened in the background looks the same as one opened in front** (dark pages): its layers are judged once it is shown, not against the dark fallback Dark Reader shows in a hidden tab.
+- **Pages darkened before start sooner on the next visit**: the add-on remembers, per site, whether the page's own dark theme did it, so a later visit darkens at once with no second full-page restyle. The add-on keeps it for a week, 300 sites at most, never for a private tab, and forgets it when the darkening is switched off.
 - **No more opaque flash when a single-page app swaps its view** (with Live control): the new view keeps the glass and veils of the one it replaces until the next pass judges it.
 - **A chat's title bar over its own scrolling column gets the veil** (an AI chat site, with Live control): a header held at the top of a column that scrolls under it is a bar, even when the column is narrower than the window; the text no longer shows through it. A header placed inside the scrolling text, which scrolls away with it, stays no bar.
 - **A bar's tint and blur switch together**: a site fading its header's background no longer shows the old tint over the new veil for a moment.
