@@ -255,6 +255,9 @@ RING_INK = "--browserglass-ring-ink"
 # v0 cache of the my-internet styles (relative to $XDG_CACHE_HOME); removed
 # by uninstall. Files inside: styles.json, css-mapping.json, .fetched
 V0_CACHE_REL = "dms/browserGlass"
+# The native host's bytecode (host_wrapper_text), beside the v0 cache, which
+# sync deletes
+PYC_CACHE_REL = "dms/browserGlass-pyc"
 
 # userChrome.css / userContent.css: v0 prepended this exact line at the top.
 V0_IMPORT_CHROME = '@import "dms-glass-chrome.css";'
@@ -4895,21 +4898,33 @@ def native_manifest_text(wrapper_path):
     return json.dumps(doc, indent=2) + "\n"
 
 
-def host_wrapper_text(plugin_dir):
-    """The /bin/sh wrapper the browser runs as the native host: it runs this
-    file from the absolute `plugin_dir` (ValueError otherwise) with the
-    browser's own arguments (manifest path, add-on id) after
-    `native-host --data <plugin_dir>/data`. Paths are shell-quoted."""
-    if not isinstance(plugin_dir, str) or not os.path.isabs(plugin_dir):
-        raise ValueError("the plugin folder must be absolute: %r" % (plugin_dir,))
+# The wrapper imports the script rather than running it, so Python reuses
+# its compiled bytecode (from pycache_prefix, outside the plugin folder)
+# instead of compiling the whole file at every browser start. Appended to
+# sys.path, never first: under -I nothing in the plugin folder shadows the
+# standard library.
+_HOST_BOOTSTRAP = ("import sys; sys.path.append(sys.argv.pop(1)); import " + PROG
+                   + "; sys.exit(" + PROG + ".main())")
+
+
+def host_wrapper_text(plugin_dir, pyc_dir):
+    """The /bin/sh wrapper the browser runs as the native host: it imports
+    this file from the absolute `plugin_dir`, its bytecode cached under the
+    absolute `pyc_dir` (pyc_cache_dir; ValueError when either is not
+    absolute), and runs main() with the browser's own arguments (manifest
+    path, add-on id) after `native-host --data <plugin_dir>/data`. Paths are
+    shell-quoted."""
+    for path in (plugin_dir, pyc_dir):
+        if not isinstance(path, str) or not os.path.isabs(path):
+            raise ValueError("the plugin and bytecode folders must be absolute: %r" % (path,))
     plugin_dir = os.path.normpath(plugin_dir)
-    script = os.path.join(plugin_dir, PROG + ".py")
     data = os.path.join(plugin_dir, "data")
     return ("#!/bin/sh\n"
             "# browserGlass: native messaging host of the companion add-on"
             " (generated, do not edit).\n"
-            "exec python3 -I -B %s native-host --data %s \"$@\"\n"
-            % (shlex.quote(script), shlex.quote(data)))
+            "exec python3 -I -X pycache_prefix=%s -c %s %s native-host --data %s \"$@\"\n"
+            % (shlex.quote(os.path.normpath(pyc_dir)), shlex.quote(_HOST_BOOTSTRAP),
+               shlex.quote(plugin_dir), shlex.quote(data)))
 
 
 # ============================================================================
@@ -4929,8 +4944,8 @@ def host_wrapper_text(plugin_dir):
 #                      sends one line {"excluded": [domain...], "darken":
 #                      bool, "lite": bool} and reads back {"acked": seq} once the add-on
 #                      has applied it
-#   active-<pid>.json  {"version": 1, "browser_pid", "host", "domain",
-#                      "title_hash", "ts"}: the site of the browser's focused
+#   active-<pid>.json  {"version": 1, "browser_pid", "host", "title_hash",
+#                      "ts"}: the site of the browser's focused
 #                      tab (read by active-site); {"version": 1,
 #                      "browser_pid", "outdated": true, "ts"} when the add-on
 #                      speaks another protocol (it was updated and only a
@@ -5104,7 +5119,6 @@ class _NativeHost:
         self.lite = False
         self.outdated = False
         self.done = False
-        self.psl = None
 
     # -- runtime folder ---------------------------------------------------
 
@@ -5242,17 +5256,6 @@ class _NativeHost:
         return (live_domains(last["settings"].get("excluded")), last.get("darken") is True,
                 last["settings"].get("lite") is True)
 
-    def domain_of(self, host):
-        """registrable_domain() of `host`; the host itself when the public
-        suffix list is unavailable (never more than that host)."""
-        if self.psl is None:
-            try:
-                self.psl = psl_load(self.data_dir) if self.data_dir else False
-            except PslError:
-                self.psl = False
-        if self.psl is False:
-            return normalize_domain(host)
-        return registrable_domain(host, self.psl)
 
     def on_message(self, msg):
         if not isinstance(msg, dict):
@@ -5276,7 +5279,6 @@ class _NativeHost:
                 title_hash = ""
             self.write_runtime("active", {
                 "version": 1, "browser_pid": self.bpid, "host": host,
-                "domain": self.domain_of(host) if host else "",
                 "title_hash": title_hash, "ts": time.time()})
         elif kind == "applied":
             seq = msg.get("seq")
@@ -5588,6 +5590,10 @@ def state_dir(env=None):
 
 def v0_cache_dir(env=None):
     return os.path.join(xdg_dir("XDG_CACHE_HOME", env), V0_CACHE_REL)
+
+
+def pyc_cache_dir(env=None):
+    return os.path.join(xdg_dir("XDG_CACHE_HOME", env), PYC_CACHE_REL)
 
 
 def niri_dir(env=None):
@@ -7491,7 +7497,8 @@ def _sync_native(ctx, plugin_dir):
     folder = os.path.dirname(manifest)
     changed = False
     try:
-        changed = write_if_changed(wrapper, host_wrapper_text(plugin_dir), warnings, mode=0o755)
+        changed = write_if_changed(wrapper, host_wrapper_text(plugin_dir, pyc_cache_dir(env)), warnings,
+                                   mode=0o755)
         _native_dirs_load(sdir, native)
         made = make_dirs_tracked(folder)
         if manifest not in native["manifests"] and not native["created_dirs"]:
@@ -8533,6 +8540,9 @@ def cmd_uninstall(args, env):
             warnings.append(make_warning(WARN_WRITE_FAILED, "niri config not cleaned: %s"
                                          % _oserror_text(exc)))
         v0_cache_removed = _remove_v0_cache(env, warnings)
+        pyc = pyc_cache_dir(env)
+        if os.path.isdir(pyc) and not os.path.islink(pyc):
+            shutil.rmtree(pyc, ignore_errors=True)
         # The native host goes now, whatever the branch: no manifest is left
         # to start the wrapper (state.json lists every one we wrote).
         native_host_removed = native_remove(env, state, sdir, warnings)

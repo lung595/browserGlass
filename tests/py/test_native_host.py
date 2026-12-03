@@ -255,18 +255,19 @@ class NativeHostTest(HostCase):
         self.assertEqual(stat.S_IMODE(os.stat(active).st_mode), 0o600)
         ts = doc.pop("ts")
         self.assertLess(abs(ts - time.time()), 60)
+        # no "domain": active-site works it out from the host
         self.assertEqual(doc, {"version": 1, "browser_pid": host.bpid, "host": "news.example.co.uk",
-                               "domain": "example.co.uk", "title_hash": "0123456789abcdef"})
+                               "title_hash": "0123456789abcdef"})
         # Replaced whole (no temp file left), a bad hash is dropped.
         host.send({"type": "active", "host": "", "title_hash": "../../etc"})
         self.assertTrue(wait_until(lambda: self.read_json(active)["host"] == ""))
         doc = self.read_json(active)
-        self.assertEqual((doc["domain"], doc["title_hash"]), ("", ""))
+        self.assertEqual((doc["host"], doc["title_hash"]), ("", ""))
         self.assertEqual(self.folder(), sorted(["host-%d.sock" % host.bpid, "active-%d.json" % host.bpid]))
         # A frame that is not JSON is ignored, the host goes on.
         host.write(struct.pack("=I", 5) + b"nope!")
         host.send({"type": "active", "host": "x.example.org", "title_hash": "ffffffffffffffff"})
-        self.assertTrue(wait_until(lambda: self.read_json(active)["domain"] == "example.org"))
+        self.assertTrue(wait_until(lambda: self.read_json(active)["host"] == "x.example.org"))
         code, rest = host.finish()
         self.assertEqual((code, rest), (0, b""))
         # Diagnostics never name a site.
@@ -713,7 +714,35 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(args.extra, ["/nm/browserglass.json", "browserglass@test"])
 
     def test_wrapper_runs_the_host(self):
-        self.assertIn(" native-host --data ", bg.host_wrapper_text("/opt/bg"))
+        self.assertIn(" native-host --data ", bg.host_wrapper_text("/opt/bg", "/opt/pyc"))
+
+
+class WrapperRunTest(unittest.TestCase):
+    """The generated wrapper, run by sh in a fake HOME: the host starts,
+    says hello, exits at the end of stdin, and leaves its bytecode in the
+    pyc folder, nothing in the plugin folder."""
+
+    def test_wrapper_caches_bytecode(self):
+        fh = FakeHome()
+        self.addCleanup(fh.cleanup)
+        plugin = fh.resolve("plugins/browserGlass")
+        os.makedirs(str(plugin))
+        shutil.copy(str(SCRIPT), str(plugin / "browserglass.py"))
+        pyc = str(fh.resolve(".cache/" + bg.PYC_CACHE_REL))
+        self.assertEqual(pyc, bg.pyc_cache_dir(fh.env()))
+        wrapper = str(fh.resolve("native-host"))
+        with open(wrapper, "w", encoding="utf-8") as f:
+            f.write(bg.host_wrapper_text(str(plugin), pyc))
+        for _ in range(2):  # the second start reads the cached bytecode
+            proc = subprocess.run(["sh", wrapper, "/m/browserglass.json", bg.COMPANION_ID],
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, env=fh.env(), timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(bg.nm_read(io.BytesIO(proc.stdout)), {"type": "hello", "proto": bg.NM_PROTO})
+        cached = [name for _, _, names in os.walk(pyc) for name in names]
+        self.assertTrue(any(n.startswith("browserglass.cpython-") and n.endswith(".pyc") for n in cached),
+                        cached)
+        self.assertEqual(sorted(os.listdir(str(plugin))), ["browserglass.py"])
 
 
 if __name__ == "__main__":

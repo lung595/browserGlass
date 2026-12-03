@@ -18,6 +18,8 @@ from fakehome import REPO, load_script
 
 bg = load_script()
 EXT = REPO / bg.EXTENSION_DIR
+# The bytecode folder of the native host wrapper in these tests
+PYC = "/var/cache/u/dms/browserGlass-pyc"
 
 
 def read(name):
@@ -1654,23 +1656,26 @@ class HostWrapperTest(unittest.TestCase):
     def run_wrapper(self, plugin_dir):
         wrapper = os.path.join(self.tmp, bg.HOST_WRAPPER)
         with open(wrapper, "w", encoding="utf-8") as f:
-            f.write(bg.host_wrapper_text(plugin_dir))
+            f.write(bg.host_wrapper_text(plugin_dir, PYC))
         os.chmod(wrapper, 0o755)
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin"}
         out = subprocess.run([wrapper, "/m/" + bg.NATIVE_MANIFEST_NAME, bg.COMPANION_ID],
                              env=env, stdout=subprocess.PIPE, check=True).stdout
         return out.decode("utf-8").split("\0")[:-1]
 
-    def expected(self, plugin_dir):
-        return ["-I", "-B", plugin_dir + "/browserglass.py", "native-host",
+    def expected(self, plugin_dir, pyc=PYC):
+        return ["-I", "-X", "pycache_prefix=" + pyc, "-c", bg._HOST_BOOTSTRAP, plugin_dir, "native-host",
                 "--data", plugin_dir + "/data",
                 "/m/" + bg.NATIVE_MANIFEST_NAME, bg.COMPANION_ID]
 
     def test_shape(self):
-        text = bg.host_wrapper_text("/opt/plugins/browserGlass")
+        text = bg.host_wrapper_text("/opt/plugins/browserGlass", PYC)
         self.assertTrue(text.startswith("#!/bin/sh\n"))
         self.assertTrue(text.endswith("\n"))
-        self.assertIn("exec python3 -I -B ", text)
+        # no -B: the bytecode is cached; appended to sys.path, never first
+        self.assertIn("exec python3 -I -X pycache_prefix=", text)
+        self.assertNotIn(" -B ", text)
+        self.assertIn("sys.path.append(sys.argv.pop(1))", text)
         self.assertIn('"$@"', text)
 
     def test_quotes_and_spaces(self):
@@ -1683,13 +1688,15 @@ class HostWrapperTest(unittest.TestCase):
         self.assertEqual(self.run_wrapper("/tmp/p q/"), self.expected("/tmp/p q"))
 
     def test_sh_syntax(self):
-        text = bg.host_wrapper_text("/tmp/it's here/browserGlass")
+        text = bg.host_wrapper_text("/tmp/it's here/browserGlass", "/tmp/it's pyc")
         subprocess.run(["sh", "-n"], input=text.encode("utf-8"), check=True)
 
     def test_relative_refused(self):
         for bad in ("browserGlass", "", None):
             with self.assertRaises(ValueError):
-                bg.host_wrapper_text(bad)
+                bg.host_wrapper_text(bad, PYC)
+            with self.assertRaises(ValueError):
+                bg.host_wrapper_text("/opt/bg", bad)
 
 
 class ConstsTest(unittest.TestCase):

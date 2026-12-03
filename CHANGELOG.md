@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **The browser helper starts faster and uses about half the memory.** The companion's native host runs from Python's cached bytecode (in `~/.cache/dms/browserGlass-pyc/`, removed by the uninstall) instead of compiling Browser Glass's script at each browser start, and no longer loads the public suffix list it did not need. Existing installs get the new helper at their next sync; a browser already running keeps the old one until it restarts.
 - **Syncs that change nothing are much faster.** The page stylesheet of the last syncs is kept in Browser Glass's state folder and read back when nothing it depends on changed (about 0.25 s instead of 0.8 s with Live control).
 - **Fullscreen video is opaque behind the player**, lighter for the compositor: in a page's fullscreen (a video, not F11) the window is black, so niri need not blur and blend under it.
 
