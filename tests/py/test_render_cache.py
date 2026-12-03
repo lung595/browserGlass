@@ -113,6 +113,13 @@ class RenderCacheTest(unittest.TestCase):
         self.sync(plugin_dir=False)
         self.assertEqual(self.renders(), [])
 
+    def test_no_script_no_cache(self):
+        # a plugin folder without the script: its code is not known
+        empty = self.fh.resolve("empty-plugin")
+        empty.mkdir()
+        self.assertIsNone(bg._render_cache_base(str(empty), self.data))
+        self.assertIsNotNone(bg._render_cache_base(str(REPO), self.data))
+
     def test_uninstall_removes_it(self):
         self.sync()
         self.assertTrue(self.renders())

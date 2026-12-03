@@ -6891,6 +6891,8 @@ def _render_cache_base(plugin_dir, data_dir):
             try:
                 text = read_text(path, DATA_READ_LIMIT)
             except FileNotFoundError:
+                if not path.endswith(SITES_MAPPING_FILE):  # the only optional one
+                    raise
                 text = "\0missing"
             digest.update(("%s\0%d\0" % (os.path.basename(path), len(text))).encode("utf-8", "surrogateescape"))
             digest.update(text.encode("utf-8", "surrogateescape"))
