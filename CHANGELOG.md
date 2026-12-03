@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- **Lighter while a browser waits for a restart**: Browser Glass checks when browser windows open or close, and otherwise only once a minute (it was every 10 s).
+- **One sync for a light/dark switch**: the switch waits 2.5 s, so the DMS colours rewritten after it go into the same sync.
+
 ## [1.5.3] - 2026-12-02
 
 ### Fixed

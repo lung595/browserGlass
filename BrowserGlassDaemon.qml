@@ -13,8 +13,9 @@ import "components/launcher.js" as Launcher
 // (debounced, one at a time) when the plugin settings, DMS blur, the light
 // or dark mode, the niri window rules or the DMS colours change. Shares the
 // outcome with the settings page and the bar widget through PluginGlobalVar
-// (names in components/logic.js), polls `status` only while a browser must
-// restart, and shows the toasts logic.js decides.
+// (names in components/logic.js), reads `status` only while a browser must
+// restart (when the niri window processes change, and once a minute), and
+// shows the toasts logic.js decides.
 // Disabling the plugin runs `uninstall`; deleting its folder runs it from
 // the script text kept in memory (components/UninstallSweep.qml).
 // The launcher's glass commands (BrowserGlassLauncher.qml) run here too:
@@ -74,6 +75,18 @@ PluginComponent {
 
     readonly property bool restartNeeded: restartNeededVar.value === true
     readonly property bool polling: pollTimer.running
+    // Test seams: the restart fallback poll and the window settle time
+    property int pollIntervalMs: Logic.POLL_INTERVAL_MS
+    property int windowSettleMs: Logic.WINDOW_SETTLE_MS
+    // The niri window pids (Logic.windowPidKey()) last seen while a restart
+    // is needed
+    property string windowPids: ""
+
+    onRestartNeededChanged: {
+        root.windowPids = Logic.windowPidKey(NiriService.windows);
+        if (!root.restartNeeded)
+            windowSettle.stop();
+    }
 
     PluginGlobalVar {
         id: glassActiveVar
@@ -129,15 +142,17 @@ PluginComponent {
             variable.set(value);
     }
 
-    // Asks for a sync; requests close together collapse into one
-    function requestSync(reason) {
+    // Asks for a sync; requests close together collapse into one.
+    // debounceMs: the wait (Logic.SYNC_DEBOUNCE_MS when not a number)
+    function requestSync(reason, debounceMs) {
         if (!root.pluginDir)
             return false;
-        const r = Logic.syncRequest(root.book, reason || "request", Date.now(), Logic.SYNC_DEBOUNCE_MS);
+        const wait = typeof debounceMs === "number" ? debounceMs : Logic.SYNC_DEBOUNCE_MS;
+        const r = Logic.syncRequest(root.book, reason || "request", Date.now(), wait);
         root.book = r.book;
         root.publish(syncingVar, true);
         if (r.schedule)
-            root.launchSync(Logic.SYNC_DEBOUNCE_MS);
+            root.launchSync(wait);
         return true;
     }
 
@@ -157,7 +172,9 @@ PluginComponent {
     // (SliderSetting saves its default on load, for one). Live control turned
     // off or on syncs at once: off then on within the debounce would be one
     // sync with it on, and only a sync with it off lets the add-on of a
-    // profile where it was removed in the browser be placed again
+    // profile where it was removed in the browser be placed again. A
+    // light/dark switch waits Logic.MODE_DEBOUNCE_MS, so the dms-colors.json
+    // rewrite that follows it (800 ms) folds into the same sync
     function settingsChanged(reason) {
         if (!root.started)
             return;
@@ -167,7 +184,7 @@ PluginComponent {
         if (Logic.liveControlChanged(root.lastSettingsText, text))
             root.syncNow(reason);
         else
-            root.requestSync(reason);
+            root.requestSync(reason, reason === "mode" ? Logic.MODE_DEBOUNCE_MS : undefined);
     }
 
     // The settings go in a file the sync reads and deletes (the excluded
@@ -664,10 +681,29 @@ PluginComponent {
         }
     }
 
-    // Only while a running browser must restart: tells when it did
+    // Only while a running browser must restart: tells when it did. A
+    // browser restart changes the niri window pids (a title or focus change
+    // keeps them); the slow poll covers a restart that keeps them
+    Connections {
+        target: NiriService
+        enabled: root.restartNeeded && root.pluginDir !== ""
+        function onWindowsChanged() {
+            const k = Logic.windowPidKey(NiriService.windows);
+            if (k === root.windowPids)
+                return;
+            root.windowPids = k;
+            windowSettle.restart();
+        }
+    }
+    Timer {
+        id: windowSettle
+        interval: root.windowSettleMs
+        repeat: false
+        onTriggered: root.refreshStatusIfIdle()
+    }
     Timer {
         id: pollTimer
-        interval: Logic.POLL_INTERVAL_MS
+        interval: root.pollIntervalMs
         repeat: true
         running: root.restartNeeded && root.pluginDir !== ""
         onTriggered: root.refreshStatusIfIdle()

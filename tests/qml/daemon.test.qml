@@ -401,6 +401,7 @@ Item {
             {
                 "run": () => {
                     root.fresh(true);
+                    root.d.pollIntervalMs = 500;
                     Proc.setResult(root.statusId, root.statusWith(false, []), 0);
                     Proc.flush();
                     Proc.flush();
@@ -416,9 +417,9 @@ Item {
                 }
             },
             {
-                "wait": Logic.POLL_INTERVAL_MS + 400,
+                "wait": 900,
                 "run": () => {
-                    t.check("a status is asked for every 10 s", Proc.isPending(root.statusId), true);
+                    t.check("a status is asked for every POLL interval", Proc.isPending(root.statusId), true);
                     t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir));
                     t.check("nothing else", Proc.pendingIds(), [root.statusId]);
                     // The browser restarted
@@ -430,7 +431,7 @@ Item {
                 }
             },
             {
-                "wait": Logic.POLL_INTERVAL_MS + 400,
+                "wait": 900,
                 "run": () => {
                     t.check("no status asked for once stopped", Proc.calls.length, root.mark);
                     t.check("nothing pending", Proc.pendingIds(), []);
@@ -450,6 +451,103 @@ Item {
                     root.d.statusDone(root.statusWith(true, []), 0);
                     root.d.statusDone("", 1);
                     t.check("a good status resets the count", root.d.polling, true);
+                    root.d.destroy();
+                }
+            },
+            // --- Restart check on window events ---------------------------------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    root.d.windowSettleMs = 100;
+                    Proc.setResult(root.statusId, root.statusWith(true, []), 0);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("a restart is needed", root.d.restartNeeded, true);
+                    t.check("nothing pending", Proc.pendingIds(), []);
+                    root.mark = Proc.commandsFor(root.statusId).length;
+                    NiriService.windows = [{
+                            "id": 1,
+                            "pid": 42,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                    t.check("no status before the settle time", Proc.isPending(root.statusId), false);
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a new window process: one status read", Proc.pendingIds(), [root.statusId]);
+                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir));
+                    Proc.flush();
+                    t.check("it ran", Proc.commandsFor(root.statusId).length, root.mark + 1);
+                    root.mark = Proc.calls.length;
+                    // Only the title changes: same processes
+                    NiriService.windows = [{
+                            "id": 1,
+                            "pid": 42,
+                            "app_id": "firefox",
+                            "title": "b"
+                        }];
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a title change reads no status", Proc.calls.length, root.mark);
+                    // The restart is done: window events read nothing
+                    root.d.statusDone(root.statusWith(false, []), 0);
+                    t.check("no restart needed", root.d.restartNeeded, false);
+                    NiriService.windows = [{
+                            "id": 2,
+                            "pid": 43,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                    root.mark = Proc.calls.length;
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("no restart needed: a new process reads no status", Proc.calls.length, root.mark);
+                    root.d.statusDone(root.statusWith(true, []), 0);
+                    // A sync pending: its end reads a status anyway
+                    root.d.requestSync("test");
+                    t.check("a sync is pending", root.d.book.phase, "scheduled");
+                    root.mark = Proc.calls.filter(c => c.id === root.statusId).length;
+                    NiriService.windows = [{
+                            "id": 3,
+                            "pid": 44,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a sync pending: the window event reads no status", Proc.calls.filter(c => c.id === root.statusId).length, root.mark);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            // --- A light/dark switch and the colours that follow: one sync -------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    Proc.flush();
+                    Proc.flush();
+                    root.mark = root.syncs().length;
+                    SessionData.isLightMode = true;
+                    t.check("a light/dark switch waits MODE_DEBOUNCE_MS", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.MODE_DEBOUNCE_MS);
+                    FileViewLog.change(root.colorsPath, "{\"light\": {}}\n");
+                    t.check("the colours restart it on the usual debounce", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.SYNC_DEBOUNCE_MS);
+                    Proc.flush();
+                    t.check("one sync for both", root.syncs().length, root.mark + 1);
+                    t.check("in light mode", root.settingsOf(Proc.lastCommand(root.syncId)).isLight, true);
+                    Proc.flush();
                     root.d.destroy();
                 }
             },

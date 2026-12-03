@@ -160,7 +160,18 @@ Item {
                     t.ok("STDIN_BOOTSTRAP is the script's own constant", script.indexOf("\nSTDIN_BOOTSTRAP = " + JSON.stringify(Logic.STDIN_BOOTSTRAP) + "\n") >= 0);
                     t.ok("the bootstrap reads stdin, not a file", Logic.STDIN_BOOTSTRAP.indexOf("sys.stdin.read()") > 0 && Logic.STDIN_BOOTSTRAP.length < 200);
                     t.check("the plugin id", Logic.PLUGIN_ID, "browserGlass");
-                    t.check("constants of the plan", [Logic.SYNC_DEBOUNCE_MS, Logic.POLL_INTERVAL_MS], [800, 10000]);
+                    t.check("constants of the plan", [Logic.SYNC_DEBOUNCE_MS, Logic.POLL_INTERVAL_MS], [800, 60000]);
+                    t.check("windowPidKey of no window", Logic.windowPidKey([]), "");
+                    t.check("windowPidKey: sorted unique pids, no pid skipped", Logic.windowPidKey([{
+                                "pid": 3
+                            }, {
+                                "pid": 1
+                            }, {
+                                "pid": 3
+                            }, {
+                                "pid": null
+                            }, null]), "1,3");
+                    t.check("windowPidKey of a non-array", Logic.windowPidKey(undefined), "");
 
                     // --- Parsing ---------------------------------------------------
                     const syncText = t.readFile("contract/sync.json");

@@ -14,8 +14,10 @@
 //                           sync's "glass" until a status arrives)
 //   restartNeeded  bool     a running browser must restart to show the
 //                           current files (status.restart_needed); while it
-//                           is true the daemon polls `status --json` every
-//                           POLL_INTERVAL_MS
+//                           is true the daemon reads `status --json` when
+//                           the niri window processes change (after
+//                           WINDOW_SETTLE_MS) and every POLL_INTERVAL_MS as
+//                           a fallback
 //   status         object   the last `status --json` document (contract
 //                           spec "status"), null before the first one
 //   lastSync       object   the last successful `sync` line (contract spec
@@ -62,7 +64,14 @@ var EXIT_KEPT = 3;
 var SYNC_DEBOUNCE_MS = 800;
 // syncToasts()'s restart toast text (isRestartToast())
 var RESTART_TEXT = "Restart your browser to apply Browser Glass";
-var POLL_INTERVAL_MS = 10000;
+// The fallback restart poll: a browser can restart without the set of
+// window processes changing (session restore)
+var POLL_INTERVAL_MS = 60000;
+// The settle time after the window processes change before a status read
+var WINDOW_SETTLE_MS = 1000;
+// A light/dark switch waits longer: the dms-colors.json rewrite that follows
+// it restarts the debounce, so both make one sync
+var MODE_DEBOUNCE_MS = 2500;
 var BUSY_RETRY_MS = 2000;
 var MAX_BUSY_RETRIES = 3;
 // Failed status reads in a row before the restart poll stops
@@ -236,6 +245,27 @@ function uninstallArgv(pluginDir) {
 // waits a grace period, then does nothing (EXIT_KEPT) if plugin.json is back.
 function sweepArgv(pluginDir) {
     return ["python3", "-I", "-c", STDIN_BOOTSTRAP, "uninstall", "--if-gone", manifestPath(pluginDir)];
+}
+
+// The sorted unique pids of niri windows, joined with ",": the key that
+// changes when a browser process starts or quits, not on a title or focus
+// change. "" for a non-array.
+function windowPidKey(windows) {
+    if (!Array.isArray(windows))
+        return "";
+    var pids = [];
+    for (var i = 0; i < windows.length; i++) {
+        var pid = windows[i] ? windows[i].pid : null;
+        if (typeof pid !== "number" || !isFinite(pid))
+            continue;
+        pid = Math.floor(pid);
+        if (pids.indexOf(pid) < 0)
+            pids.push(pid);
+    }
+    pids.sort(function (a, b) {
+        return a - b;
+    });
+    return pids.join(",");
 }
 
 // ---------------------------------------------------------------------------
