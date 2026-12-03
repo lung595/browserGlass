@@ -1410,7 +1410,22 @@ function everywhere(selector) {
 // place, under its tree.
 const SHADOW_HOSTS = 8;
 
+// The stacks of one layer pass (stackMemo, cleared when the pass changes
+// what a hit test meets: tucked bars): a point probed by two of its
+// sub-passes is hit-tested once.
+let stackMemo = null;
+
 function stackAt(x, y) {
+  if (!stackMemo)
+    return stackAtNow(x, y);
+  const key = x + "," + y;
+  let stack = stackMemo.get(key);
+  if (!stack)
+    stackMemo.set(key, stack = stackAtNow(x, y));
+  return stack.slice();
+}
+
+function stackAtNow(x, y) {
   let stack = document.elementsFromPoint(x, y);
   const opened = new Set();
   for (let n = 0; n < stack.length && opened.size < SHADOW_HOSTS; n++) {
@@ -1704,15 +1719,23 @@ function markCanvas() {
     return;
   const w = root.clientWidth, h = window.innerHeight;
   const clear = (el) => alpha(getComputedStyle(el).backgroundColor) < CLEAR;
+  // the position of each ancestor, read once a pass
+  const positions = new Map();
+  const position = (e) => {
+    let value = positions.get(e);
+    if (value === undefined)
+      positions.set(e, value = getComputedStyle(e).position);
+    return value;
+  };
   const pinned = (el) => {
     for (let e = el; e && e !== root; e = up(e))
-      if (getComputedStyle(e).position === "fixed")
+      if (position(e) === "fixed")
         return true;
     return false;
   };
   const held = (el) => {
     for (let e = el; e && e !== root; e = up(e))
-      if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))
+      if (/^(fixed|sticky)$/.test(position(e)))
         return true;
     return false;
   };
@@ -2539,6 +2562,8 @@ function markBars() {
       veil(el.getRootNode());
   const shown = bars.filter((el) => el.hasAttribute(BAR));
   tuckBars(shown, tuckedRows(shown, pinned), w, h);
+  if (stackMemo)
+    stackMemo.clear();
   if (glassPage)
     for (const el of bars)
       if (el.hasAttribute(BAR))
@@ -2870,13 +2895,15 @@ const floats = new Set();
 function markFloats() {
   const root = document.documentElement;
   if (!root || off !== false || !document.body)
-    return;
+    return false;
+  let changed = false;
   const w = root.clientWidth, h = window.innerHeight;
   for (const el of floats)
     if (!el.isConnected || !el.hasAttribute(BAR) || !shownFloat(el)) {
       el.removeAttribute(BAR);
       snap(el);
       floats.delete(el);
+      changed = true;
     }
   overs.clear();
   const found = new Set(tips());
@@ -2896,6 +2923,7 @@ function markFloats() {
       if (floats.delete(el)) {
         el.removeAttribute(BAR);
         snap(el);
+        changed = true;
       }
       continue;
     }
@@ -2906,6 +2934,7 @@ function markFloats() {
       mark(el, BAR);
       snap(el);
       floats.add(el);
+      changed = true;
       if (el.getRootNode() !== document)
         veil(el.getRootNode());
     }
@@ -2914,6 +2943,7 @@ function markFloats() {
     clearBacking(el);
   }
   liftHeads();
+  return changed;
 }
 
 // Whether a part of a layer lies mostly (BESIDE of its area) out of the
@@ -4514,7 +4544,6 @@ const GLASS_CHROMA = 0.2;
 const INK_MS = 300;
 const INK_NODES = 4000;
 const INK_ELEMENTS = 1000;
-let inkAt = -Infinity, inkFrame = 0;
 
 // The elements holding text shown near the window, in the page's order:
 // at most INK_NODES text nodes with text and INK_ELEMENTS elements near
@@ -6396,88 +6425,172 @@ function loaded(e) {
     recoloured();
 }
 
-// Menus shown on hover: the floating layers looked for again, once per
-// INK_MS at most.
-let floatFrame = 0, floatsAt = -Infinity;
+// The passes run at most once per gap, the last request always served:
+// the first request after a quiet time runs in the next frame, the next
+// ones once the gap is over (a timer, then a frame; no frame polling). The
+// gap grows with the time a pass takes (GAP_COST times it, twice that and
+// twice INK_MS with lite): a slow computer spends a third of its time on
+// them at most, not all of it.
+const GAP_COST = 3;
 
-// A menu opening a while after the pointer came (a hover delay, an
-// animation) with no other event: the pass runs again FLOAT_LATE_MS after
-// the last hover (frames, no timer).
+function throttled(state, run) {
+  if (state.frame || state.timer)
+    return;
+  const wait = state.next - performance.now();
+  if (wait <= 0)
+    state.frame = requestAnimationFrame(() => timed(state, run));
+  else
+    state.timer = setTimeout(() => {
+      state.timer = 0;
+      state.frame = requestAnimationFrame(() => timed(state, run));
+    }, wait);
+}
+
+function timed(state, run) {
+  state.frame = 0;
+  const start = performance.now();
+  run();
+  const end = performance.now();
+  state.next = end + Math.max(lite ? 2 * INK_MS : INK_MS, (lite ? 2 * GAP_COST : GAP_COST) * (end - start));
+}
+
+// Menus shown on hover: the floating layers looked for again (passFloats),
+// the text judged only when they changed. A menu opening a while after the
+// pointer came (a hover delay, an animation) with no other event: the pass
+// runs again FLOAT_LATE_MS after the last hover, with the ink (a :hover
+// recolour; not with lite unless the layers changed). The pointer moving
+// inside a veiled menu changes nothing. While the pass waits for its gap,
+// a menu just opened by the new target (a positioned child of it or of an
+// ancestor, FLOAT_UP levels at most) is veiled in the next frame.
 const FLOAT_LATE_MS = 500;
-let lateFrame = 0, lateAt = 0;
+const FLOAT_UP = 12;
+const floatState = {frame: 0, timer: 0, next: 0};
+let lateTimer = 0, lastHover = null;
 
-function hovered() {
-  lateAt = performance.now() + FLOAT_LATE_MS;
-  if (off === false && !lateFrame)
-    lateFrame = requestAnimationFrame(function tick(now) {
-      if (now < lateAt) {
-        lateFrame = requestAnimationFrame(tick);
-        return;
-      }
-      lateFrame = 0;
-      passFloats();
-    });
+function hovered(e) {
+  if (off !== false)
+    return;
+  const t = e && e.target;
+  if (t && t.nodeType === Node.ELEMENT_NODE) {
+    if (t === lastHover)
+      return;
+    const was = lastHover && lastHover.isConnected ? lastHover.closest("[" + BAR + "]") : null;
+    lastHover = t;
+    if (was && floats.has(was) && t.closest("[" + BAR + "]") === was)
+      return;
+    if (floatState.next > performance.now())
+      requestAnimationFrame(() => opened(t));
+  }
+  clearTimeout(lateTimer);
+  lateTimer = setTimeout(() => {
+    lateTimer = 0;
+    if (off === false && (markFloats() || !lite))
+      ink();
+  }, FLOAT_LATE_MS);
   passFloats();
 }
 
-function passFloats() {
-  if (off === false && !floatFrame)
-    floatFrame = requestAnimationFrame(function tick(now) {
-      if (now - floatsAt < inkGap()) {
-        floatFrame = requestAnimationFrame(tick);
+function opened(t) {
+  if (off !== false || !t.isConnected || !document.body)
+    return;
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  let n = 0;
+  for (let a = t; a && a !== document.body && n < FLOAT_UP; a = up(a), n++)
+    for (const kid of a.children) {
+      if (floats.has(kid) || !/^(absolute|fixed)$/.test(getComputedStyle(kid).position)
+          || !kid.checkVisibility({visibilityProperty: true, opacityProperty: true}))
+        continue;
+      const r = kid.getBoundingClientRect();
+      if (r.width * r.height < FLOAT_AREA)
+        continue;
+      const layer = floatOf(kid, w, h);
+      if (layer && !floats.has(layer)) {
+        timed(floatState, floatsPass);
         return;
       }
-      floatFrame = 0;
-      floatsAt = now;
-      markFloats();
-      ink();
-    });
+    }
 }
+
+function floatsPass() {
+  if (markFloats())
+    ink();
+}
+
+function passFloats() {
+  if (off === false)
+    throttled(floatState, floatsPass);
+}
+
+const inkState = {frame: 0, timer: 0, next: 0};
 
 function ink() {
-  if (!inkFrame)
-    inkFrame = requestAnimationFrame(function tick(now) {
-      if (now - inkAt < inkGap()) {
-        inkFrame = requestAnimationFrame(tick);
-        return;
-      }
-      inkFrame = 0;
-      inkAt = now;
-      markInk();
-    });
+  throttled(inkState, markInk);
 }
 
-// The layers are looked for again, once per INK_MS at most (each pass runs
+// The layers are looked for again, once per gap at most (each pass runs
 // hit-test grids and style reads, too much for every frame of a long
-// scroll; the last request is still served): when the page
-// scrolls (a header sticks, or turns fixed), is resized, has loaded, ends a
-// transition (a bar fading in), when the size of the document, the body,
-// one of its children or a marked element changes, and when the body gets
-// or loses a child. A single-page app swaps its view once its data is in:
-// after a click, a form sent, a navigation or the page's load, a few more
-// passes, the last SETTLE_MS[SETTLE_MS.length - 1] ms later (animation
-// frames, no timer). They measure the tone again too: an app's text may
-// get its colours only once its components are drawn, after the load
-// (YouTube's dark theme starts as black text), and a view may have
-// another tone. Dark Reader starting gets these passes too, which look
-// for shadow trees it left light (restyle).
-let layerFrame = 0, layersAt = -Infinity;
+// scroll; the last request is still served): when the window or a tall
+// scroller scrolls, or one holding or in a bar (scrolled: a carousel
+// alone wakes nothing), the page is resized or has loaded, a fixed,
+// sticky or marked element ends a transition that moves or shows it (a
+// bar fading in), when the size of the document, the body, one of its
+// children or a marked element changes, and when the body loses a child
+// holding a layer. A single-page app swaps its view once its data is in:
+// after a navigation or the page's load, or a click or a form sent that
+// changes the page (armSettle), a few more passes, the last
+// SETTLE_MS[SETTLE_MS.length - 1] ms later. They measure the tone again
+// too: an app's text may get its colours only once its components are
+// drawn, after the load (YouTube's dark theme starts as black text), and a
+// view may have another tone. Dark Reader starting gets these passes too,
+// which look for shadow trees it left light (restyle).
+const layerState = {frame: 0, timer: 0, next: 0};
+let scrollBars = new WeakMap();
 
 function layers() {
-  if (!layerFrame)
-    layerFrame = requestAnimationFrame(function tick(now) {
-      if (now - layersAt < inkGap()) {
-        layerFrame = requestAnimationFrame(tick);
-        return;
-      }
-      layerFrame = 0;
-      layersAt = now;
+  throttled(layerState, () => {
+    scrollBars = new WeakMap();
+    stackMemo = new Map();
+    try {
       frameSchemes();
       markCanvas();
       markBars();
       markFills();
-      ink();
-    });
+    } finally {
+      stackMemo = null;
+    }
+    ink();
+  });
+}
+
+function scrollHasBar(t) {
+  if (!scrollBars.has(t))
+    scrollBars.set(t, !!t.querySelector("[" + BAR + "]"));
+  return scrollBars.get(t);
+}
+
+function scrolled(e) {
+  const t = e.target;
+  if (t === document || t === document.documentElement || t === document.body
+      || (t.nodeType === Node.ELEMENT_NODE
+        && (t.clientHeight >= window.innerHeight / 2 || t.closest("[" + BAR + "]") || scrollHasBar(t))))
+    layers();
+}
+
+const MOVES = /^(opacity|transform|translate|scale|rotate|visibility|top|bottom|left|right|inset|height|max-height|width|background|background-color|filter|clip-path)$/;
+
+function transitioned(e) {
+  const t = e.target, root = document.documentElement;
+  if (t === root || t === document.body) {
+    layers();
+    return;
+  }
+  if (!MOVES.test(e.propertyName) || t.nodeType !== Node.ELEMENT_NODE)
+    return;
+  for (let el = t; el && el !== document.body && el !== root; el = up(el))
+    if (el.hasAttribute(BAR) || el.hasAttribute(CANVAS) || /^(fixed|sticky)$/.test(getComputedStyle(el).position)) {
+      layers();
+      return;
+    }
 }
 
 // A size report: a target gone from the page is no longer watched (the
@@ -6620,15 +6733,24 @@ function carryMarks(records) {
 }
 
 const SETTLE_MS = [100, 500, 1500, 3000];
-let settleStart = 0, settleStep = 0, settleFrame = 0;
+let settleStart = 0, settleStep = 0, settleFrame = 0, settleTimer = 0;
 
 function settle() {
   if (off !== false)
     return;
   settleStart = performance.now();
   settleStep = 0;
-  if (!settleFrame)
+  settleNext();
+}
+
+// the next step: a timer to its time, then a frame
+function settleNext() {
+  if (settleFrame || settleTimer)
+    return;
+  settleTimer = setTimeout(() => {
+    settleTimer = 0;
     settleFrame = requestAnimationFrame(settleTick);
+  }, Math.max(0, settleStart + SETTLE_MS[settleStep] - performance.now()));
 }
 
 function settleTick(now) {
@@ -6642,13 +6764,45 @@ function settleTick(now) {
     } else {
       restyle();
     }
-    markCanvas();
-    markBars();
-    markFills();
-    ink();
+    layers();
   }
-  if (settleStep < SETTLE_MS.length && !settleFrame)
-    settleFrame = requestAnimationFrame(settleTick);
+  if (settleStep < SETTLE_MS.length)
+    settleNext();
+}
+
+// A click or a form sent settles the page only once it changes the body
+// (a child, a class, a style, a panel shown): a click that changes nothing
+// runs no pass. Watched until the last step's time. A click on a form
+// control or its label settles at once: a checkbox or a <details> may
+// show a menu by CSS alone (:checked, [open] is seen), no change watched.
+const SETTLE_ATTRS = ["class", "style", "hidden", "open", "aria-hidden", "aria-expanded"];
+const SETTLE_NOW = "label, input, select, summary";
+let settleWatch = null, settleWait = 0;
+
+function armSettle(e) {
+  if (off !== false || !document.body)
+    return;
+  const t = e && e.target;
+  if (t && t.nodeType === Node.ELEMENT_NODE && t.closest(SETTLE_NOW)) {
+    disarmSettle();
+    settle();
+    return;
+  }
+  if (settleWatch)
+    return;
+  settleWatch = new MutationObserver(() => {
+    disarmSettle();
+    settle();
+  });
+  settleWatch.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: SETTLE_ATTRS});
+  settleWait = setTimeout(disarmSettle, SETTLE_MS[SETTLE_MS.length - 1]);
+}
+
+function disarmSettle() {
+  if (settleWatch)
+    settleWatch.disconnect();
+  settleWatch = null;
+  clearTimeout(settleWait);
 }
 
 // lite: weak hardware (the plugin's lite setting), passes spaced further
@@ -6656,10 +6810,6 @@ function settleTick(now) {
 // sync that changed nothing, a page back from the back/forward cache)
 // change nothing and run no pass.
 let lite = false, appliedKey = null;
-
-function inkGap() {
-  return lite ? 2 * INK_MS : INK_MS;
-}
 
 function asleep() {
   if (document.hidden && darkened) {
@@ -6687,8 +6837,7 @@ function tabShown() {
       themeRun(themeCfg, false);
     hiddenSkipped = pendingScheme = false;
     update();
-    inkAt = performance.now();
-    markInk();
+    timed(inkState, markInk);
   });
 }
 
@@ -6847,15 +6996,15 @@ document.addEventListener("transitionend", (e) => {
       && (e.target === document.body || e.target === document.documentElement))
     update();
 }, {capture: true, passive: true});
-for (const type of ["scroll", "transitionend"])
-  document.addEventListener(type, layers, {capture: true, passive: true});
+document.addEventListener("scroll", scrolled, {capture: true, passive: true});
+document.addEventListener("transitionend", transitioned, {capture: true, passive: true});
 document.addEventListener("load", loaded, {capture: true, passive: true});
 for (const type of ["pointerover", "focusin"])
   document.addEventListener(type, hovered, {capture: true, passive: true});
 for (const type of ["scrollend", "resize", "load"])
   window.addEventListener(type, layers, {passive: true});
 for (const type of ["click", "submit"])
-  document.addEventListener(type, settle, {capture: true, passive: true});
+  document.addEventListener(type, armSettle, {capture: true, passive: true});
 for (const type of ["popstate", "hashchange", "load"])
   window.addEventListener(type, settle, {passive: true});
 

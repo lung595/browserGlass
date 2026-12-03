@@ -108,9 +108,16 @@ class ExtensionSourcesTest(unittest.TestCase):
         # the attributes of <html>, and the document's own children (a
         # replaced <html>). One exception: while the page is darkened (Dark
         # Reader watches the whole tree then anyway), new frames, to give
-        # them their colour scheme before they are drawn.
+        # them their colour scheme before they are drawn; and after a click
+        # or a form sent, until it changes the body or the last settle step
+        # (armSettle: its first record disconnects it).
         js = strip_comments(read("content.js"))
-        self.assertEqual(js.count("subtree"), 1)
+        self.assertEqual(js.count("subtree"), 2)
+        arm = js[js.index("function armSettle(e)"):js.index("function disarmSettle()")]
+        self.assertIn("settleWatch.observe(document.body, {childList: true, subtree: true, attributes: true,"
+                      " attributeFilter: SETTLE_ATTRS});", arm)
+        self.assertIn("disarmSettle();\n    settle();", arm)
+        self.assertIn("settleWait = setTimeout(disarmSettle, SETTLE_MS[SETTLE_MS.length - 1]);", arm)
         schemes = js[js.index("const newFrames"):js.index("function up(el)")]
         self.assertIn('el.localName === "iframe" || el.firstElementChild && el.querySelector("iframe")', schemes)
         self.assertIn("newFrames.observe(document, {childList: true, subtree: true});", schemes)
@@ -133,6 +140,8 @@ class ExtensionSourcesTest(unittest.TestCase):
             "body, {attributes: true}",
             # new frames, while the page is darkened
             "document, {childList: true, subtree: true}",
+            # a click's change of the body, until the last settle step
+            "document.body, {childList: true, subtree: true, attributes: true, attributeFilter: SETTLE_ATTRS}",
         ]))
         self.assertIn('const LIVE = "%s";' % bg.ATTR_LIVE, js)
         self.assertIn('const OFF = "%s";' % bg.ATTR_OFF, js)
@@ -272,8 +281,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertEqual(js.count("ask({"), 2)
         self.assertIn('ask({type: "verdict", native: nativeVerdict})', js)
         self.assertIn('ask({type: "darkreader"})', js)
-        # one timer only: the judgment of a theme written early (theme.js)
-        self.assertEqual(js.count("setTimeout"), 1)
+        # timers: the judgment of a theme written early (theme.js), the
+        # pass gap (throttled), the late hover pass, the settle steps and
+        # the end of a click's watch (armSettle)
+        self.assertEqual(js.count("setTimeout"), 5)
         self.assertIn("if (typeof themeState !== \"undefined\" && themeState.early)\n"
                       "    setTimeout(update, THEME_JUDGE_MS + 50);", js)
         self.assertNotIn("setInterval", js)
@@ -340,7 +351,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertTrue(bg.ATTR_BAR.startswith("data-browserglass-"))
         self.assertIn("[" + bg.ATTR_BAR + "]", bg._CONTENT_LAYERS)
         self.assertIn("[" + bg.ATTR_CANVAS + "]", bg._CONTENT_LAYERS)
-        bars = js[js.index("function markBars()"):js.index("let layerFrame")]
+        bars = js[js.index("function markBars()"):js.index("const layerState")]
         self.assertIn("off !== false", bars)
         # fixed or sticky only, with a background of its own, the outermost
         # one then (1.3.1: no more app shell bars in the flow)
@@ -442,12 +453,13 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("for (const kid of layered(el))", bars)
         self.assertIn("kid.getAttribute(CANVAS) === FILL", bars)
         self.assertIn("const SOLID = 0.99;", js)
-        watch = js[js.index("let layerFrame"):js.index("function apply(")]
+        watch = js[js.index("const layerState"):js.index("function apply(")]
         self.assertIn("requestAnimationFrame(", watch)
         self.assertIn("for (const el of document.body.children)", watch)
         self.assertIn("bodyKids.observe(document.body, {childList: true})", watch)
         self.assertIn("const SETTLE_MS = [100, 500, 1500, 3000];", watch)
-        for line in ('for (const type of ["scroll", "transitionend"])',
+        for line in ('document.addEventListener("scroll", scrolled, {capture: true, passive: true});',
+                     'document.addEventListener("transitionend", transitioned, {capture: true, passive: true});',
                      'for (const type of ["scrollend", "resize", "load"])',
                      'for (const type of ["click", "submit"])',
                      'for (const type of ["popstate", "hashchange", "load"])'):
@@ -949,7 +961,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         # page layer, whichever pass meets it first
         stuck = js[js.index("function stuckSide("):js.index("function plain(")]
         self.assertIn('getComputedStyle(e).position === "sticky" && sideBar(e.getBoundingClientRect(), w, h)', stuck)
-        self.assertIn("|| sideBar(r, w, h));", js[js.index("function markBars()"):js.index("let layerFrame")])
+        self.assertIn("|| sideBar(r, w, h));", js[js.index("function markBars()"):js.index("const layerState")])
 
     def test_content_marks_cards(self):
         # a row of link cards a site paints itself, opaque in the tone's
@@ -1254,9 +1266,13 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("faces = new Map();", js[js.index("function markInk()"):js.index("function markTiles(")])
         throttle = js[js.index("function ink()"):]
         throttle = throttle[:throttle.index("\n}")]
-        self.assertIn("requestAnimationFrame(", throttle)
-        self.assertIn("now - inkAt < inkGap()", throttle)
-        self.assertNotIn("setTimeout", throttle)
+        self.assertIn("throttled(inkState, markInk);", throttle)
+        # the gap: a timer to its end, then a frame (no frame polling); it
+        # grows with the pass's cost, twice as wide with lite
+        gap = js[js.index("function throttled("):js.index("const FLOAT_LATE_MS")]
+        self.assertIn("state.frame = requestAnimationFrame(() => timed(state, run));", gap)
+        self.assertIn("}, wait);", gap)
+        self.assertIn("Math.max(lite ? 2 * INK_MS : INK_MS, (lite ? 2 * GAP_COST : GAP_COST) * (end - start))", gap)
 
     def test_theme_writer_static(self):
         # theme.js: synchronous, guarded, loadable twice; the record goes
@@ -1461,7 +1477,8 @@ class ExtensionSourcesTest(unittest.TestCase):
         # a fixed layer over the page's content (a cookie banner) is not the
         # page's background, a fixed full-window container is
         self.assertIn("if (below.some((b) => !holds(b, el)) && pinned(el))\n          break;", mark)
-        self.assertIn('for (let e = el; e && e !== root; e = up(e))\n      if (getComputedStyle(e).position === "fixed")', mark)
+        self.assertIn('for (let e = el; e && e !== root; e = up(e))\n      if (position(e) === "fixed")', mark)
+        self.assertIn("positions.set(e, value = getComputedStyle(e).position);", mark)
         self.assertLess(mark.index("&& pinned(el))\n          break;"), mark.index("layer(row, color);\n          found("))
         # decided before the tone attribute is painted (no flash of tint)
         upd = js[js.index("function update()"):js.index("function paint()")]

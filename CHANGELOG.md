@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Lighter on old computers**: the companion add-on reads the lite setting the sync sends, and spaces its page passes twice as far apart with it. A sync without it is the full mode.
 - A toast or tooltip added to the page no longer runs the full layer pass again: only its text is judged. Each part of the page is watched once instead of all again on each change.
 - The Dark Reader engine loads only on pages it darkens (the add-on injects it when a light page is about to be darkened), and a theme switch no longer wakes background tabs: they follow it once shown.
+- **Smoother scrolling on slow computers**: the page passes space themselves by how long they take (a third of the time at most), with timers instead of checks on every frame. A click that changes nothing, a carousel scrolling itself or a card's animation no longer re-runs them, and a hover menu gets its veil in its first frame.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
 
 ### Fixed
