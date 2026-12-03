@@ -39,6 +39,8 @@ Documented differences with v0 (normalised away by v0_normalize()):
      (a photo behind a <section>) stay, background colours still go.
   10. A host may end with a final dot ("example.org." is the same site):
       every host end accepts an optional "\\.".
+  11. The transitions that fade only backgrounds, borders and shadows are
+      dropped (bg._drop_bg_fades): they flashed the page on every tone change.
 
 Exclusions keep "www." as entered, like v0: "www.x" refuses www.x and its
 subdomains, not x (the parity golden uses such an exclusion).
@@ -142,6 +144,8 @@ def v0_normalize(css):
             head, sep, rest = part.partition("\n")
             parts[i] = head + sep + bg._GENERIC_NO_BACKGROUND.sub("", rest)
     css = "\n\n/* ".join(parts)
+    # v1 drops the background-only transitions (bg._drop_bg_fades).
+    css = bg._drop_bg_fades(css)
     # v1 gates every style on the colour scheme (bg._scheme_gated).
     pieces = []
     for piece in css.split("\n\n/* "):
@@ -350,6 +354,26 @@ class BuildTest(unittest.TestCase):
         self.assertIn("background-color: transparent !important;", generic)
         self.assertNotIn("background: none", generic)
         self.assertIn("background: none !important;", css[:css.index(bg.SITES_GENERIC_COMMENT)])
+
+    def test_background_fades_dropped(self):
+        # background-only fades go (they flash the page on every tone
+        # change); a transition with anything else is part of the look
+        fade = ("transition: background-color 0.5s ease-in-out, background 0.5s ease-in-out, "
+                "border 0.5s ease-in-out, box-shadow 0.5s ease-in-out !important;")
+        keep_all = "transition: all 0.3s ease-in-out !important;"
+        keep_ease = "transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important;"
+        rule = "header {\n  %s\n  %s\n}\nnav { %s }" % (fade, keep_all, keep_ease)
+        sites = bg.Sites({"example.com.css": {"transparency": rule}, "a.test.css": {"glass": rule}}, {})
+        css = bg.sites_build_css(sites)
+        self.assertNotIn("box-shadow 0.5s", css)
+        self.assertIn(keep_all, css)
+        self.assertIn(keep_ease, css)
+        self.assertEqual(bg._drop_bg_fades("a { color: red; transition: background-color .2s }"),
+                         "a { color: red; }")
+        self.assertEqual(bg._drop_bg_fades("a { -moz-transition: background 1s; transition-delay: 1s }"),
+                         "a { -moz-transition: background 1s; transition-delay: 1s }")
+        self.assertEqual(bg._drop_bg_fades("a { transition: background 1s, }"),
+                         "a { transition: background 1s, }")
 
     def test_empty(self):
         self.assertEqual(bg.sites_build_css(bg.Sites({}, {})), "")

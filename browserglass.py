@@ -1883,6 +1883,8 @@ _CONTENT_GENERIC_TONE = _content_generic(_DARK_PAGE_TONE_ROOT)  # liveControl
 # dark theme gets a light glass, a dark page under a light theme a dark one.
 # "html:root[...]" (0,2,1) beats the "html" and ":root" backgrounds of the
 # site styles (html { background: transparent !important }).
+# "transition: none" snaps the tint in with the chrome's (their 0.5 s
+# background fades flashed the page white on load and theme switch).
 # A page that declares a dark version (_DARK_PAGE_MARKERS) never gets the
 # light glass, whatever was measured: a single-page app (YouTube) may show
 # little text when the add-on first measures it.
@@ -1891,12 +1893,14 @@ _CONTENT_TONE = (
     "  @media (prefers-color-scheme: dark) {{\n"
     "    html:root[" + ATTR_TONE + "=\"light\"]:not(" + _DARK_PAGE_WHERE + ") {{\n"
     "      background: rgba({light}, {a}) !important;\n"
+    "      transition: none !important;\n"
     "      --browserglass-bar: rgba({light}, {bar});\n"
     "    }}\n"
     "  }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
     "    html:root[" + ATTR_TONE + "=\"dark\"] {{\n"
     "      background: rgba({dark}, {a}) !important;\n"
+    "      transition: none !important;\n"
     "      --browserglass-bar: rgba({dark}, {bar});\n"
     "    }}\n"
     "  }}\n"
@@ -3323,6 +3327,25 @@ def _sites_blocks(sites, excluded=(), disabled=(), generic=True, problems=None):
     return [row[:3] for row in _sites_block_rows(sites, excluded, disabled, generic, problems)]
 
 
+# Background-only transitions of the site styles (upstream my-internet):
+# they restart on every tone, mark and theme change and the add-on reads
+# the page mid-fade (flicker). A list with anything else (all, opacity, a
+# cubic-bezier() comma) is part of the style's look and stays.
+_TRANSITION_DECL = re.compile(r"(?<![-\w])transition\s*:([^;{}]*)(?:;|(?=\}))", re.I)
+_FADE_PROPS = frozenset(("background", "background-color", "border", "border-color", "box-shadow"))
+
+
+@functools.lru_cache(maxsize=2048)
+def _drop_bg_fades(css):
+    """`css` without its transition declarations that fade only
+    _FADE_PROPS."""
+    def repl(m):
+        items = re.sub(r"!\s*important", "", m.group(1), flags=re.I).split(",")
+        props = [(item.split() or [""])[0].lower() for item in items]
+        return "" if all(p in _FADE_PROPS for p in props) else m.group(0)
+    return _TRANSITION_DECL.sub(repl, css)
+
+
 @functools.lru_cache(maxsize=2048)
 def _sites_errors(text):
     """sites_validate(text) as a tuple, memoized: the live section and the
@@ -3350,7 +3373,7 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
     out = []
 
     def block(comment, tail, text, may_match):
-        out.append(("/* %s */" % comment, tail, text, may_match))
+        out.append(("/* %s */" % comment, tail, _drop_bg_fades(text), may_match))
 
     deeper = _deeper_domains(index.suffix)
     for domain, key in sorted(index.suffix.items()):
@@ -3384,7 +3407,7 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
             known.append("%s(?:%s)%s" % (www, css_rx_alt(hosts), _HOST_END))
         lookahead = "(?!%s)" % "|".join(known) if known else ""
         out.append((SITES_GENERIC_COMMENT, "%s%s.*" % (neg_excl, lookahead),
-                    index.css[SITES_GENERIC_KEY], lambda host: True))
+                    _drop_bg_fades(index.css[SITES_GENERIC_KEY]), lambda host: True))
     return out
 
 

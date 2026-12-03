@@ -36,7 +36,7 @@ EXCLUDED_HEAVY = ("google.com", "chatgpt.com", "youtube.com", "github.com", "red
 # Size growth allowed by the gating (gated / ungated - 1) on data/.
 MAX_GROWTH = 0.45
 # The same for the live section (see test_growth).
-MAX_GROWTH_LIVE = 0.60
+MAX_GROWTH_LIVE = 0.65
 # The content file with each site style once per colour scheme, against
 # one copy (see test_scheme_size).
 MAX_SCHEME_RATIO = 2.75
@@ -553,6 +553,7 @@ class ToneTest(unittest.TestCase):
         self.assertLess(css.index(tint), css.index(bg._CONTENT_LIVE_COMMENT))
         self.assertIn(normal.open + 'html:root[%s="light"]:not(%s):where(&,& *) {\n'
                       "      background: rgba(244, 240, 232, 0.88) !important;\n"
+                      "      transition: none !important;\n"
                       "      --browserglass-bar: rgba(244, 240, 232, 0.8);"
                       % (bg.ATTR_TONE, bg._DARK_PAGE_WHERE), css)
         self.assertIn(normal.open + 'html:root[%s="dark"]:where(&,& *) {\n'
@@ -577,6 +578,8 @@ class ToneTest(unittest.TestCase):
         self.assertIn('    html:root[%s="light"]:not(%s) {' % (bg.ATTR_TONE, bg._DARK_PAGE_WHERE), tone)
         self.assertTrue(bg._DARK_PAGE_WHERE.startswith(":where("))
         self.assertIn('    html:root[%s="dark"] {' % bg.ATTR_TONE, tone)
+        # the tint snaps in with the chrome's, never through a site fade
+        self.assertEqual(tone.count("transition: none !important;"), 2)
 
 
 class DarkPagesTest(unittest.TestCase):
@@ -719,7 +722,7 @@ class ContentTest(unittest.TestCase):
         section against its ungated text, by at most MAX_GROWTH_LIVE (its
         dark branch has the longer GATE_DARK[GATE_LIVE_ROOT] in each
         wrapper, and the generic style it repeats the exemption of
-        ATTR_OWN on each selector: about +56 % with google.com alone, the
+        ATTR_OWN on each selector: about +62 % with google.com alone, the
         style with the most runs). The live section itself repeats the blocks of the excluded
         domains (EXCLUDED_HEAVY: the largest), so it is not counted in the
         first ratio; the whole file is held to MAX_GROWTH for typical

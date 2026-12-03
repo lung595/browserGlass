@@ -583,6 +583,47 @@ class ToneE2E(unittest.TestCase):
                     with self.subTest(page=path, dark=dark):
                         self.tone_is(b, "light")
 
+    def test_no_fade(self):
+        """A site style's background fade (my-internet's 0.5 s transition on
+        html, body, header, section) is dropped from the build, and the tone
+        tint snaps in: when the add-on sets the tone on a light page under a
+        dark theme, no background transition runs and html shows the tint
+        at once (it faded from the page's white: a flash on every load)."""
+        fade = ("transition: background-color 0.5s ease-in-out, background 0.5s ease-in-out,"
+                " border 0.5s ease-in-out, box-shadow 0.5s ease-in-out !important;")
+        sites = bg.Sites({bg.SITES_GENERIC_KEY: {"transparency": (
+            "html, body, header, section { background-color: transparent !important; %s }\n" % fade)}}, {})
+        values = bg.settings_from_json("{}")
+        values.update(liveControl=True)
+        css = bg._render_content(values, 0.8, sites, False, None, [])
+        self.assertNotIn("box-shadow 0.5s", css)
+        page = LIGHT_PAGE.replace("<p>Readable text</p>", (
+            "<header style=\"background:rgb(250,250,250)\">Head</header>"
+            "<section style=\"background:rgb(250,250,250)\"><p>Readable text</p></section>"))
+        watch = ("const root = document.documentElement; window.seen = null;"
+                 "new MutationObserver(() => {"
+                 "  if (window.seen || !root.hasAttribute(arguments[0])) return;"
+                 "  const fades = () => document.getAnimations().filter(a => a instanceof CSSTransition"
+                 "    && /^background/.test(a.transitionProperty)).map(a => a.effect.target.localName);"
+                 "  const now = {bg: getComputedStyle(root).backgroundColor, fades: fades()};"
+                 "  requestAnimationFrame(() => { window.seen = {now: now,"
+                 "    frame: {bg: getComputedStyle(root).backgroundColor, fades: fades()}}; });"
+                 "}).observe(root, {attributes: true});")
+        routes = {"/p.html": ("text/html; charset=utf-8", page.encode("utf-8"))}
+        for name, binary in browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=css, prefs=browser_prefs(), firefox=binary) as b:
+                set_scheme(b, True)
+                b.navigate(srv.url("/p.html", "plain.test"))
+                self.assertEqual(colors(b)[1], LIGHT_BG)
+                b.js(watch, TONE)
+                b.js(RUN_CONTENT, self.content_js)
+                self.tone_is(b, "light")
+                self.assertTrue(b.wait_for("return window.seen !== null;"))
+                seen = b.js("return window.seen;")
+                for when in ("now", "frame"):
+                    self.assertEqual(seen[when], {"bg": self.tint["light"], "fades": []}, when)
+
 
 if __name__ == "__main__":
     unittest.main()
