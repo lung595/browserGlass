@@ -1001,7 +1001,9 @@ document.getElementById("main").shadowRoot.getElementById("view").attachShadow({
 # the page's (SRF's teasers, the Docker docs' link cards), each with a
 # photo in a frame of the card's colour and a text box in it; a lone notice
 # card in the flow (YouTube's history notice, a <div>) and a lone link card
-# in a colour of its own; under a light theme the same in white.
+# in a colour of its own; under a light theme the same in white, the notice
+# and the lone card each in a colour of its own too (a box in the cards'
+# colour makes one more card of their row: markCards counts by colour).
 CARDS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:transparent; color:rgb(235,235,235)}
 #page {background:rgb(18,20,22); min-height:200vh; padding:20px}
@@ -1017,7 +1019,7 @@ html, body {margin:0; background:transparent; color:rgb(235,235,235)}
   html, body {color:rgb(20,20,20)}
   #page {background:rgb(245,245,245)}
   .card, .frame, .text {background:rgb(255,255,255)}
-  #notice {background:rgb(255,255,255)}
+  #notice {background:rgb(248,248,248)}
   #lone {background:rgb(250,250,250)}
 }
 </style></head><body><div id="page"><div class="row">""" + "".join(

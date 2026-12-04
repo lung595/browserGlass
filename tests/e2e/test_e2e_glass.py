@@ -149,6 +149,9 @@ class GlassE2E(unittest.TestCase):
         # user.js; the prefs browserGlass manages are left to its block.
         b.prefs = {k: v for k, v in b.prefs.items() if k not in MANAGED_PREFS}
         b.prefs[PREF_DARK] = 1  # dark system theme (DMS dark, synced to the portal)
+        # LibreWolf's default resistFingerprinting reports every page a light
+        # scheme, hiding the dark branch (Firefox's default: off)
+        b.prefs["privacy.resistFingerprinting"] = False
         self.env = dict(b.env, PYTHONDONTWRITEBYTECODE="1")
         self._seed(b.prefs)
 
