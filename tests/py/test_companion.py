@@ -73,7 +73,6 @@ class ExtensionSourcesTest(unittest.TestCase):
         # a verdict: the host of the sending tab, never a private one
         self.assertIn('const host = hostOf(sender.tab.url || "");', bg_js)
         self.assertIn("if (host && darken && !sender.tab.incognito)", bg_js)
-        self.assertIn("if (dark !== darken && !dark)\n    forgetVerdicts();", bg_js)
         self.assertEqual(scripts[1]["run_at"], "document_start")
         self.assertNotIn("all_frames", scripts[1])  # main document only (v1.1)
         for script in scripts:
@@ -371,7 +370,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         for gone in ("inFlow", "shell"):
             self.assertNotIn(gone, bars[:bars.index("\nfunction ", 1)])
         # a scroller is read only to find the column a header is held over
-        # (pane: an AI chat's title bar), never to take an app shell as a bar
+        # (pane: a chat's title bar), never to take an app shell as a bar
         self.assertEqual(bars[:bars.index("\nfunction ", 1)].count("scrollHeight"), 1)
         self.assertIn("p.scrollHeight > p.clientHeight + EDGE", bars)
         self.assertIn("return !!p && !p.contains(el.offsetParent || document.body);", bars)

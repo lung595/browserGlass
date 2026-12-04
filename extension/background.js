@@ -191,11 +191,12 @@ async function applyList(domains, dark, theme, liteFlag, seq, from) {
   const same = domains.length === excluded.length && domains.every((d, i) => d === excluded[i]);
   const first = !stored;
   const changed = !same || dark !== darken || theme.rev !== themes.rev || liteFlag !== lite;
+  const darkOff = darken && !dark;
   excluded = domains;
   darken = dark;
   themes = theme;
   lite = liteFlag;
-  if (dark !== darken && !dark)
+  if (darkOff)
     forgetVerdicts();
   if (changed || !saved) {
     saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})

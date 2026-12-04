@@ -1,5 +1,5 @@
 """End-to-end: a chat's title bar held over its own scrolling column
-(an AI chat site) is a bar (liveControl). The column is narrower than the
+(a chat site) is a bar (liveControl). The column is narrower than the
 window, between a sidebar and a side pane; its header is absolute over
 the column's inner scroller, a see-through gradient: once text scrolls
 under it, it gets the veil and the blur. In a real headless Firefox (and

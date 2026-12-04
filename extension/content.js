@@ -1041,12 +1041,14 @@ function drReady() {
 function drLoad() {
   if (!drLoading)
     drLoading = ask({type: "darkreader"}).then((ok) => {
-      if (ok && drReady()) {
+      if (!ok)
+        drLoading = null;  // a failed injection is asked again on the next light measure
+      else if (drReady()) {
         darken();
         paint();
         layers();
       }
-    }, () => {});
+    }, () => { drLoading = null; });
 }
 
 // Dark Reader darkens the style sheets a shadow tree adopts when it first
@@ -2428,7 +2430,7 @@ function markBars() {
   veil(root);
   const w = root.clientWidth, h = window.innerHeight;
   // The inner scroller the content scrolls in under `el`, or null: a chat
-  // column's title bar (an AI chat's), held over the column's own scroller,
+  // column's title bar (a chat's), held over the column's own scroller,
   // the column narrower than the window. Looked for under its bottom edge:
   // the first element there not of `el`, then up to a box that scrolls
   // vertically, spans `el` and starts at or above its bottom.
