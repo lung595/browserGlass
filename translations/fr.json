@@ -644,8 +644,8 @@
   "1. Restart your browser: close every window, then open it again.": {
     "1. Restart your browser: close every window, then open it again.": "1. Redémarrez votre navigateur : fermez toutes ses fenêtres, puis rouvrez-le."
   },
-  "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turned DMS background blur on, and uses its own opacity while DMS windows are opaque.": {
-    "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turned DMS background blur on, and uses its own opacity while DMS windows are opaque.": "2. Les pages web et le cadre du navigateur montrent maintenant le bureau flouté. Browser Glass a activé le flou d'arrière-plan de DMS et utilise sa propre opacité tant que les fenêtres DMS sont opaques."
+  "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off, and uses its own opacity while DMS windows are opaque.": {
+    "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off, and uses its own opacity while DMS windows are opaque.": "2. Les pages web et le cadre du navigateur montrent maintenant le bureau flouté. Browser Glass active le flou d'arrière-plan de DMS s'il était désactivé, et utilise sa propre opacité tant que les fenêtres DMS sont opaques."
   },
   "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": {
     "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": "3. Le contrôle en direct est activé : les commandes de verre du lanceur s'appliquent aussitôt. Les versions stables de Firefox refusent le module non signé ; là, les changements s'appliquent au prochain redémarrage."
