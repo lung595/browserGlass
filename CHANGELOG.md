@@ -3,7 +3,7 @@
 All notable changes to Browser Glass are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-04
 
 ### Added
 
@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Less work while scrolling**: text already judged is not judged again on each scroll pass, and nothing is rewritten when nothing changed (only text in a bar or over what moves under it is); all the text is judged again once the scroll rests. A deep page skips the sections far from the window.
 - Pages that rewrite attributes of `<html>` or `<body>` while scrolling no longer measure their tone on every event: a value written again, or a scroll counter, measures nothing (a number in an attribute named for a theme, `data-dark="0"`, still does), and a theme switch is measured in the next frame, then at most once per pass gap.
 - **Less memory and fewer downloads for pictures**: one canvas for every sample (a new one once a picture of another site made it unreadable), the oldest sample dropped first instead of all; a JPEG photo of another site is not copied on a page not darkened. A canvas app's board is read at most every 400 ms and near mid-grey keeps its tone. Dark Reader frees each decoded image at once and keeps no image data in the page's session storage; a link that is no stylesheet is not downloaded whole.
-- The companion add-on changed (version 1.6.0): a development checkout deposits the unsigned add-on until 1.6.0 is signed.
+- The companion add-on changed (version 1.6.0) and is signed by Mozilla again.
 - End-to-end tests: the live test gives OFF 0.5 s past a sync's own cost on the machine (timed just before) instead of 0.5 s in all, and the Firefox release sideload tests skip a build whose `application.ini` names another browser (LibreWolf also says channel `release`).
 
 ### Fixed
@@ -470,6 +470,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/lung595/browserGlass/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/lung595/browserGlass/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/lung595/browserGlass/compare/v1.5.0...v1.5.1
