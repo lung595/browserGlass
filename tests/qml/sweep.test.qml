@@ -12,7 +12,8 @@ import "components/keeper.js" as Keeper
 // starts `python3 -I -c STDIN_BOOTSTRAP uninstall --if-gone <plugin.json>`
 // with that text on stdin (never in argv). The script waits its grace
 // period and exits EXIT_KEPT when plugin.json is back (an update); else,
-// once it exits, the plugin's plugin_settings.json entry is dropped.
+// once it exits, the plugin's plugin_settings.json entry is dropped, and
+// the DMS background blur the plugin turned on goes back off.
 Item {
     id: root
 
@@ -33,7 +34,19 @@ Item {
         }
     }
 
-    function fresh() {
+    // A blur Fix of the checklist (or the first install's)
+    readonly property var blurRevert: ({
+            "blur": {
+                "before": {
+                    "blur": false
+                },
+                "after": {
+                    "blur": true
+                }
+            }
+        })
+
+    function fresh(reverts) {
         ProcessLog.reset();
         ToastService.reset();
         Quickshell.reset();
@@ -47,6 +60,8 @@ Item {
                 "enabled": true
             }
         };
+        if (reverts)
+            SettingsData.setPluginSetting("browserGlass", "reverts", reverts);
         FileViewLog.reset();
         FileViewLog.put(root.scriptPath, root.script);
         FileViewLog.put(root.manifest, "{\"id\": \"browserGlass\"}\n");
@@ -66,8 +81,8 @@ Item {
         return live.length;
     }
 
-    function deleteFolder() {
-        root.fresh();
+    function deleteFolder(reverts) {
+        root.fresh(reverts);
         FileViewLog.remove(root.manifest);
         FileViewLog.remove(root.scriptPath);
         root.sweep.destroy();
@@ -209,6 +224,78 @@ Item {
                 "run": () => {
                     t.check("no script: nothing runs", ProcessLog.runs.length, 0);
                     t.ok("the entry stays (nothing was uninstalled)", SettingsData.pluginSettings.browserGlass !== undefined);
+
+                    // 4. The plugin turned DMS blur on: back off once uninstalled
+                    root.deleteFolder(root.blurRevert);
+                }
+            },
+            {
+                "run": () => {
+                    t.check("blur untouched while the sweep runs", SettingsData.sets, []);
+                    root.exitLive(0);
+                }
+            },
+            {
+                "wait": 50,
+                "run": () => {
+                    t.check("exit 0: DMS blur turned back off", [SettingsData.sets, SettingsData.blurEnabled], [[["blurEnabled", false]], false]);
+                    t.check("and the entry dropped", SettingsData.pluginSettings.browserGlass, undefined);
+                    root.deleteFolder(root.blurRevert);
+                }
+            },
+            {
+                "run": () => root.exitLive(Logic.EXIT_KEPT)
+            },
+            {
+                "wait": 50,
+                "run": () => {
+                    t.check("EXIT_KEPT: blur untouched", SettingsData.sets, []);
+                    root.deleteFolder(root.blurRevert);
+                }
+            },
+            {
+                "run": () => root.exitLive(1)
+            },
+            {
+                "wait": 50,
+                "run": () => {
+                    t.check("failed: blur untouched", SettingsData.sets, []);
+                    root.deleteFolder(root.blurRevert);
+                }
+            },
+            {
+                "run": () => {
+                    // The user turned blur off meanwhile: nothing to turn off
+                    SettingsData.blurEnabled = false;
+                    root.exitLive(0);
+                }
+            },
+            {
+                "wait": 50,
+                "run": () => {
+                    t.check("blur already off: no set", SettingsData.sets, []);
+                    root.fresh({
+                        "blur": {
+                            "before": {
+                                "blur": false
+                            },
+                            "after": {
+                                "blur": true
+                            },
+                            "parked": true
+                        }
+                    });
+                    FileViewLog.remove(root.manifest);
+                    root.sweep.destroy();
+                }
+            },
+            {
+                "run": () => root.exitLive(0)
+            },
+            {
+                "wait": 50,
+                "run": () => {
+                    t.check("a parked entry (the user's blur since): no set", SettingsData.sets, []);
                     PluginService.pluginPaths = {};
                 }
             }

@@ -59,8 +59,10 @@ function spawnWithStdin(command, text, onExit) {
 // uninstall went. Its plugin_settings.json entry is dropped only once the
 // uninstall succeeded: after a failure (a busy state lock...) the browsers
 // are still glassed, and a reinstall needs those settings to restore them.
+// The DMS background blur the plugin turned on (blurOff) goes back off at
+// the same time, if it is still on.
 //   after: {settings: SettingsData, toasts: ToastService, pluginId,
-//           doneText, failedText (already translated)}
+//           blurOff, doneText, failedText (already translated)}
 // plugin_settings.json: DMS keeps a removed plugin's entry, and writes its
 // whole map back on every save, so the entry goes through SettingsData (an
 // edit of the file itself would be overwritten).
@@ -68,6 +70,8 @@ function afterSweep(exitCode, after) {
     if (exitCode === Logic.EXIT_KEPT || !after)
         return "kept";
     var settings = exitCode === 0 ? after.settings : null;
+    if (settings && after.blurOff === true && settings.blurEnabled === true && typeof settings.set === "function")
+        settings.set("blurEnabled", false);
     var next = settings ? Logic.withoutPlugin(settings.pluginSettings, after.pluginId) : null;
     if (next !== null) {
         settings.pluginSettings = next;

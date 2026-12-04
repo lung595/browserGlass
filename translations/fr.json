@@ -179,8 +179,8 @@
   "Dedicated site styles": {
     "Dedicated site styles": "Styles dédiés aux sites"
   },
-  "Disabling or removing the plugin removes all of it and restores the browsers' files and preferences; the browsers can stay open. To do it by hand, disable the plugin first, then run:": {
-    "Disabling or removing the plugin removes all of it and restores the browsers' files and preferences; the browsers can stay open. To do it by hand, disable the plugin first, then run:": "Désactiver ou supprimer le plugin retire tout et restaure les fichiers et les préférences des navigateurs ; les navigateurs peuvent rester ouverts. Pour le faire à la main, désactivez d'abord le plugin, puis lancez :"
+  "Disabling or removing the plugin removes all of it, restores the browsers' files and preferences, and turns DMS background blur off again if Browser Glass turned it on; the browsers can stay open. To do it by hand, disable the plugin first, then run:": {
+    "Disabling or removing the plugin removes all of it, restores the browsers' files and preferences, and turns DMS background blur off again if Browser Glass turned it on; the browsers can stay open. To do it by hand, disable the plugin first, then run:": "Désactiver ou supprimer le plugin retire tout, restaure les fichiers et les préférences des navigateurs, et désactive de nouveau le flou d'arrière-plan de DMS si Browser Glass l'avait activé ; les navigateurs peuvent rester ouverts. Pour le faire à la main, désactivez d'abord le plugin, puis lancez :"
   },
   "Documentation": {
     "Documentation": "Documentation"
@@ -254,8 +254,8 @@
   "Glass on": {
     "Glass on": "Verre activé"
   },
-  "Resist fingerprinting keeps pages light: turn privacy.resistFingerprinting off in about:config for dark pages": {
-    "Resist fingerprinting keeps pages light: turn privacy.resistFingerprinting off in about:config for dark pages": "La protection contre le pistage par empreinte garde les pages en clair : désactivez privacy.resistFingerprinting dans about:config pour des pages sombres"
+  "Resist fingerprinting keeps pages light: see the checklist on the Status page": {
+    "Resist fingerprinting keeps pages light: see the checklist on the Status page": "La protection contre le pistage par empreinte garde les pages en clair : voir la liste de vérification de la page État"
   },
   "Turn the glass on": {
     "Turn the glass on": "Activer le verre"
@@ -644,16 +644,67 @@
   "1. Restart your browser: close every window, then open it again.": {
     "1. Restart your browser: close every window, then open it again.": "1. Redémarrez votre navigateur : fermez toutes ses fenêtres, puis rouvrez-le."
   },
-  "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off, and uses its own opacity while DMS windows are opaque.": {
-    "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off, and uses its own opacity while DMS windows are opaque.": "2. Les pages web et le cadre du navigateur montrent maintenant le bureau flouté. Browser Glass active le flou d'arrière-plan de DMS s'il était désactivé, et utilise sa propre opacité tant que les fenêtres DMS sont opaques."
+  "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off (and off again when you disable or remove it), and uses its own opacity while DMS windows are opaque.": {
+    "2. Web pages and the browser frame now show the blurred desktop. Browser Glass turns DMS background blur on if it was off (and off again when you disable or remove it), and uses its own opacity while DMS windows are opaque.": "2. Les pages web et le cadre du navigateur montrent maintenant le bureau flouté. Browser Glass active le flou d'arrière-plan de DMS s'il était désactivé (et le désactive de nouveau quand vous désactivez ou supprimez le plugin), et utilise sa propre opacité tant que les fenêtres DMS sont opaques."
   },
   "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": {
     "3. Live control is on: the launcher's glass commands apply at once. Firefox release builds refuse the unsigned add-on; there, changes apply at the next restart.": "3. Le contrôle en direct est activé : les commandes de verre du lanceur s'appliquent aussitôt. Les versions stables de Firefox refusent le module non signé ; là, les changements s'appliquent au prochain redémarrage."
   },
-  "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on. Browser Glass leaves that setting to you.": {
-    "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on. Browser Glass leaves that setting to you.": "4. LibreWolf garde les pages claires tant que privacy.resistFingerprinting est activé. Browser Glass vous laisse ce réglage."
+  "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on: the checklist on the Status page can turn it off, and undo it.": {
+    "4. LibreWolf keeps pages light while privacy.resistFingerprinting is on: the checklist on the Status page can turn it off, and undo it.": "4. LibreWolf garde les pages claires tant que privacy.resistFingerprinting est activé : la liste de vérification de la page État peut le désactiver, et annuler ce changement."
   },
   "5. Optional: add the Browser Glass widget to a bar in Settings → Bar widgets.": {
     "5. Optional: add the Browser Glass widget to a bar in Settings → Bar widgets.": "5. Facultatif : ajoutez le widget Browser Glass à une barre dans Réglages → Widgets de barre."
+  },
+  "Checklist": {
+    "Checklist": "Liste de vérification"
+  },
+  "What the glass needs. Most problems have a one-click Fix, and Revert undoes it.": {
+    "What the glass needs. Most problems have a one-click Fix, and Revert undoes it.": "Ce dont le verre a besoin. La plupart des problèmes ont un bouton « Corriger » en un clic, et « Annuler » le défait."
+  },
+  "Fix": {
+    "Fix": "Corriger"
+  },
+  "Revert": {
+    "Revert": "Annuler"
+  },
+  "The Glass switch is off, so the browsers look as usual. Fix turns it on.": {
+    "The Glass switch is off, so the browsers look as usual. Fix turns it on.": "L'interrupteur Verre est désactivé, les navigateurs gardent donc leur aspect habituel. « Corriger » l'active."
+  },
+  "Glass switch is on": {
+    "Glass switch is on": "L'interrupteur Verre est activé"
+  },
+  "DMS background blur is off, so there is no blur behind the browsers. Fix turns it on in DMS.": {
+    "DMS background blur is off, so there is no blur behind the browsers. Fix turns it on in DMS.": "Le flou d'arrière-plan de DMS est désactivé, il n'y a donc pas de flou derrière les navigateurs. « Corriger » l'active dans DMS."
+  },
+  "DMS background blur is off and your administrator locks it. Ask them to turn it on.": {
+    "DMS background blur is off and your administrator locks it. Ask them to turn it on.": "Le flou d'arrière-plan de DMS est désactivé et votre administrateur le verrouille. Demandez-lui de l'activer."
+  },
+  "DMS background blur is on": {
+    "DMS background blur is on": "Le flou d'arrière-plan de DMS est activé"
+  },
+  "The browsers are 100% opaque, so there is nothing to see through. Fix sets them to 85%. DMS windows are not changed.": {
+    "The browsers are 100% opaque, so there is nothing to see through. Fix sets them to 85%. DMS windows are not changed.": "Les navigateurs sont opaques à 100 %, on ne voit donc rien au travers. « Corriger » les règle à 85 %. Les fenêtres DMS ne changent pas."
+  },
+  "The browsers are see-through": {
+    "The browsers are see-through": "Les navigateurs sont transparents"
+  },
+  "Live control is off, so glass changes wait for a browser restart. Fix turns it on (it adds a small add-on to each browser).": {
+    "Live control is off, so glass changes wait for a browser restart. Fix turns it on (it adds a small add-on to each browser).": "Le contrôle en direct est désactivé, les changements du verre attendent donc un redémarrage du navigateur. « Corriger » l'active (il ajoute un petit module à chaque navigateur)."
+  },
+  "Live control is on": {
+    "Live control is on": "Le contrôle en direct est activé"
+  },
+  "%1 keeps web pages light because privacy.resistFingerprinting is on. Fix turns it off in the affected profiles. Privacy trade-off: websites can recognise your browser more easily. Restart the browser afterwards.": {
+    "%1 keeps web pages light because privacy.resistFingerprinting is on. Fix turns it off in the affected profiles. Privacy trade-off: websites can recognise your browser more easily. Restart the browser afterwards.": "%1 garde les pages web claires car privacy.resistFingerprinting est activé. « Corriger » le désactive dans les profils concernés. Compromis de confidentialité : les sites web peuvent reconnaître votre navigateur plus facilement. Redémarrez ensuite le navigateur."
+  },
+  "privacy.resistFingerprinting is off in the profiles Browser Glass fixed. Restart the browser if pages still look light.": {
+    "privacy.resistFingerprinting is off in the profiles Browser Glass fixed. Restart the browser if pages still look light.": "privacy.resistFingerprinting est désactivé dans les profils corrigés par Browser Glass. Redémarrez le navigateur si les pages restent claires."
+  },
+  "privacy.resistFingerprinting is still on: something outside Browser Glass sets it (librewolf.overrides.cfg or your own user.js), or user.js is read-only. Change it there, or Revert.": {
+    "privacy.resistFingerprinting is still on: something outside Browser Glass sets it (librewolf.overrides.cfg or your own user.js), or user.js is read-only. Change it there, or Revert.": "privacy.resistFingerprinting est toujours activé : quelque chose en dehors de Browser Glass le règle (librewolf.overrides.cfg ou votre propre user.js), ou user.js est en lecture seule. Changez-le à cet endroit, ou cliquez sur « Annuler »."
+  },
+  "DMS refused the change: your administrator manages background blur": {
+    "DMS refused the change: your administrator manages background blur": "DMS a refusé le changement : votre administrateur gère le flou d'arrière-plan"
   }
 }

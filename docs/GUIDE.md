@@ -73,6 +73,7 @@ user_pref("extensions.startupScanScopes", 1);
 | `xpinstall.signatures.required` | `false`, only with **Live control** on and the unsigned add-on (as in 1.3.0), where the browser can load it. Not written with a signed add-on (see [Live control](#live-control)) |
 | `extensions.autoDisableScopes` | With **Live control**: your value with the profile bit (`1`) cleared, so the add-on placed in the profile loads without a prompt |
 | `extensions.startupScanScopes` | With **Live control**: your value with the profile bit (`1`) set, so a profile that already exists picks the add-on up at its next start |
+| `privacy.resistFingerprinting` | `false`, only in a profile where you clicked **Fix** in the Status page's checklist while it was on there. **Revert**, disabling or removing the plugin puts your value (or its absence) back |
 
 The browser copies `user.js` values into `prefs.js` when it runs, so Browser Glass records each preference's original value the first time it meets a profile, and puts it back in `prefs.js` when the preference is no longer needed. `prefs.js` belongs to the browser while it runs, so that clean-up waits until the browser is closed (see [Uninstalling](#uninstalling)). A `user.js` created by Browser Glass is readable by you only (mode 600); an existing one keeps its permissions.
 
@@ -132,7 +133,7 @@ The [README](../README.md#1-install) has a one-line install that clones the plug
 - it uses its own opacity while DMS windows are opaque (see above);
 - it shows one notification, *Browser Glass ready: restart your browser*. Warnings of that first sync show in the **Status** page instead of as notifications.
 
-It does not add the bar widget, and it never changes `privacy.resistFingerprinting`. An existing install keeps its settings: the first start is told apart by the `noTrigger` key, which every start since 1.1.0 saves. **Settings → Plugins → Browser Glass → Help → Getting started** lists the steps.
+It does not add the bar widget, and it never changes `privacy.resistFingerprinting` on its own: only a click on **Fix** in the Status page's checklist does. An existing install keeps its settings: the first start is told apart by the `noTrigger` key, which every start since 1.1.0 saves. **Settings → Plugins → Browser Glass → Help → Getting started** lists the steps.
 
 ### When Browser Glass acts
 
@@ -278,6 +279,24 @@ The widget then shows a dot, its menu says *Restart Firefox to see the change* (
 
 ## Status and report
 
+### The checklist
+
+The top of **Settings → Plugins → Browser Glass → Status** lists what the glass needs. Each line is either OK (green) or says what is wrong in plain words, with a **Fix** button:
+
+| Line | Fix does | Revert does |
+| --- | --- | --- |
+| The **Glass** switch is off | Turns it on | Turns it off again |
+| DMS background blur is off | Turns DMS's **Background blur** on (no button when an administrator locks it) | Turns it off again |
+| The browsers are 100% opaque | Turns the plugin's own opacity **Override** on at 85%; DMS windows are not changed | Puts the override and opacity back as they were |
+| **Live control** is off | Turns it on (a small add-on in each browser profile) | Turns it off again |
+| LibreWolf keeps pages light (`privacy.resistFingerprinting` on) | Sets it to `false` in the profiles that had the warning, and only there. A privacy trade-off: websites can recognise your browser more easily. Restart the browser afterwards | Puts your value (or its absence) back, once the browser is closed |
+
+A **Revert** shows after a Fix, and it survives a shell restart. If you change that setting yourself afterwards, the Revert disappears: it never overwrites your own choice. The other warnings (a read-only file, a Zen transparency mod...) show at the end of the list, as text only. Restarting the browser is up to you: the restart line below the checklist says when.
+
+Disabling or removing the plugin puts back what it changed outside the browsers: DMS background blur goes off again if Browser Glass turned it on (on first install or with **Fix**) and you did not change it since, and `privacy.resistFingerprinting` gets your value back. Enabling the plugin again turns them back on. If you delete the plugin folder while the plugin is disabled, DMS keeps its settings entry: a reinstall then acts like enabling it again.
+
+### The status in words and as JSON
+
 **Settings → Plugins → Browser Glass → Status** shows the status in words. The same status comes as JSON:
 
 ```sh
@@ -329,7 +348,7 @@ It holds versions, counts, your settings (lists as counts only), the Live contro
 
 ## Warnings
 
-Warnings show in the status. The ones you can act on also show once as a toast.
+Warnings show in the Status page's checklist. The ones you can act on also show once as a toast.
 
 | Warning | What it means | What to do |
 | --- | --- | --- |
@@ -374,7 +393,7 @@ If you used the earlier script version of Browser Glass (v0), v1 takes over with
 | You do | Result |
 | --- | --- |
 | Switch **Glass** off (widget, settings, `glass off` or `verre off` in the launcher, `dms ipc call browserGlass toggle`) | The style files turn neutral and the browsers follow the DMS window opacity again after a restart. Everything stays installed, ready to turn back on |
-| Disable the plugin in **Settings → Plugins** | Full uninstall: everything restored (toast *Browser Glass disabled: restoring the browsers*) |
+| Disable the plugin in **Settings → Plugins** | Full uninstall: everything restored (toast *Browser Glass disabled: restoring the browsers*), DMS background blur back off if Browser Glass turned it on |
 | Delete the plugin folder while DMS runs | The same full uninstall, started on its own |
 
 ## Uninstalling
@@ -389,7 +408,8 @@ The uninstall:
 4. removes the niri file and the `include` line;
 5. removes the companion add-on of each profile, the native messaging manifest, the helper script and `$XDG_RUNTIME_DIR/browserGlass/` (see [Live control](#live-control));
 6. puts the original preference values back in `prefs.js` (see below);
-7. removes its state folder and the old v0 cache.
+7. removes its state folder and the old v0 cache;
+8. turns DMS background blur back off if Browser Glass turned it on and you did not change it since (the plugin does it, not the script).
 
 **`prefs.js` and running browsers.** A running browser rewrites `prefs.js` when it closes, so Browser Glass cannot fix it while the browser is open. For each running profile, it starts a small background clean-up that checks every 5 s whether the browser has closed, and then restores the original preference values. At a logout or shutdown, the browser and the clean-up are stopped together: the clean-up then checks five times a second for a few seconds, so it usually finishes as the browser closes. For the same reason, a shell restart while a clean-up is waiting can take a few seconds longer. The job is written down in `~/.local/state/dms/browserGlass/pending/` first, so the note survives a crash or a logout that stops the clean-up too early, and the next sync or uninstall picks it up. If the browser stays open for more than **7 days**, the clean-up gives up and leaves its note in `pending/` the same way. While the plugin stays disabled, nothing runs the job again: run the uninstall command below once the browser is closed (or enable the plugin again), and it finishes the job.
 

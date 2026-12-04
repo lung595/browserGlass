@@ -5,13 +5,22 @@ import qs.DCommon.Widgets
 import qs.Modules.Plugins
 import ".."
 
-// The glass switch, whether the glass is on and why, the report and a fresh sync. The plugin's
-// one-line description opens the page while nothing is searched.
+// The checklist (what the glass needs, with one-click fixes), the glass switch, whether the
+// glass is on and why, the report and a fresh sync. The plugin's one-line description opens
+// the page while nothing is searched.
 CategoryPage {
     id: page
     category: "status"
 
     required property var settings
+
+    Checklist {
+        objectName: "checklist"
+        visible: page.shown("checklist")
+        settings: page.settings
+        title: page.label("checklist")
+        help: page.help("checklist")
+    }
 
     StyledText {
         objectName: "about"

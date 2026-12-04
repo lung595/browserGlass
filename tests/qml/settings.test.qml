@@ -63,6 +63,12 @@ Item {
             function toggleGlass() {
                 record(["toggleGlass"]);
             }
+            function checklistFix(id) {
+                record(["checklistFix", id]);
+            }
+            function checklistRevert(id) {
+                record(["checklistRevert", id]);
+            }
         }
     }
 
@@ -162,6 +168,13 @@ Item {
     }
     function openCategory(id) {
         root.page.view.open(id);
+    }
+    // The checklist's text-only rows (the status warnings)
+    function infoTexts() {
+        return findAll(control("checklist"), "checkInfo", []).map(i => find(i, "checkText").text);
+    }
+    function checkRows() {
+        return findAll(control("checklist"), "check:", []).map(i => i.objectName);
     }
     function siteNames() {
         return control("siteList").filtered.map(s => s.name);
@@ -425,7 +438,7 @@ Item {
                         "family": "zen",
                         "profile": "p"
                     }]);
-                t.check("the warning says what it means, for which browser", findAll(control("statusBlock"), "statusWarning", []).map(i => i.text), ["Zen: Zen transparency mod detected: it may stack with Browser Glass"]);
+                t.check("the warning says what it means, for which browser, in the checklist", infoTexts(), ["Zen: Zen transparency mod detected: it may stack with Browser Glass"]);
                 setGlass({
                     "opacity": 0.7,
                     "opacity_source": "override",
@@ -476,6 +489,58 @@ Item {
             }
         },
         {
+            // The checklist: first on the status page, its buttons call the daemon
+            "run": () => {
+                openCategory("status");
+                SettingsData.setPluginSetting(root.pid, "liveControl", false);
+                const names = Array.from(control("checklist").parent.children).map(c => c.objectName);
+                t.ok("the checklist comes first on the status page, above the intro", names.indexOf("checklist") >= 0 && names.indexOf("checklist") < names.indexOf("about"));
+                t.check("its title from the index", control("checklist").title, "Checklist");
+                t.check("its rows: glass, blur, opacity, live (no resistFingerprinting warning)", checkRows(), ["check:glass", "check:blur", "check:opaque", "check:live"]);
+                t.check("ok rows say so, live control off is a problem with a Fix", ["glass", "blur", "opaque", "live"].map(id => [find(control("check:" + id), "checkText").text, find(control("check:" + id), "checkFix:" + id).visible]), [["Glass switch is on", false], ["DMS background blur is on", false], ["The browsers are see-through", false], ["Live control is off, so glass changes wait for a browser restart. Fix turns it on (it adds a small add-on to each browser).", true]]);
+                root.daemon.calls = [];
+                t.press(find(control("check:live"), "checkFix:live"));
+                t.check("Fix calls the daemon", root.daemon.calls, [["checklistFix", "live"]]);
+                SettingsData.setPluginSetting(root.pid, "liveControl", true);
+                SettingsData.setPluginSetting(root.pid, "reverts", {
+                    "live": {
+                        "before": {
+                            "liveControl": false
+                        },
+                        "after": {
+                            "liveControl": true
+                        }
+                    }
+                });
+                t.check("once fixed: ok, with a Revert", [find(control("check:live"), "checkText").text, find(control("check:live"), "checkFix:live").visible, find(control("check:live"), "checkRevert:live").visible, find(control("check:live"), "checkRevert:live").text], ["Live control is on", false, true, "Revert"]);
+                t.press(find(control("check:live"), "checkRevert:live"));
+                t.check("Revert calls the daemon", root.daemon.calls, [["checklistFix", "live"], ["checklistRevert", "live"]]);
+                SettingsData.setPluginSetting(root.pid, "liveControl", false);
+                t.ok("changed by hand: the Revert is gone", !find(control("check:live"), "checkRevert:live").visible);
+                SettingsData.blurEnabled = false;
+                t.check("blur off: a Fix", [find(control("check:blur"), "checkText").text, find(control("check:blur"), "checkFix:blur").visible], ["DMS background blur is off, so there is no blur behind the browsers. Fix turns it on in DMS.", true]);
+                SettingsData.managed = ["blurEnabled"];
+                t.check("blur locked by the administrator: no Fix", [find(control("check:blur"), "checkText").text, find(control("check:blur"), "checkFix:blur").visible], ["DMS background blur is off and your administrator locks it. Ask them to turn it on.", false]);
+                SettingsData.managed = [];
+                SettingsData.blurEnabled = true;
+                setGlass({
+                    "opacity": 1,
+                    "opacity_source": "dms"
+                }, [{
+                        "code": "resist_fingerprinting",
+                        "message": "x",
+                        "family": "librewolf",
+                        "profile": "0123456789ab"
+                    }]);
+                t.check("opaque and resistFingerprinting: problems, the warning not repeated as info", [checkRows(), infoTexts(), find(control("check:opaque"), "checkFix:opaque").visible], [["check:glass", "check:blur", "check:opaque", "check:live", "check:rfp"], [], true]);
+                t.ok("the rfp row names the browser and the trade-off", find(control("check:rfp"), "checkText").text.indexOf("LibreWolf keeps web pages light") === 0 && find(control("check:rfp"), "checkText").text.indexOf("Privacy trade-off") > 0);
+                I18n.registerPluginTranslations(root.pid, json("translations/fr.json"));
+                t.check("French buttons", [find(control("check:rfp"), "checkFix:rfp").text, find(control("check:opaque"), "checkText").text], ["Corriger", "Les navigateurs sont opaques à 100\u00a0%, on ne voit donc rien au travers. « Corriger » les règle à 85\u00a0%. Les fenêtres DMS ne changent pas."]);
+                I18n.unregisterPluginTranslations(root.pid);
+                setGlass({}, json("contract/status.json").warnings);
+            }
+        },
+        {
             "run": () => {
                 const cmd = root.page.uninstallCommand;
                 t.check("uninstall command", cmd, "python3 -I ~/.config/DankMaterialShell/plugins/browserGlass/browserglass.py uninstall");
@@ -501,7 +566,7 @@ Item {
                 t.check("French rail", root.page.view.categories.map(c => c.name), ["État", "Opacité", "Pages", "Sites", "Contrôle en direct", "Fichiers et désinstallation", "Aide"]);
                 t.check("French button", control("copyReport").text, "Copier le rapport");
                 t.check("French status", control("statusHeadline").text, "Le verre est actif");
-                t.check("French warning sentence", findAll(control("statusBlock"), "statusWarning", []).map(i => i.text), ["Zen: Mod de transparence Zen détecté : il peut se cumuler avec Browser Glass"]);
+                t.check("French warning sentence", infoTexts(), ["Zen: Mod de transparence Zen détecté : il peut se cumuler avec Browser Glass"]);
                 t.check("French percent, with a no-break space", control("statusOpacity").text, "Opacité 85\u00a0%, selon les règles de fenêtre DMS");
                 t.check("French count line", control("siteCount").text.indexOf("styles affichés sur 660") >= 0, true);
                 I18n.unregisterPluginTranslations(root.pid);
@@ -561,6 +626,10 @@ Item {
                 t.check("the matched button works", root.daemon.calls[root.daemon.calls.length - 1], ["excludeClipboard"]);
                 control("searchInput").text = "opacity";
                 t.check("a search across pages (the getting-started steps name the opacity)", shownPages(), ["status", "opacity", "help"]);
+                control("searchInput").text = "flou";
+                t.ok("searching flou finds the checklist", shownPages().indexOf("status") >= 0 && control("checklist").visible);
+                control("searchInput").text = "fingerprinting";
+                t.ok("searching fingerprinting finds it too", control("checklist").visible);
                 control("searchInput").text = "install";
                 t.ok("searching install finds the getting-started steps", shownPages().indexOf("help") >= 0 && control("setupGuide").visible);
                 t.ok("which say to restart the browser, and name no bar widget added by itself", control("setupGuideSteps").text.indexOf("1. Restart your browser") === 0 && control("setupGuideSteps").text.indexOf("5. Optional: add the Browser Glass widget") > 0);
@@ -708,7 +777,7 @@ Item {
             "wait": 30,
             "run": () => {
                 t.ok("no daemon: said so", control("noDaemon").visible);
-                t.check("no daemon: buttons off", ["copyReport", "resync", "excludeClipboard"].map(n => control(n).enabled), [false, false, false]);
+                t.check("no daemon: buttons off", ["copyReport", "resync", "excludeClipboard", "checkFix:live"].map(n => control(n).enabled), [false, false, false, false]);
                 t.press(control("resync"));
                 t.check("no status yet", control("statusHeadline").text, "No status yet");
                 t.check("DMS opacity unknown", control("dmsOpacity").text, "DMS window opacity: not known yet");

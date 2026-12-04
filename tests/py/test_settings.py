@@ -45,7 +45,8 @@ class DefaultsTest(unittest.TestCase):
                "opacity": 0.4, "siteTheme": "none", "pagesTransparent": False,
                "genericStyle": False, "excluded": ["a.org"], "disabledStyles": ["-google.com"],
                "newTabGlass": False, "readerOpaque": False, "privateGlass": False,
-               "liveControl": False, "darkPages": False, "lite": True}
+               "liveControl": False, "darkPages": False, "lite": True,
+               "rfpOffProfiles": ["0123456789ab"]}
         self.assertEqual(dict(parse(doc)), doc)
 
 
@@ -127,6 +128,13 @@ class DomainListTest(unittest.TestCase):
                                         {"name": "y.org"}]})
         self.assertEqual(out["disabledStyles"], ["github.com", "+wikipedia.org", "-google.com",
                                                  "x.org", "y.org"])
+
+    def test_rfp_off_profiles(self):
+        # Only profile ids (12 hex digits) are kept, once each, sorted.
+        out = parse({"rfpOffProfiles": ["ffffffffffff", "0123456789ab", "0123456789AB", "0123456789a",
+                                        "0123456789abc", "ffffffffffff", 3, None, {"id": "aaaaaaaaaaaa"}]})
+        self.assertEqual(out["rfpOffProfiles"], ["0123456789ab", "aaaaaaaaaaaa", "ffffffffffff"])
+        self.assertEqual(parse({"rfpOffProfiles": "bad"})["rfpOffProfiles"], [])
 
     def test_outputs_match_contract_patterns(self):
         import re

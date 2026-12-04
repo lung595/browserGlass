@@ -17,7 +17,11 @@ import "components/launcher.js" as Launcher
 // restart (when the niri window processes change, and once a minute), and
 // shows the toasts logic.js decides.
 // Disabling the plugin runs `uninstall`; deleting its folder runs it from
-// the script text kept in memory (components/UninstallSweep.qml).
+// the script text kept in memory (components/UninstallSweep.qml). Both also
+// turn DMS background blur back off when Browser Glass turned it on (first
+// install or the checklist's Fix) and it is still on.
+// The Status page's checklist calls checklistFix(id) and checklistRevert(id)
+// (what each changed is remembered in pluginData.reverts, logic.js).
 // The launcher's glass commands (BrowserGlassLauncher.qml) run here too:
 // glassCommand() and launcherAction() save, sync at once and toast once the
 // sync is done.
@@ -74,6 +78,8 @@ PluginComponent {
     // The lastSync (JSON) whose pending add-on a status found loaded: the
     // sync that records it is asked for once (statusDone())
     property string companionResyncOf: ""
+    // True while the plugin is being disabled: nothing may sync or save then
+    property bool leaving: false
 
     // The launcher's current site: the last active-site answer ({key, at,
     // result}, key naming the niri window), the window key of the lookup in
@@ -199,7 +205,7 @@ PluginComponent {
     // dms-colors.json rewrite that follows a light/dark switch syncs again
     // only when it changed the surfaces (the colors FileView)
     function settingsChanged(reason) {
-        if (!root.started)
+        if (!root.started || root.leaving)
             return;
         const text = root.currentSettingsText();
         if (text === root.lastSettingsText)
@@ -658,6 +664,90 @@ PluginComponent {
         })
     }
 
+    // --- Checklist (components/settings/Checklist.qml) -----------------------
+
+    // The stored settings, read now: root.pluginData lags a save made
+    // without the signal and is {} before PluginService hands it over
+    function checkCurrent() {
+        return Logic.buildSettings(SettingsData.getPluginSettingsForPlugin(Logic.PLUGIN_ID), SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak);
+    }
+
+    function loadReverts() {
+        const r = SettingsData.getPluginSetting(Logic.PLUGIN_ID, "reverts", {});
+        return r && typeof r === "object" && !Array.isArray(r) ? Object.assign({}, r) : {};
+    }
+
+    // DMS refuses a key the administrator manages (older shells lack set())
+    function setDmsBlur(on) {
+        return typeof SettingsData.set === "function" && SettingsData.set("blurEnabled", on) === true;
+    }
+
+    function applyValues(values) {
+        if ("blur" in values && !root.setDmsBlur(values.blur)) {
+            root.toast("warning", "DMS refused the change: your administrator manages background blur", "");
+            return false;
+        }
+        Logic.pluginWrites(values).forEach(w => root.savePluginData(w[0], w[1]));
+        return true;
+    }
+
+    // Values first, then the entry: the prune a value save fires finds no
+    // entry yet. reverts is read after the saves, which may have pruned
+    // another entry. The sync follows the saves by itself.
+    function checklistFix(id) {
+        const cur = root.checkCurrent();
+        const plan = Logic.fixPlan(id, cur, statusVar.value);
+        // A Fix on top of a Fix (rfp: another profile) keeps the first
+        // `before`, so the Revert undoes both
+        const old = root.loadReverts()[id];
+        if (plan && old && old.parked !== true && Logic.revertValid(old, cur))
+            plan.before = old.before;
+        if (!plan || !root.applyValues(plan.after))
+            return false;
+        const reverts = root.loadReverts();
+        reverts[id] = plan;
+        root.savePluginData("reverts", reverts);
+        return true;
+    }
+
+    // The entry goes first, so the value saves never prune or reuse it
+    function checklistRevert(id) {
+        const reverts = root.loadReverts();
+        const entry = reverts[id];
+        if (entry === undefined)
+            return false;
+        delete reverts[id];
+        root.savePluginData("reverts", reverts);
+        if (!Logic.revertValid(entry, root.checkCurrent()) || entry.parked === true)
+            return false;
+        return root.applyValues(entry.before);
+    }
+
+    // Forgets the Fixes the user changed by hand since
+    function pruneReverts() {
+        if (root.leaving)
+            return;
+        const r = Logic.pruneReverts(root.loadReverts(), root.checkCurrent());
+        if (r.changed)
+            root.savePluginData("reverts", r.reverts);
+    }
+
+    // Enabled again after a disable that turned blur off: on again, unless
+    // the user turned it on meanwhile (then it is the user's)
+    function unparkBlur() {
+        const reverts = root.loadReverts();
+        const entry = reverts.blur;
+        if (!entry || entry.parked !== true)
+            return;
+        delete reverts.blur;
+        if (!SettingsData.blurEnabled && root.setDmsBlur(true))
+            reverts.blur = {
+                "before": entry.before,
+                "after": entry.after
+            };
+        root.savePluginData("reverts", reverts);
+    }
+
     // --- Toasts --------------------------------------------------------------
 
     // `text` is translated; `details` (error text, a domain) is shown as is,
@@ -687,12 +777,14 @@ PluginComponent {
 
     onPluginDataChanged: {
         root.publishLite();
+        root.pruneReverts();
         root.settingsChanged("settings");
     }
 
     Connections {
         target: SettingsData
         function onBlurEnabledChanged() {
+            root.pruneReverts();
             root.settingsChanged("blur");
         }
     }
@@ -827,10 +919,23 @@ PluginComponent {
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
             service.savePluginData(Logic.PLUGIN_ID, "liveControl", true);
             // Refused for a key the administrator manages: the first-run
-            // toast then says why the glass is off
-            if (!SettingsData.blurEnabled && typeof SettingsData.set === "function")
-                SettingsData.set("blurEnabled", true);
+            // toast then says why the glass is off. Remembered as a Fix, so
+            // disabling the plugin turns it back off
+            if (!SettingsData.blurEnabled && root.setDmsBlur(true)) {
+                const reverts = root.loadReverts();
+                reverts.blur = {
+                    "before": {
+                        "blur": false
+                    },
+                    "after": {
+                        "blur": true
+                    }
+                };
+                service.savePluginData(Logic.PLUGIN_ID, "reverts", reverts);
+            }
         }
+        root.unparkBlur();
+        root.pruneReverts();
         root.colorsKey = Logic.colorsKey(colors.text());
         root.publishLite();
         root.probeHardware();
@@ -844,6 +949,17 @@ PluginComponent {
         const enabled = SettingsData.getPluginSetting(Logic.PLUGIN_ID, "enabled", true);
         if (enabled !== false || !sweep.manifestPresent() || !root.pluginDir)
             return;
+        // The blur Browser Glass turned on goes back off, parked for a
+        // re-enable. No signal (a save would reload the plugin being
+        // disabled) and no sync (it would race the uninstall)
+        root.leaving = true;
+        const reverts = root.loadReverts();
+        if (Logic.blurToRestore(reverts, SettingsData.blurEnabled) && root.setDmsBlur(false)) {
+            reverts.blur = Object.assign({}, reverts.blur, {
+                "parked": true
+            });
+            SettingsData.setPluginSetting(Logic.PLUGIN_ID, "reverts", reverts);
+        }
         // The script waits up to 2 minutes for a running sync to finish
         Quickshell.execDetached(Logic.uninstallArgv(root.pluginDir));
         root.toast("info", "Browser Glass disabled: restoring the browsers", "");

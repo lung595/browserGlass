@@ -365,19 +365,26 @@ PREF_COLOR_SCHEME = "layout.css.prefers-color-scheme.content-override"
 PREF_SIGNATURES = "xpinstall.signatures.required"
 PREF_AUTODISABLE = "extensions.autoDisableScopes"
 PREF_STARTUP_SCAN = "extensions.startupScanScopes"
+# Set to false only in the profiles the user listed (rfpOffProfiles, the
+# checklist's Fix) while it is on there: see resist_fingerprinting.
+RFP_PREF = "privacy.resistFingerprinting"
 # Prefs whose original prefs.js value is recorded in the state on first
 # contact and restored on uninstall (instead of deleting the line).
 PREFS = (PREF_STYLESHEETS, PREF_TRANSPARENT, PREF_COLOR_SCHEME,
-         PREF_SIGNATURES, PREF_AUTODISABLE, PREF_STARTUP_SCAN)
+         PREF_SIGNATURES, PREF_AUTODISABLE, PREF_STARTUP_SCAN, RFP_PREF)
 # The companion prefs (written only while the add-on is deposited in the profile).
 COMPANION_PREFS = (PREF_SIGNATURES, PREF_AUTODISABLE, PREF_STARTUP_SCAN)
+# Prefs whose prefs.js value is the user's even when it equals ours (never
+# written before we own them), and that the block keeps at their original
+# while their restore waits for the browser to close (companion_guard).
+GUARDED_PREFS = COMPANION_PREFS + (RFP_PREF,)
 # Browser defaults of the two scope prefs (prefs.js has no line at the default).
 AUTODISABLE_DEFAULT = 15
 STARTUP_SCAN_DEFAULT = 0
 SCOPE_PROFILE = 1  # the profile scope bit of both scope prefs
 # Values v0 could have written (JS literal text). Without a v1 state, uninstall
 # only removes prefs.js lines carrying one of these values. v0 never wrote
-# the companion prefs.
+# the companion prefs nor privacy.resistFingerprinting.
 V0_PREF_VALUES = {
     PREF_STYLESHEETS: ("true",),
     PREF_TRANSPARENT: ("true", "false"),
@@ -385,6 +392,7 @@ V0_PREF_VALUES = {
     PREF_SIGNATURES: (),
     PREF_AUTODISABLE: (),
     PREF_STARTUP_SCAN: (),
+    RFP_PREF: (),
 }
 # layout.css.prefers-color-scheme.content-override values.
 COLOR_SCHEME_DARK = 0
@@ -491,6 +499,7 @@ SETTINGS_DEFAULTS = collections.OrderedDict([
     ("liveControl", False),
     ("darkPages", True),
     ("lite", False),
+    ("rfpOffProfiles", []),
 ])
 # The largest `sync --settings-file` the script reads (bytes)
 SETTINGS_FILE_MAX = 4 * 1024 * 1024
@@ -1043,19 +1052,20 @@ def zen_warning(pid):
 # that the colour scheme is light: the darkening colours (_CONTENT_DARKEN,
 # under prefers-color-scheme: dark) never apply and the sites' own dark
 # versions never show, so a light page with dark text sits on the dark glass.
-# browserGlass leaves the pref to the user and warns ("resist_fingerprinting").
+# browserGlass warns ("resist_fingerprinting") and sets it to false only in
+# the profiles the user listed (settings rfpOffProfiles, the checklist's Fix).
 WARN_RFP = "resist_fingerprinting"
-RFP_PREF = "privacy.resistFingerprinting"
 LIBREWOLF_OVERRIDES = "librewolf.overrides.cfg"
 _RFP_CFG = re.compile(r"\b(lockPref|defaultPref|pref)\s*\(\s*[\"']privacy\.resistFingerprinting[\"']"
                       r"\s*,\s*(true|false)\s*\)")
 
 
-def resist_fingerprinting(profile, family):
+def resist_fingerprinting(profile, family, ours=True):
     """True when the profile folder `profile` runs with
     privacy.resistFingerprinting on: its user_pref (prefs.js, then user.js),
     else the default (true in LibreWolf, which a librewolf.overrides.cfg
-    beside the profiles may change; a lockPref there wins). Never raises."""
+    beside the profiles may change; a lockPref there wins). Without `ours`,
+    our user.js block is left out (the value without our fix). Never raises."""
     default, locked = family == "librewolf", None
     root = os.path.dirname(profile)
     # ~/.librewolf/ (and the Flatpak's) holds the profiles and the overrides;
@@ -1075,9 +1085,10 @@ def resist_fingerprinting(profile, family):
     prefs = {}
     for name in (PREFS_JS, USER_JS):  # user.js is applied last, at startup
         try:
-            prefs.update(parse_prefs(read_text(os.path.join(profile, name), limit=PREFS_READ_LIMIT)))
+            text = read_text(os.path.join(profile, name), limit=PREFS_READ_LIMIT)
         except (OSError, ValueError):
             continue
+        prefs.update(parse_prefs(text if ours or name != USER_JS else strip_ours(USER_JS, text)))
     value = prefs.get(RFP_PREF)
     return default if value not in ("true", "false") else value == "true"
 
@@ -1085,7 +1096,7 @@ def resist_fingerprinting(profile, family):
 def rfp_warning(family, pid):
     return make_warning(WARN_RFP, "privacy.resistFingerprinting is on: pages always get the light "
                         "colour scheme, so they stay light on the glass. Turn it off in "
-                        "about:config for dark pages.", family, pid)
+                        "about:config, or use the Checklist on the Status page, for dark pages.", family, pid)
 
 
 # ============================================================================
@@ -1748,7 +1759,9 @@ def settings_from_json(value):
       - excluded: normalize_domain() of each entry (strings or {"domain"}
         objects), invalid ones dropped, duplicates removed;
       - disabledStyles: normalize_style_name() of each entry (strings or
-        {"name"} objects).
+        {"name"} objects);
+      - rfpOffProfiles: the profile ids (12 hex digits, strings or {"id"}
+        objects), others dropped, duplicates removed, sorted.
     v0 migration: the v0 key excludedSites ([{"domain": ...}]) is merged
     into excluded (after it); pagesTransparent keeps its meaning (master
     switch of page transparency).
@@ -1781,6 +1794,8 @@ def settings_from_json(value):
             out[key] = _unique(normalize_domain(item) for item in items)
         elif key == "disabledStyles":
             out[key] = _unique(normalize_style_name(item) for item in _setting_items(raw, "name"))
+        elif key == "rfpOffProfiles":
+            out[key] = sorted(_unique(item for item in _setting_items(raw, "id") if _PID.fullmatch(item)))
         else:
             out[key] = _setting_bool(raw, default)
     return out
@@ -2917,7 +2932,8 @@ def content_live_section(settings, sites):
     return "\n".join(out)
 
 
-def userjs_prefs(settings, opacity, off=False, profile=None, companion=None, signed=False):
+def userjs_prefs(settings, opacity, off=False, profile=None, companion=None, signed=False,
+                 rfp_off=False):
     """[(pref, JS literal)] of the user.js block, in PREFS order.
 
     The stylesheet pref is always on (the imported files must load);
@@ -2930,7 +2946,8 @@ def userjs_prefs(settings, opacity, off=False, profile=None, companion=None, sig
     `companion`, None when the companion add-on is not deposited in the
     profile, holds the original prefs.js values ({pref: JS literal or None})
     the companion prefs are derived from (companion_prefs), `signed` whether
-    the deposited add-on is the signed xpi.
+    the deposited add-on is the signed xpi. `rfp_off` adds
+    privacy.resistFingerprinting false (decided by _sync_profile).
     """
     active, _ = glass_state(settings, opacity, off)
     prefs = [
@@ -2946,6 +2963,8 @@ def userjs_prefs(settings, opacity, off=False, profile=None, companion=None, sig
         prefs.append((PREF_COLOR_SCHEME, str(COLOR_SCHEME_LIGHT)))
     if companion is not None:
         prefs += companion_prefs(companion, signed)
+    if rfp_off:
+        prefs.append((RFP_PREF, "false"))
     return prefs
 
 
@@ -4724,17 +4743,18 @@ def companion_prefs(originals, signed=False):
 
 
 def companion_guard(originals, prefs):
-    """[(pref, JS literal)] of the companion prefs `prefs` at their value of
-    `originals` (record["prefs_original"]), the browser default for one
-    absent or odd: what the block holds for them while their restore in
-    prefs.js waits for the browser to close."""
+    """[(pref, JS literal)] of the guarded prefs `prefs` (GUARDED_PREFS) at
+    their value of `originals` (record["prefs_original"]), the browser
+    default for one absent or odd: what the block holds for them while their
+    restore in prefs.js waits for the browser to close. RFP's "default" is
+    true: we only own it while it is on without our block."""
     defaults = {PREF_SIGNATURES: "true", PREF_AUTODISABLE: str(AUTODISABLE_DEFAULT),
-                PREF_STARTUP_SCAN: str(STARTUP_SCAN_DEFAULT)}
+                PREF_STARTUP_SCAN: str(STARTUP_SCAN_DEFAULT), RFP_PREF: "true"}
     out = []
-    for pref in COMPANION_PREFS:
+    for pref in GUARDED_PREFS:
         if pref in prefs:
             value = originals.get(pref, {}).get("value")
-            valid = value in ("true", "false") if pref == PREF_SIGNATURES \
+            valid = value in ("true", "false") if pref in (PREF_SIGNATURES, RFP_PREF) \
                 else value is not None and _SCOPE_LITERAL.fullmatch(value)
             out.append((pref, value if valid else defaults[pref]))
     return out
@@ -6980,16 +7000,18 @@ def _restart_prefix(base):
     return base["restart_prefix"]
 
 
-def profile_output(base, profile, record=None, companion=None, guard=(), signed=False):
+def profile_output(base, profile, record=None, companion=None, guard=(), signed=False,
+                   rfp_off=False):
     """What sync writes to `profile` (a Profile) and its fingerprints:
     {chrome, content, block, block_prefs, block_values, hash, restart_hash,
     excl_hash}. hash is applied_hash (applied_hash_of), the one
     profile_applied() finds again on disk. `record` is the profile's state
     record, None for a new one: an output it already describes keeps its
-    restart_hash. `companion` and `signed` go to userjs_prefs(). `guard`
+    restart_hash. `companion`, `signed` and `rfp_off` go to userjs_prefs(). `guard`
     (companion_guard) ends the block but is not in block_prefs: those
     prefs are not owned."""
-    prefs = userjs_prefs(base["settings"], base["opacity"], base["off"], profile, companion, signed)
+    prefs = userjs_prefs(base["settings"], base["opacity"], base["off"], profile, companion, signed,
+                         rfp_off)
     block = userjs_block_text(prefs + list(guard))
     applied = applied_hash_of(base["chrome"], base["content"], block, base["hash_prefix"])
     if (record is not None and record.get("restart_hash") is not None
@@ -7077,8 +7099,13 @@ def _sync_profile(ctx, profile):
 
     comp_state, comp_originals, comp_signed = _companion_plan(ctx, profile, record, fresh,
                                                               prefs_text)
+    # Sticky once owned: after a browser run prefs.js holds our false, so
+    # the check without our block would read off and flip RFP back on.
+    rfp_off = pid in ctx["base"]["settings"]["rfpOffProfiles"] and (
+        RFP_PREF in record["owned_prefs"] or RFP_PREF in record["restore_prefs"]
+        or resist_fingerprinting(path, family, ours=False))
     out = profile_output(ctx["base"], profile, None if fresh else record, comp_originals,
-                         signed=comp_signed)
+                         signed=comp_signed, rfp_off=rfp_off)
     # What a running browser has loaded, probed before anything is written
     # (the writes would make every file newer than its start). Only an
     # exclusion change can be applied live, and only a live record can
@@ -7093,22 +7120,29 @@ def _sync_profile(ctx, profile):
     # Prefs that left the block get their original value back in
     # prefs.js, only while the browser is closed (it rewrites the file).
     owned = out["block_prefs"]
+    renewed = []
     if not fresh:
         # A pref owned again whose original was already put back gets
         # its current value (the user's latest choice) as the new original.
         current = parse_prefs(prefs_text)
-        # A companion pref never owned (a v1.0 install) has no value of ours
-        # in prefs.js: whatever it holds is the user's, even our own value.
+        # A guarded pref never owned (a v1.0 install, RFP before its Fix) has
+        # no value of ours in prefs.js: whatever it holds is the user's, even
+        # our own value.
         for pref in owned:
             if pref not in record["owned_prefs"] and pref not in record["restore_prefs"]:
                 value = current.get(pref)
                 if value is None or (out["block_values"].get(pref) == value
-                                     and pref not in COMPANION_PREFS):
+                                     and pref not in GUARDED_PREFS):
                     record["prefs_original"][pref] = {"absent": True}
                 else:
                     record["prefs_original"][pref] = {"value": value}
+                if pref in GUARDED_PREFS:
+                    renewed.append(pref)
+    # The backup follows a guarded original taken again: RFP is first
+    # recorded at install, owned only at its Fix, and a lost state.json
+    # must restore the value the user had then.
     _backup_add_originals(sdir, pid, state["backups"].get(pid), record["prefs_original"], warnings,
-                          family)
+                          family, replace=renewed)
     restore = set(record["restore_prefs"]) | (set(record["owned_prefs"]) - set(owned))
     restore -= set(owned)
     record["owned_prefs"] = [p for p in PREFS if p in owned]
@@ -7124,15 +7158,16 @@ def _sync_profile(ctx, profile):
             warnings.append(make_warning(WARN_WRITE_FAILED, "prefs.js not written: %s"
                                          % _oserror_text(exc), family, pid))
     record["restore_prefs"] = [p for p in PREFS if p in restore]
-    # Companion prefs out of the block whose original is not back in
+    # Guarded prefs out of the block whose original is not back in
     # prefs.js (the browser runs, or the restore failed): prefs.js still
-    # holds our values (unsigned add-ons allowed), so the block holds the
-    # originals until the restore is done: user.js overrides prefs.js at
-    # every start.
-    waiting = [p for p in COMPANION_PREFS if p in restore]
+    # holds our values (unsigned add-ons allowed, RFP off), so the block
+    # holds the originals until the restore is done: user.js overrides
+    # prefs.js at every start.
+    waiting = [p for p in GUARDED_PREFS if p in restore]
     if waiting:
         out = profile_output(ctx["base"], profile, None if fresh else record, comp_originals,
-                             companion_guard(record["prefs_original"], waiting), comp_signed)
+                             companion_guard(record["prefs_original"], waiting), comp_signed,
+                             rfp_off)
     writes = [
         (chrome_path, out["chrome"], None),
         (content_path, out["content"], None),
@@ -7212,17 +7247,20 @@ def _first_contact_originals(ctx, pid, prefs_text, userjs_text):
     return out
 
 
-def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None):
+def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None, replace=()):
     """Add to the backup record `backup` (and its meta.json) the original
     of each pref of `originals` it lacks: a v1.0 backup has no companion
     prefs, and a lost state.json must still restore them. Never replaces
-    an original already there. A backup whose originals were dropped (kept
-    by an uninstall, its prefs restored) takes all of `originals`."""
+    an original already there, except for the prefs of `replace` (taken
+    again by this sync). A backup whose originals were dropped (kept by an
+    uninstall, its prefs restored) takes all of `originals`."""
     if backup is None:
         return
     if backup["prefs_original"] is None:
         backup["prefs_original"] = {}
-    missing = {p: v for p, v in originals.items() if p not in backup["prefs_original"]}
+    missing = {p: v for p, v in originals.items()
+               if p not in backup["prefs_original"]
+               or (p in replace and backup["prefs_original"][p] != v)}
     if not missing:
         return
     backup["prefs_original"].update(copy.deepcopy(missing))
@@ -7233,7 +7271,10 @@ def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None):
             doc["prefs_original"] = {}
         if isinstance(doc, dict) and isinstance(doc.get("prefs_original"), dict):
             for pref, item in missing.items():
-                doc["prefs_original"].setdefault(pref, item)
+                if pref in replace:
+                    doc["prefs_original"][pref] = item
+                else:
+                    doc["prefs_original"].setdefault(pref, item)
             write_if_changed(meta, state_text(doc), warnings, mode=0o600, make_dirs=False)
     except (OSError, ValueError, RecursionError) as exc:
         reason = _oserror_text(exc) if isinstance(exc, OSError) else "unreadable"
@@ -8034,9 +8075,14 @@ def _uninstall_plan(ctx, pid, path, record, traces, userjs_text):
     if backup is not None and backup["prefs_original"] is not None:
         # state.json lost or corrupt: every pref may have been ours.
         # A pref missing from the originals (a v1.0 backup: the companion
-        # prefs) was never recorded, so it is left alone.
+        # prefs) was never recorded, so it is left alone. RFP is recorded on
+        # first contact but rarely owned: only when the block still sets it,
+        # else a value the user changed since would be reset.
+        prefs = set(backup["prefs_original"])
+        if RFP_PREF not in block_prefs(userjs_text):
+            prefs.discard(RFP_PREF)
         synth = {"prefs_original": backup["prefs_original"]}
-        return prefs_plan_record(synth, set(backup["prefs_original"])), backup["prefs_original"]
+        return prefs_plan_record(synth, prefs), backup["prefs_original"]
     ours = block_prefs(userjs_text)
     if ours:
         # Nothing recorded (no backup, or one whose originals an earlier

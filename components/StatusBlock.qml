@@ -7,8 +7,8 @@ import qs.DCommon.Widgets
 import "logic.js" as Logic
 
 // The glass state as the daemon last saw it: on or off and why, restart
-// needed, opacity and tint, the niri rule, the browsers found and the
-// warnings. It only reads what BrowserGlassDaemon.qml shares through its
+// needed, opacity and tint, the niri rule and the browsers found (the
+// warnings are in the checklist, settings/Checklist.qml). It only reads what BrowserGlassDaemon.qml shares through its
 // PluginGlobalVar values (names in logic.js) and runs nothing itself. Used by
 // the settings page.
 Column {
@@ -27,7 +27,6 @@ Column {
     readonly property string reason: glass ? String(glass.reason || "") : (lastSync ? String(lastSync.reason || "") : "")
     readonly property bool known: status !== null || lastSync !== null
     readonly property var browsers: status ? block.listOf(status.browsers) : []
-    readonly property var warnings: Logic.statusWarnings(status, false)
 
     width: parent ? parent.width : 0
     spacing: Theme.spacingS
@@ -108,12 +107,6 @@ Column {
         if (browser.restart_needed)
             parts.push(I18n.trFor("browserGlass", "restart needed"));
         return block.browserName(browser) + ": " + parts.join(", ");
-    }
-
-    // What the warning means (translated), with the browser it is about
-    function warningText(warning) {
-        const text = I18n.trFor("browserGlass", Logic.warningText(warning.code));
-        return warning.family ? Logic.familyName(warning.family) + ": " + text : text;
     }
 
     // Live control (status.companion), "" before a status that has it
@@ -250,20 +243,6 @@ Column {
                 font.pixelSize: Theme.fontSizeSmall
                 color: modelData.restart_needed ? Theme.warning : Theme.surfaceVariantText
             }
-        }
-    }
-
-    Repeater {
-        objectName: "warningList"
-        model: block.warnings
-
-        StyledText {
-            required property var modelData
-            objectName: "statusWarning"
-            width: block.width
-            text: block.warningText(modelData)
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.warning
         }
     }
 

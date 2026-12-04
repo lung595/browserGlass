@@ -32,7 +32,7 @@
 // Daemon functions (PluginService.pluginDaemonInstances["browserGlass"],
 // also reachable with `dms ipc call browserGlass ...`):
 //   requestSync(reason)  refreshStatus()  loadSites()  toggleGlass()
-//   excludeClipboard()   copyReport()
+//   excludeClipboard()   copyReport()   checklistFix(id)  checklistRevert(id)
 //   lookupSite()  siteFor()  glassCommand(cmd)  launcherAction(a)
 //   (the launcher's, components/launcher.js)
 //
@@ -51,7 +51,12 @@
 //   liveControl      bool, default false (companion add-on, live exclusions)
 //   darkPages        bool, default true (companion add-on darkens light pages)
 //   lite             "auto" | "on" | "off", default "auto" -> lite bool
-//                    (auto: weakHardware()), last key
+//                    (auto: weakHardware())
+//   rfpOffProfiles   [id] (or [{id}]), default [] -> sorted 12-hex profile
+//                    ids where privacy.resistFingerprinting is set to false
+//                    (filled only by the checklist's Fix), last key
+//   reverts          {checkId: {before, after, parked}}: what each checklist
+//                    Fix changed, for its Revert (no sync input)
 //   blur <- SettingsData.blurEnabled, isLight <- SessionData.isLightMode
 
 var PLUGIN_ID = "browserGlass";
@@ -118,6 +123,8 @@ var LITE_MODES = ["auto", "on", "off"];
 // Auto lite mode at this many logical CPUs or fewer
 var LITE_MAX_CPUS = 4;
 var SITE_THEMES = ["follow", "dark", "light", "none"];
+// A browser profile id (status contract defs.profile_id)
+var _PROFILE_ID = /^[0-9a-f]{12}$/;
 var BOOL_KEYS = ["glassEnabled", "opacityOverride", "pagesTransparent", "genericStyle",
     "newTabGlass", "readerOpaque", "privateGlass", "liveControl", "darkPages"];
 
@@ -186,11 +193,14 @@ function buildSettings(pluginData, blurEnabled, isLightMode, hardwareWeak) {
     s.excluded = _items(d.excludedSites, "domain");
     s.disabledStyles = _items(d.disabledStyles, "name");
     s.lite = liteActive(d.lite, hardwareWeak);
+    s.rfpOffProfiles = _items(d.rfpOffProfiles, "id").filter(function (id) {
+        return _PROFILE_ID.test(id);
+    }).sort();
     // Key order of the contract (stable JSON text, comparable between syncs)
     var ordered = {};
     var order = ["blur", "isLight", "glassEnabled", "opacityOverride", "opacity", "siteTheme",
         "pagesTransparent", "genericStyle", "excluded", "disabledStyles", "newTabGlass",
-        "readerOpaque", "privateGlass", "liveControl", "darkPages", "lite"];
+        "readerOpaque", "privateGlass", "liveControl", "darkPages", "lite", "rfpOffProfiles"];
     for (var j = 0; j < order.length; j++)
         ordered[order[j]] = s[order[j]];
     return ordered;
@@ -578,7 +588,7 @@ function warningText(code) {
     case "niri_rule_stale":
         return "The niri rule is out of date";
     case "resist_fingerprinting":
-        return "Resist fingerprinting keeps pages light: turn privacy.resistFingerprinting off in about:config for dark pages";
+        return "Resist fingerprinting keeps pages light: see the checklist on the Status page";
     case "signed_xpi_unusable":
         return "The signed companion add-on could not be used: the unsigned one is used instead";
     default:
@@ -1131,6 +1141,164 @@ function excludeFromClipboard(text, excludedSites) {
     }
     list.push({"domain": host});
     return {"ok": true, "domain": host, "list": list, "reason": "added"};
+}
+
+// ---------------------------------------------------------------------------
+// Checklist (Status page): what the glass needs, each with a Fix and a Revert
+// ---------------------------------------------------------------------------
+// `cur` is buildSettings() of the stored plugin data (the daemon reads it
+// fresh from SettingsData). A Fix saves `after` and remembers {before, after}
+// in pluginData.reverts[id]; the entry is dropped as soon as `cur` no longer
+// matches `after` (the user changed it by hand), so a Revert never
+// overwrites the user's own value. `parked`: the blur entry while the plugin
+// is disabled (the disable turned blur back off; enabling turns it on again).
+
+// In the order of the glass state's reasons (browserglass.py glass_state)
+var CHECKS = ["glass", "blur", "opaque", "live", "rfp"];
+var WARN_RFP = "resist_fingerprinting";
+
+// A value as compared between `after` and `cur`: opacity in whole percent,
+// the profile list as text, the rest as is
+function _checkValue(key, value) {
+    if (key === "opacity")
+        return Math.round(Number(value) * 100);
+    if (key === "rfpOffProfiles")
+        return JSON.stringify(Array.isArray(value) ? value.slice().sort() : []);
+    return value;
+}
+
+function _sameValues(values, cur) {
+    return Object.keys(values).every(function (key) {
+        return _checkValue(key, values[key]) === _checkValue(key, cur[key]);
+    });
+}
+
+// The resist_fingerprinting warnings of a status
+function _rfpWarnings(status) {
+    return statusWarnings(status, false).filter(function (w) {
+        return w.code === WARN_RFP;
+    });
+}
+
+// {before, after} of the Fix of check `id`, or null (unknown id, nothing to
+// change)
+function fixPlan(id, cur, status) {
+    var after;
+    if (id === "glass")
+        after = {"glassEnabled": true};
+    else if (id === "blur")
+        after = {"blur": true};
+    else if (id === "live")
+        after = {"liveControl": true};
+    else if (id === "opaque")
+        after = {"opacityOverride": true, "opacity": DEFAULTS.opacity / 100};
+    else if (id === "rfp") {
+        var list = cur.rfpOffProfiles.slice();
+        _rfpWarnings(status).forEach(function (w) {
+            if (_PROFILE_ID.test(String(w.profile)) && list.indexOf(w.profile) < 0)
+                list.push(w.profile);
+        });
+        after = {"rfpOffProfiles": list.sort()};
+    } else
+        return null;
+    if (_sameValues(after, cur))
+        return null;
+    var before = {};
+    Object.keys(after).forEach(function (key) {
+        before[key] = cur[key];
+    });
+    return {"before": before, "after": after};
+}
+
+// A revert entry still undoes what its Fix did (a parked one counts)
+function revertValid(entry, cur) {
+    if (!_isObject(entry) || !_isObject(entry.before) || !_isObject(entry.after))
+        return false;
+    return entry.parked === true || _sameValues(entry.after, cur);
+}
+
+// {reverts, changed}: the entries still valid
+function pruneReverts(reverts, cur) {
+    if (!_isObject(reverts))
+        return {"reverts": {}, "changed": false};
+    var next = {};
+    var changed = false;
+    Object.keys(reverts).forEach(function (id) {
+        if (CHECKS.indexOf(id) >= 0 && revertValid(reverts[id], cur))
+            next[id] = reverts[id];
+        else
+            changed = true;
+    });
+    return {"reverts": next, "changed": changed};
+}
+
+// Disabling or removing the plugin turns DMS blur back off: only when
+// Browser Glass turned it on and it is still on
+function blurToRestore(reverts, blurEnabled) {
+    var entry = _isObject(reverts) ? reverts.blur : null;
+    return blurEnabled === true && revertValid(entry, {"blur": true}) && entry.parked !== true;
+}
+
+// The pluginData saves of a before/after object ([[key, value]]): blur is
+// DMS's own setting, the opacity a whole percent (SliderSetting's form)
+function pluginWrites(values) {
+    return Object.keys(values).filter(function (key) {
+        return key !== "blur";
+    }).map(function (key) {
+        return [key, key === "opacity" ? Math.round(values[key] * 100) : values[key]];
+    });
+}
+
+// The checklist's rows, in CHECKS order, then one "info" row per other
+// warning: [{id, state, arg, fix, revert, warning}]. state: "ok",
+// "problem" (Fix shows), "stuck" (no Fix can help from here: blur locked by
+// the administrator, resistFingerprinting still on after its fix) or
+// "info". arg: the browsers of the rfp row. opts: {blurManaged, syncing,
+// lastSync} (lastSync: the last sync's result, null before one).
+// The texts are Checklist.qml's (literal I18n strings).
+function checklistRows(status, cur, reverts, opts) {
+    var o = opts || {};
+    var r = _isObject(reverts) ? reverts : {};
+    var glass = status && _isObject(status.glass) ? status.glass : null;
+    var rfp = _rfpWarnings(status);
+    var unlisted = rfp.filter(function (w) {
+        return _PROFILE_ID.test(String(w.profile)) && cur.rfpOffProfiles.indexOf(w.profile) < 0;
+    });
+    var rows = [];
+    CHECKS.forEach(function (id) {
+        var state, arg = "";
+        if (id === "glass")
+            state = cur.glassEnabled ? "ok" : "problem";
+        else if (id === "blur")
+            state = cur.blur ? "ok" : (o.blurManaged ? "stuck" : "problem");
+        else if (id === "live")
+            state = cur.liveControl ? "ok" : "problem";
+        else if (id === "opaque") {
+            // Unknown before a status; "forced" is sync --opacity, not a setting
+            if (!glass || glass.opacity_source === "forced")
+                return;
+            // The status lags a Fix by a sync: the settings tell first
+            state = Number(glass.opacity) < 1 || (cur.opacityOverride && cur.opacity < 1) ? "ok" : "problem";
+        } else {
+            if (rfp.length === 0 && cur.rfpOffProfiles.length === 0)
+                return;
+            if (unlisted.length > 0) {
+                state = "problem";
+                arg = familyNames(unlisted).join(", ");
+            } else
+                // The status lags a Fix by its own run: the sync that wrote
+                // user.js tells first
+                state = rfp.length === 0 || o.syncing || (o.lastSync && _rfpWarnings(o.lastSync).length === 0) ? "ok" : "stuck";
+        }
+        var entry = r[id];
+        rows.push({"id": id, "state": state, "arg": arg, "fix": state === "problem",
+            "revert": revertValid(entry, cur) && entry.parked !== true, "warning": null});
+    });
+    statusWarnings(status, false).forEach(function (w) {
+        if (w.code !== WARN_RFP)
+            rows.push({"id": "info", "state": "info", "arg": "", "fix": false, "revert": false, "warning": w});
+    });
+    return rows;
 }
 
 // ---------------------------------------------------------------------------
