@@ -261,6 +261,7 @@ class PrefsTest(unittest.TestCase):
             bg.PREF_SIGNATURES: {"absent": True},
             bg.PREF_AUTODISABLE: {"absent": True},
             bg.PREF_STARTUP_SCAN: {"absent": True},
+            bg.RFP_PREF: {"absent": True},
         })
         self.assertEqual(bg.prefs_originals(prefs, "")[PREF_SCHEME], {"value": "0"})
 

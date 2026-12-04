@@ -1,5 +1,5 @@
 browserGlass report
-version: 1.6.0
+version: 1.7.0
 python: 3.12.3
 dms: 2.1.2
 browsers: firefox native 160.0, firefox snap 160.0, librewolf flatpak unknown, zen native 1.17b
@@ -13,5 +13,5 @@ profiles:
   firefox snap: 1 (0 running, 0 restart needed)
   librewolf flatpak: 1 (0 running, 0 restart needed)
   zen native: 1 (0 running, 0 restart needed)
-settings: glassEnabled=true opacityOverride=false siteTheme=follow pagesTransparent=true genericStyle=true excluded=0 disabledStyles=0 newTabGlass=true readerOpaque=true privateGlass=true liveControl=false darkPages=true lite=false
+settings: glassEnabled=true opacityOverride=false siteTheme=follow pagesTransparent=true genericStyle=true excluded=0 disabledStyles=0 newTabGlass=true readerOpaque=true privateGlass=true liveControl=false darkPages=true lite=false rfpOffProfiles=0
 warnings: zen_transparency_mod

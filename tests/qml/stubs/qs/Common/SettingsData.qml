@@ -17,6 +17,8 @@ QtObject {
     property var pluginSettingsWrites: []
     // Every set(key, value) call, as [key, value]
     property var sets: []
+    // The keys the administrator manages: set() refuses them
+    property var managed: []
 
     // Deep copies (JSON), as DMS stores and hands out JSON round-trips: a
     // component mutating its pluginData (e.g. excluded.push()) never changes
@@ -43,15 +45,21 @@ QtObject {
     function savePluginSettings() {
         pluginSettingsWrites = pluginSettingsWrites.concat([JSON.stringify(pluginSettings, null, 2)]);
     }
+    function isManaged(key) {
+        return managed.indexOf(key) >= 0;
+    }
     // DMS's generic setter (it refuses a key the administrator manages)
     function set(key, value) {
         sets = sets.concat([[key, value]]);
+        if (isManaged(key))
+            return false;
         if (key in root)
             root[key] = value;
         return true;
     }
     function reset() {
         sets = [];
+        managed = [];
         blurEnabled = true;
         syncModeWithPortal = true;
         pluginSettings = {};

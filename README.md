@@ -62,7 +62,7 @@ The widget is optional: the glass works without it. It shows whether the glass i
 
 1. **Restart your browser** if you have not yet. Firefox reads its style files only when it starts. Until then the widget shows a dot, and its menu names the browser to restart.
 2. Open a web page: the background is now the blurred, tinted desktop, and the page's pictures, video and text stay solid.
-3. Open **Settings → Plugins → Browser Glass** to check the **Status** section and tune the look.
+3. Open **Settings → Plugins → Browser Glass**. The **Checklist** at the top of **Status** tells you what the glass still needs, in plain words, with a one-click **Fix** (and a **Revert** to undo it). Then tune the look.
 
 ## Features
 
@@ -169,13 +169,13 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Item | What it shows or does |
 | --- | --- |
+| **Checklist** | What the glass needs, one line each: the Glass switch, DMS background blur, an opacity below 100%, Live control, and LibreWolf's `privacy.resistFingerprinting` when it keeps pages light. A line that is not right says why and has a **Fix** button; after a Fix, **Revert** undoes it. Other warnings (a read-only file, a Zen transparency mod...) show here too, as text |
 | **Glass** | Turns the glass on or off, like the bar widget's switch (the plugin stays loaded) |
 | Headline | *Glass is on*, or why it is off: *DMS blur is off*, *Window opacity is 100%*, *Glass is turned off* |
 | Restart line | Which browser to restart to see the latest change |
 | Opacity, tint, niri | The opacity in use and its source, the tint colour and mode, whether the niri rule is in place |
 | Browsers | Each browser found and how many of its profiles are set up |
 | Live control | Where [Live control](#live-control) stands (see below) |
-| Warnings | Anything that was skipped, in plain words (a read-only file, a Zen transparency mod...) |
 | **Copy report** | Copies an anonymous report for a bug report (see [Privacy](#privacy)) |
 | **Re-sync** | Writes everything again now |
 
@@ -287,7 +287,7 @@ It only reads, and prints to your terminal only.
 <details>
 <summary><b>Pages stay light, with dark text on the glass (LibreWolf)</b></summary>
 
-LibreWolf turns `privacy.resistFingerprinting` on by default. It tells every page that the colour scheme is light, so Browser Glass cannot darken a page and the sites never show their own dark version. Browser Glass leaves this privacy setting to you and says so in its status (*Resist fingerprinting keeps pages light*). For dark pages, open `about:config`, set `privacy.resistFingerprinting` to `false` in each profile you use, and reload the page. The same happens in any Firefox-family browser where you turned it on.
+LibreWolf turns `privacy.resistFingerprinting` on by default. It tells every page that the colour scheme is light, so Browser Glass cannot darken a page and the sites never show their own dark version. Browser Glass leaves this privacy setting to you and says so in its status (*Resist fingerprinting keeps pages light*). For dark pages, click **Fix** on that line of the checklist (Settings → Plugins → Browser Glass → Status): it sets `privacy.resistFingerprinting` to `false` in the profiles that have it on, then restart the browser. It is a privacy trade-off: websites can recognise your browser more easily. **Revert**, disabling or removing the plugin puts your own value back. You can also set it in `about:config` yourself. The same happens in any Firefox-family browser where you turned it on.
 </details>
 
 <details>

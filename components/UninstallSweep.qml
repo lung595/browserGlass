@@ -18,7 +18,8 @@ import "keeper.js" as Keeper
 // replaces the folder, so the script first waits a grace period
 // ($BG_SWEEP_GRACE, 4 s) and does nothing (EXIT_KEPT) if plugin.json is back.
 // components/keeper.js starts that process so that it outlives the plugin,
-// and, once it exits, drops the plugin's plugin_settings.json entry (only
+// and, once it exits, turns DMS background blur back off when Browser Glass
+// turned it on, drops the plugin's plugin_settings.json entry (both only
 // when the uninstall succeeded) and shows the toast.
 // At rest this costs one string: no timer, no process.
 Item {
@@ -82,6 +83,8 @@ Item {
             "settings": SettingsData,
             "toasts": ToastService,
             "pluginId": sweep.pluginId,
+            // Read now: the plugin's entry is still there
+            "blurOff": Logic.blurToRestore(SettingsData.getPluginSetting(sweep.pluginId, "reverts", {}), SettingsData.blurEnabled),
             "doneText": I18n.trFor("browserGlass", "Browser Glass removed: browsers restored"),
             "failedText": I18n.trFor("browserGlass", "Browser Glass removed, but restoring the browsers failed")
         });

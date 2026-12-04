@@ -80,9 +80,15 @@ Item {
                         "privateGlass": false,
                         "liveControl": false,
                         "darkPages": false,
-                        "lite": false
+                        "lite": false,
+                        "rfpOffProfiles": []
                     });
-                    t.check("lite is the last key", Object.keys(JSON.parse(Logic.settingsJson({}, true, false))).slice(-2), ["darkPages", "lite"]);
+                    t.check("lite, then rfpOffProfiles last", Object.keys(JSON.parse(Logic.settingsJson({}, true, false))).slice(-3), ["darkPages", "lite", "rfpOffProfiles"]);
+                    t.check("rfpOffProfiles: 12-hex ids only, each once, sorted", Logic.buildSettings({
+                        "rfpOffProfiles": ["bbbbbbbbbbbb", {
+                                "id": "aaaaaaaaaaaa"
+                            }, "bbbbbbbbbbbb", "ABCDEFABCDEF", "abc", 7, null]
+                    }, true, false).rfpOffProfiles, ["aaaaaaaaaaaa", "bbbbbbbbbbbb"]);
                     t.check("liteActive: on, off, auto weak, auto strong", [Logic.liteActive("on", false), Logic.liteActive("off", true), Logic.liteActive("auto", true), Logic.liteActive("auto", false)], [true, false, true, false]);
                     t.check("liteActive: unset or junk is auto", [Logic.liteActive(undefined, true), Logic.liteActive("turbo", true), Logic.liteActive(" ON ", false), Logic.liteActive(7, false)], [true, true, true, false]);
                     t.check("lite reaches the settings", [Logic.buildSettings({
@@ -590,6 +596,249 @@ Item {
                     t.check("normDomain is shared", Logic.normDomain("https://user@Sub.Example.com:8080/p"), "sub.example.com");
                     e = Logic.excludeFromClipboard("not a url", undefined);
                     t.check("invalid clipboard", [e.ok, e.reason, e.list], [false, "invalid", []]);
+
+                    // --- Checklist -------------------------------------------------------
+                    const pa = "aaaaaaaaaaaa";
+                    const pb = "bbbbbbbbbbbb";
+                    const cur = (data, blur) => Logic.buildSettings(data || {}, blur !== false, false);
+                    const rfpStatus = ids => ({
+                            "glass": {
+                                "opacity": 0.85,
+                                "opacity_source": "dms"
+                            },
+                            "warnings": ids.map(id => ({
+                                        "code": "resist_fingerprinting",
+                                        "family": "librewolf",
+                                        "profile": id
+                                    }))
+                        });
+                    t.check("fixPlan glass, blur, live", ["glass", "blur", "live"].map(id => Logic.fixPlan(id, cur({
+                                "glassEnabled": false,
+                                "liveControl": false
+                            }, false), null)), [{
+                                "before": {
+                                    "glassEnabled": false
+                                },
+                                "after": {
+                                    "glassEnabled": true
+                                }
+                            }, {
+                                "before": {
+                                    "blur": false
+                                },
+                                "after": {
+                                    "blur": true
+                                }
+                            }, {
+                                "before": {
+                                    "liveControl": false
+                                },
+                                "after": {
+                                    "liveControl": true
+                                }
+                            }]);
+                    t.check("fixPlan opaque: override on at 85%, the old values kept", Logic.fixPlan("opaque", cur({
+                        "opacity": 100
+                    }), null), {
+                        "before": {
+                            "opacityOverride": false,
+                            "opacity": 1
+                        },
+                        "after": {
+                            "opacityOverride": true,
+                            "opacity": 0.85
+                        }
+                    });
+                    t.check("fixPlan rfp: the warned ids added to the list", Logic.fixPlan("rfp", cur({
+                        "rfpOffProfiles": [pb]
+                    }), rfpStatus([pa, pb])), {
+                        "before": {
+                            "rfpOffProfiles": [pb]
+                        },
+                        "after": {
+                            "rfpOffProfiles": [pa, pb]
+                        }
+                    });
+                    t.check("fixPlan: nothing to change, unknown id", [Logic.fixPlan("glass", cur(), null), Logic.fixPlan("blur", cur(), null), Logic.fixPlan("rfp", cur({
+                            "rfpOffProfiles": [pa]
+                        }), rfpStatus([pa])), Logic.fixPlan("opaque", cur({
+                            "opacityOverride": true,
+                            "opacity": 85
+                        }), null), Logic.fixPlan("nope", cur(), null)], [null, null, null, null, null]);
+                    const opaqueEntry = {
+                        "before": {
+                            "opacityOverride": false,
+                            "opacity": 1
+                        },
+                        "after": {
+                            "opacityOverride": true,
+                            "opacity": 0.85
+                        }
+                    };
+                    t.check("revertValid: opacity in whole percent", [Logic.revertValid(opaqueEntry, cur({
+                            "opacityOverride": true,
+                            "opacity": 85
+                        })), Logic.revertValid(opaqueEntry, cur({
+                            "opacityOverride": true,
+                            "opacity": 0.85
+                        })), Logic.revertValid(opaqueEntry, cur({
+                            "opacityOverride": true,
+                            "opacity": 70
+                        }))], [true, true, false]);
+                    t.check("revertValid: list order, parked, junk", [Logic.revertValid({
+                            "before": {},
+                            "after": {
+                                "rfpOffProfiles": [pb, pa]
+                            }
+                        }, cur({
+                            "rfpOffProfiles": [pa, pb]
+                        })), Logic.revertValid({
+                            "before": {
+                                "blur": false
+                            },
+                            "after": {
+                                "blur": true
+                            },
+                            "parked": true
+                        }, cur({}, false)), Logic.revertValid(null, cur()), Logic.revertValid({
+                            "after": {}
+                        }, cur())], [true, true, false, false]);
+                    const kept = {
+                        "before": {
+                            "liveControl": false
+                        },
+                        "after": {
+                            "liveControl": true
+                        }
+                    };
+                    const parked = {
+                        "before": {
+                            "blur": false
+                        },
+                        "after": {
+                            "blur": true
+                        },
+                        "parked": true
+                    };
+                    const reverts = {
+                        "live": kept,
+                        "glass": {
+                            "before": {
+                                "glassEnabled": false
+                            },
+                            "after": {
+                                "glassEnabled": true
+                            }
+                        },
+                        "blur": parked,
+                        "nope": kept
+                    };
+                    t.check("pruneReverts drops the changed and the unknown, keeps the valid and the parked", Logic.pruneReverts(reverts, cur({
+                        "liveControl": true,
+                        "glassEnabled": false
+                    }, false)), {
+                        "reverts": {
+                            "live": kept,
+                            "blur": parked
+                        },
+                        "changed": true
+                    });
+                    t.check("pruneReverts: nothing to drop, bad input", [Logic.pruneReverts({
+                            "live": kept
+                        }, cur({
+                            "liveControl": true
+                        })).changed, Logic.pruneReverts("x", cur()), Logic.pruneReverts(undefined, cur())], [false, {
+                                "reverts": {},
+                                "changed": false
+                            }, {
+                                "reverts": {},
+                                "changed": false
+                            }]);
+                    t.ok("pruneReverts leaves its argument alone", reverts.glass !== undefined && reverts.nope !== undefined);
+                    const blurEntry = {
+                        "before": {
+                            "blur": false
+                        },
+                        "after": {
+                            "blur": true
+                        }
+                    };
+                    t.check("blurToRestore: ours and still on only", [Logic.blurToRestore({
+                            "blur": blurEntry
+                        }, true), Logic.blurToRestore({
+                            "blur": blurEntry
+                        }, false), Logic.blurToRestore({
+                            "blur": parked
+                        }, true), Logic.blurToRestore({}, true), Logic.blurToRestore(null, true)], [true, false, false, false, false]);
+                    t.check("pluginWrites: no blur, opacity in percent", [Logic.pluginWrites(opaqueEntry.after), Logic.pluginWrites({
+                            "blur": true
+                        })], [[["opacityOverride", true], ["opacity", 85]], []]);
+                    const states = rows => rows.map(r => [r.id, r.state, r.fix, r.revert]);
+                    t.check("checklistRows without a status: glass, blur, live", states(Logic.checklistRows(null, cur({
+                        "liveControl": true
+                    }), {}, {})), [["glass", "ok", false, false], ["blur", "ok", false, false], ["live", "ok", false, false]]);
+                    const problems = Logic.checklistRows({
+                        "glass": {
+                            "opacity": 1,
+                            "opacity_source": "override"
+                        },
+                        "warnings": [{
+                                "code": "zen_transparency_mod",
+                                "family": "zen"
+                            }, {
+                                "code": "niri_rule_stale"
+                            }].concat(rfpStatus([pa]).warnings)
+                    }, cur({
+                        "glassEnabled": false,
+                        "opacityOverride": true,
+                        "opacity": 100
+                    }, false), {
+                        "glass": {
+                            "before": {
+                                "glassEnabled": true
+                            },
+                            "after": {
+                                "glassEnabled": false
+                            }
+                        }
+                    }, {});
+                    t.check("checklistRows: every problem with a Fix, in order, then the other warnings", states(problems), [["glass", "problem", true, true], ["blur", "problem", true, false], ["opaque", "problem", true, false], ["live", "problem", true, false], ["rfp", "problem", true, false], ["info", "info", false, false]]);
+                    t.check("the rfp row names the browsers, the info row carries its warning", [problems[4].arg, problems[5].warning.code], ["LibreWolf", "zen_transparency_mod"]);
+                    const rowOf = (rows, id) => rows.filter(r => r.id === id)[0];
+                    t.check("opaque: ok from the settings while the status lags a Fix", rowOf(Logic.checklistRows({
+                        "glass": {
+                            "opacity": 1,
+                            "opacity_source": "default"
+                        }
+                    }, cur({
+                        "opacityOverride": true,
+                        "opacity": 85
+                    }), {}, {}), "opaque").state, "ok");
+                    t.check("opaque: hidden while forced", rowOf(Logic.checklistRows({
+                        "glass": {
+                            "opacity": 1,
+                            "opacity_source": "forced"
+                        }
+                    }, cur(), {}, {}), "opaque"), undefined);
+                    t.check("managed blur: stuck, no Fix", states([rowOf(Logic.checklistRows(null, cur({}, false), {}, {
+                                "blurManaged": true
+                            }), "blur")]), [["blur", "stuck", false, false]]);
+                    const rfpRow = (ids, list, opts) => rowOf(Logic.checklistRows(rfpStatus(ids), cur({
+                        "rfpOffProfiles": list
+                    }), {}, opts || {}), "rfp");
+                    t.check("rfp: an unlisted profile is a problem, listed ones stuck, ok while syncing, ok once gone, hidden without either", [rfpRow([pa, pb], [pa]).state, rfpRow([pa], [pa]).state, rfpRow([pa], [pa], {
+                            "syncing": true
+                        }).state, rfpRow([], [pa]).state, rfpRow([], [])], ["problem", "stuck", "ok", "ok", undefined]);
+                    t.check("rfp: ok when the last sync no longer warns (the status lags), stuck when it still does", [rfpRow([pa], [pa], {
+                            "lastSync": {
+                                "warnings": []
+                            }
+                        }).state, rfpRow([pa], [pa], {
+                            "lastSync": rfpStatus([pa])
+                        }).state], ["ok", "stuck"]);
+                    t.check("a parked entry shows no Revert", rowOf(Logic.checklistRows(null, cur(), {
+                        "blur": parked
+                    }, {}), "blur").revert, false);
 
                     // --- Teardown --------------------------------------------------------
                     const store = {

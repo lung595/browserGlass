@@ -11,7 +11,8 @@ import "components/launcher.js" as Launcher
 // running it, and answers with the contract fixtures), when, and what it
 // shows. Covers the sync debounce, the --settings text, the toasts, status
 // polling while a browser must restart, the niri_rule_stale resync, the IPC
-// commands and the teardown (disable -> uninstall, deleted folder -> sweep).
+// commands, the checklist's Fix and Revert and the teardown (disable ->
+// uninstall and DMS blur back off, deleted folder -> sweep).
 Item {
     id: root
 
@@ -48,6 +49,14 @@ Item {
         BrowserGlassDaemon {
             pluginId: "browserGlass"
             pluginService: PluginService
+        }
+    }
+
+    // As PluginComponent starts before DMS hands it the service: pluginData {}
+    Component {
+        id: bareDaemonComponent
+        BrowserGlassDaemon {
+            pluginId: "browserGlass"
         }
     }
 
@@ -165,6 +174,29 @@ Item {
     }
     function save(key, value) {
         PluginService.savePluginData("browserGlass", key, value);
+    }
+    function reverts() {
+        return SettingsData.getPluginSetting("browserGlass", "reverts", undefined);
+    }
+    // A checklist entry: what a Fix changed
+    function entry(before, after, parked) {
+        const e = {
+            "before": before,
+            "after": after
+        };
+        if (parked)
+            e.parked = true;
+        return e;
+    }
+    function blurEntry(parked) {
+        return root.entry({
+            "blur": false
+        }, {
+            "blur": true
+        }, parked);
+    }
+    function savedKeys() {
+        return PluginService.saves.map(x => x[1]);
     }
     // The sync fixture without its first run, with these live counts and
     // running_changed (what makes the restart toast)
@@ -1239,6 +1271,272 @@ Item {
                     c.destroy();
                     launcher.destroy();
                     root.d.destroy();
+                }
+            },
+            // --- Checklist: Fix, Revert, the remembered reverts -----------------
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    }, false);
+                    t.check("first install turning blur on remembers it", root.reverts(), {
+                        "blur": root.blurEntry()
+                    });
+                    Proc.flush();
+                    root.d.destroy();
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    });
+                    t.check("blur already on: nothing remembered", root.reverts(), undefined);
+                    Proc.flush();
+                    root.d.destroy();
+                    root.fresh(true, {}, false);
+                    root.d.destroy();
+                    // A locked blur: DMS refuses the set
+                    SettingsData.managed = ["blurEnabled"];
+                    SettingsData.pluginSettings = {
+                        "browserGlass": {
+                            "enabled": true
+                        }
+                    };
+                    root.d = daemonComponent.createObject(root);
+                    t.check("managed blur: refused, nothing remembered", [SettingsData.blurEnabled, root.reverts()], [false, undefined]);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {}, false);
+                    Proc.flush();
+                    Proc.flush();
+                    SettingsData.sets = [];
+                    PluginService.saves = [];
+                    t.check("Fix blur", root.d.checklistFix("blur"), true);
+                    t.check("DMS blur set on, the Fix remembered", [SettingsData.sets, root.savedKeys(), root.reverts()], [[["blurEnabled", true]], ["reverts"], {
+                                "blur": root.blurEntry()
+                            }]);
+                    t.check("a second Fix finds nothing to do", root.d.checklistFix("blur"), false);
+                    t.check("Revert blur", root.d.checklistRevert("blur"), true);
+                    t.check("DMS blur back off, the entry gone", [SettingsData.sets, SettingsData.blurEnabled, root.reverts()], [[["blurEnabled", true], ["blurEnabled", false]], false, {}]);
+                    t.check("nothing left to revert", root.d.checklistRevert("blur"), false);
+                    root.d.checklistFix("blur");
+                    SettingsData.blurEnabled = false;
+                    t.check("DMS blur turned off by hand: the entry is dropped", root.reverts(), {});
+                    t.check("a Revert then does nothing", [root.d.checklistRevert("blur"), SettingsData.sets.length], [false, 3]);
+                    SettingsData.managed = ["blurEnabled"];
+                    ToastService.reset();
+                    t.check("managed: the Fix is refused", [root.d.checklistFix("blur"), root.reverts()], [false, {}]);
+                    t.check("with a warning", ToastService.log.map(x => [x.level, x.message]), [["warning", "DMS refused the change: your administrator manages background blur"]]);
+                    SettingsData.managed = [];
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "glassEnabled": false,
+                        "opacity": 100
+                    });
+                    Proc.flush();
+                    Proc.flush();
+                    PluginService.saves = [];
+                    root.d.checklistFix("glass");
+                    root.d.checklistFix("opaque");
+                    root.d.checklistFix("live");
+                    t.check("each Fix: its values, then the entry", PluginService.saves.map(x => [x[1], x[1] === "reverts" ? Object.keys(x[2]).sort() : x[2]]), [["glassEnabled", true], ["reverts", ["glass"]], ["opacityOverride", true], ["opacity", 85], ["reverts", ["glass", "opaque"]], ["liveControl", true], ["reverts", ["glass", "live", "opaque"]]]);
+                    t.check("the opacity Fix remembers the old values", root.reverts().opaque, root.entry({
+                        "opacityOverride": false,
+                        "opacity": 1
+                    }, {
+                        "opacityOverride": true,
+                        "opacity": 0.85
+                    }));
+                    Proc.flush();
+                    t.check("and the sync carries them", [root.settingsOf(Proc.lastCommand(root.syncId)).glassEnabled, root.settingsOf(Proc.lastCommand(root.syncId)).opacity, root.settingsOf(Proc.lastCommand(root.syncId)).liveControl], [true, 0.85, true]);
+                    Proc.flush();
+                    PluginService.saves = [];
+                    t.check("Revert opacity", root.d.checklistRevert("opaque"), true);
+                    t.check("the entry first, then the old values", PluginService.saves.map(x => [x[1], x[1] === "reverts" ? Object.keys(x[2]).sort() : x[2]]), [["reverts", ["glass", "live"]], ["opacityOverride", false], ["opacity", 100]]);
+                    root.save("glassEnabled", false);
+                    t.check("glass switched off by hand: its entry is dropped", Object.keys(root.reverts()).sort(), ["live"]);
+                    PluginService.saves = [];
+                    t.check("so its Revert does nothing", [root.d.checklistRevert("glass"), PluginService.saves], [false, []]);
+                    t.check("Revert live", [root.d.checklistRevert("live"), SettingsData.getPluginSetting("browserGlass", "liveControl", null), root.reverts()], [true, false, {}]);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    // A stale entry (dropped by the first value save) must not come back
+                    root.fresh(true, {
+                        "glassEnabled": false,
+                        "reverts": {
+                            "live": root.entry({
+                                "liveControl": false
+                            }, {
+                                "liveControl": true
+                            })
+                        }
+                    });
+                    t.check("the start prune drops it already", root.reverts(), {});
+                    SettingsData.setPluginSetting("browserGlass", "reverts", {
+                        "live": root.entry({
+                            "liveControl": false
+                        }, {
+                            "liveControl": true
+                        })
+                    });
+                    root.d.checklistFix("glass");
+                    t.check("a Fix whose save prunes another entry keeps it dropped", Object.keys(root.reverts()), ["glass"]);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                    // The resistFingerprinting Fix: the warned profiles
+                    root.fresh(true);
+                    Proc.setResult(root.statusId, root.statusWith(false, [{
+                                    "code": "resist_fingerprinting",
+                                    "message": "x",
+                                    "family": "librewolf",
+                                    "profile": "0123456789ab"
+                                }]), 0);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("Fix rfp lists the warned profile", [root.d.checklistFix("rfp"), SettingsData.getPluginSetting("browserGlass", "rfpOffProfiles", null)], [true, ["0123456789ab"]]);
+                    Proc.flush();
+                    t.check("which the sync carries", root.settingsOf(Proc.lastCommand(root.syncId)).rfpOffProfiles, ["0123456789ab"]);
+                    Proc.flush();
+                    // Another profile warned later: a second Fix keeps the first `before`
+                    Proc.setResult(root.statusId, root.statusWith(false, [{
+                                    "code": "resist_fingerprinting",
+                                    "message": "x",
+                                    "family": "librewolf",
+                                    "profile": "ba9876543210"
+                                }]), 0);
+                    root.d.refreshStatus();
+                    Proc.flush();
+                    t.check("Fix rfp again adds the new profile", [root.d.checklistFix("rfp"), SettingsData.getPluginSetting("browserGlass", "rfpOffProfiles", null)], [true, ["0123456789ab", "ba9876543210"]]);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("Revert rfp: the list as it was", [root.d.checklistRevert("rfp"), SettingsData.getPluginSetting("browserGlass", "rfpOffProfiles", null)], [true, []]);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                    // Before PluginService hands over the data, pluginData is {}
+                    root.fresh(true);
+                    root.d.destroy();
+                    SettingsData.pluginSettings = {
+                        "browserGlass": {
+                            "enabled": true,
+                            "noTrigger": true,
+                            "opacityOverride": true,
+                            "opacity": 85,
+                            "reverts": {
+                                "opaque": root.entry({
+                                    "opacityOverride": false,
+                                    "opacity": 1
+                                }, {
+                                    "opacityOverride": true,
+                                    "opacity": 0.85
+                                })
+                            }
+                        }
+                    };
+                    root.d = bareDaemonComponent.createObject(root);
+                    t.check("the start prune reads DMS's store, not the empty pluginData", Object.keys(root.reverts()), ["opaque"]);
+                    root.d.destroy();
+                }
+            },
+            // --- Checklist: disable and enable again ------------------------------
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "reverts": {
+                            "blur": root.blurEntry()
+                        }
+                    });
+                    Proc.flush();
+                    Proc.flush();
+                    SettingsData.sets = [];
+                    PluginService.saves = [];
+                    ToastService.reset();
+                    root.mark = Proc.calls.length;
+                    SettingsData.setPluginSetting("browserGlass", "enabled", false);
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    t.check("disabled: the blur it turned on goes back off", [SettingsData.sets, SettingsData.blurEnabled], [[["blurEnabled", false]], false]);
+                    t.check("the entry parked for a re-enable", root.reverts(), {
+                        "blur": root.blurEntry(true)
+                    });
+                    t.check("no save with the signal while disabling", PluginService.saves, []);
+                    t.check("no sync asked for", [Proc.calls.slice(root.mark).filter(c => c.id === root.syncId).length, Proc.isPending(root.syncId)], [0, false]);
+                    t.check("the uninstall runs", Quickshell.detached, [Logic.uninstallArgv(root.dir)]);
+                    // Enabled again: blur back on, the entry live again
+                    const store = SettingsData.getPluginSettingsForPlugin("browserGlass");
+                    root.fresh(true, Object.assign(store, {
+                        "enabled": true
+                    }), false);
+                    t.check("re-enabled: blur on again", [SettingsData.sets, SettingsData.blurEnabled], [[["blurEnabled", true]], true]);
+                    t.check("and the entry unparked", root.reverts(), {
+                        "blur": root.blurEntry()
+                    });
+                    Proc.flush();
+                    t.check("one start sync, with blur", [root.syncs().length, root.settingsOf(root.syncs()[0]).blur], [1, true]);
+                    Proc.flush();
+                    root.d.destroy();
+                    // The user turned blur on while the plugin was off: theirs now
+                    root.fresh(true, {
+                        "reverts": {
+                            "blur": root.blurEntry(true)
+                        }
+                    });
+                    t.check("re-enabled with blur on already: the entry is dropped", [SettingsData.sets, root.reverts()], [[], {}]);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                    // Blur turned off by hand before the disable: left alone
+                    root.fresh(true, {
+                        "reverts": {
+                            "blur": root.blurEntry()
+                        }
+                    });
+                    Proc.flush();
+                    Proc.flush();
+                    SettingsData.blurEnabled = false;
+                    SettingsData.blurEnabled = true;
+                    SettingsData.sets = [];
+                    SettingsData.setPluginSetting("browserGlass", "enabled", false);
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    t.check("blur flipped by hand before the disable: untouched", [SettingsData.sets, SettingsData.blurEnabled, root.reverts()], [[], true, {}]);
+                    root.fresh(true, {
+                        "reverts": {
+                            "blur": root.blurEntry()
+                        }
+                    });
+                    Proc.flush();
+                    Proc.flush();
+                    SettingsData.managed = ["blurEnabled"];
+                    SettingsData.setPluginSetting("browserGlass", "enabled", false);
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    t.check("managed blur at disable: refused, nothing parked", [SettingsData.blurEnabled, root.reverts()], [true, {
+                                "blur": root.blurEntry()
+                            }]);
+                    SettingsData.managed = [];
                 }
             },
             // --- Teardown ------------------------------------------------------------

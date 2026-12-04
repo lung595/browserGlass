@@ -14,5 +14,6 @@
   "privateGlass": true,
   "liveControl": false,
   "darkPages": true,
-  "lite": false
+  "lite": false,
+  "rfpOffProfiles": []
 }

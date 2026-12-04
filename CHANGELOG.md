@@ -3,6 +3,25 @@
 All notable changes to Browser Glass are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [1.7.0] - 2026-12-04
+
+### Added
+
+- **Checklist on the Status page**: what the glass needs (Glass switch, DMS background blur, an opacity below 100%, Live control, LibreWolf's `privacy.resistFingerprinting`), each with a short explanation, a one-click **Fix** and a **Revert** that undoes it. A Revert is forgotten once you change that setting yourself, so it never overwrites your own choice.
+- **`privacy.resistFingerprinting` off on request**: the checklist's Fix sets it to `false` in the profiles that had it on (sync setting `rfpOffProfiles`, filled only by that click). Its original value, or its absence, is recorded and put back by Revert and by the uninstall, once the browser is closed.
+
+### Changed
+
+- **Disabling or removing the plugin also restores what it changed outside the browsers**: DMS background blur goes back off if Browser Glass turned it on (first install or checklist) and you did not change it since, and `privacy.resistFingerprinting` gets your value back. Enabling the plugin again turns them back on.
+- The status warnings moved into the checklist (text only), and the *Resist fingerprinting* warning and toast now point to it instead of `about:config`.
+- Known limit: a downgrade to 1.6.0 or older leaves `privacy.resistFingerprinting` at `false` after an uninstall (older scripts do not know the pref). Revert the checklist fix before downgrading.
+
+### Fixed
+
+- **The address bar no longer flickers black while you type a search**: the focused field, the result list and the status bar at the bottom left were painted fully opaque, so the browser told niri there was nothing to blur behind them, and niri kept that for a moment after the field went back to glass. They are now 2% see-through, which looks the same.
+
 ## [1.6.0] - 2026-12-04
 
 ### Added
@@ -474,6 +493,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.7.0]: https://github.com/lung595/browserGlass/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/lung595/browserGlass/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/lung595/browserGlass/compare/v1.5.1...v1.5.2

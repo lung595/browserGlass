@@ -408,9 +408,9 @@ class PrefsTest(SyncCase):
         self.sync(settings_doc=settings(siteTheme="dark"))
         state = json.loads(self.fh.read(STATE + "/state.json"))
         self.assertEqual(state["profiles"][self.pid()]["restore_prefs"], [])
-        # No --plugin-dir: no companion pref in the block.
+        # No --plugin-dir: no companion pref in the block, no RFP (not listed).
         self.assertEqual(state["profiles"][self.pid()]["owned_prefs"],
-                         [p for p in bg.PREFS if p not in bg.COMPANION_PREFS])
+                         [p for p in bg.PREFS if p not in bg.GUARDED_PREFS])
 
 
 class FilesTest(SyncCase):

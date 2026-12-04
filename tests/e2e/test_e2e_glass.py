@@ -227,6 +227,11 @@ class GlassE2E(unittest.TestCase):
                 "  const el = document.querySelector(sel);"
                 "  out[sel] = el ? getComputedStyle(el).backgroundColor : null; }"
                 "return out;", list(CHROME_SELECTORS))
+            # The address field, focused: a fill under alpha 1 (no opaque region).
+            m["urlbar_focus"] = b.chrome_js(
+                "gURLBar.focus();"
+                "const bg = document.querySelector('#urlbar > .urlbar-background');"
+                "return bg ? getComputedStyle(bg).backgroundColor : null;")
             m["prefs"] = {n: b.get_pref(n) for n in MANAGED_PREFS}
             # Live light/dark switch, no restart: the tint and the pages follow.
             b.navigate(self.server.url("/article.html"))
@@ -277,6 +282,11 @@ class GlassE2E(unittest.TestCase):
                    and live.get("back") == TINT, live)
         for sel in CHROME_SELECTORS:
             self.check(cfg + ": chrome %s transparent" % sel, a(chrome.get(sel)) == 0.0, chrome)
+        # computed as color(srgb r g b / a) by the relative colour
+        mt = re.search(r"/\s*([\d.]+)\)$", m.get("urlbar_focus") or "")
+        field = float(mt.group(1)) if mt else a(m.get("urlbar_focus"))
+        self.check(cfg + ": focused address field filled, alpha under 1",
+                   field is not None and 0.9 < field < 1.0, m.get("urlbar_focus"))
         nw = window(m, "chrome_with_private", False)
         self.check(cfg + ": normal window keeps the tint", nw is not None and mn.bg(nw, "body") == TINT, nw)
         self.check(cfg + ": reader loaded", m.get("reader_loaded"), mn.g(m, "reader", "url"))

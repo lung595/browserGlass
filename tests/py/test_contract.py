@@ -428,11 +428,13 @@ class ScriptTest(unittest.TestCase):
             "xpinstall.signatures.required",
             "extensions.autoDisableScopes",
             "extensions.startupScanScopes",
+            "privacy.resistFingerprinting",
         ))
-        self.assertEqual(m.COMPANION_PREFS, m.PREFS[3:])
+        self.assertEqual(m.COMPANION_PREFS, m.PREFS[3:6])
+        self.assertEqual(m.GUARDED_PREFS, m.PREFS[3:])
         self.assertEqual(set(m.V0_PREF_VALUES), set(m.PREFS))
         for pref in m.PREFS:
-            if pref in m.COMPANION_PREFS:
+            if pref in m.GUARDED_PREFS:
                 self.assertEqual(m.V0_PREF_VALUES[pref], ())
                 self.assertNotIn(pref, m.V0_USERJS_BLOCK_TEMPLATE)
             else:
