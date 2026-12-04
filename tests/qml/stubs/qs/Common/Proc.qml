@@ -20,7 +20,7 @@ import Quickshell.Io
 //   defaultResult  the answer for an id without one ({output: "", exitCode: 0})
 //   autoRun   true: launches happen on their debounce timer, like DMS; false:
 //             nothing launches until the test calls flush()
-// Helpers: setResult(), flush(), isPending(), commandsFor(), lastCommand(), reset().
+// Helpers: setResult(), flush(), launchNow(id) (one pending request), isPending(), commandsFor(), lastCommand(), reset().
 //
 // `owner` works as in DMS: when the owner object has been destroyed by launch
 // time, nothing runs (the entry is released, recorded in `released`) and the
@@ -99,6 +99,10 @@ QtObject {
         for (const id of ids)
             _launch(id);
         return ids.length;
+    }
+
+    function launchNow(id) {
+        _launch(id);
     }
 
     function setResult(id, output, exitCode) {

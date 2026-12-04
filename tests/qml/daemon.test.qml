@@ -27,7 +27,7 @@ Item {
     readonly property string colorsPath: "/tmp/fakehome/.cache/dms/dms-colors.json"
     readonly property string runDir: "/tmp/fakehome/run"
     readonly property string runFile: runDir + "/browserGlass-sync-settings.json"
-    readonly property string pyc: runDir + "/browserGlass-pyc"
+    readonly property string pyc: "/tmp/fakehome/.cache/dms/browserGlass-pyc"
     readonly property string syncId: "browserGlass.sync"
     readonly property string statusId: "browserGlass.status"
     readonly property string sitesId: "browserGlass.sites"
@@ -66,8 +66,10 @@ Item {
     // A clean shell, then a daemon. manual: nothing launches until
     // Proc.flush() (otherwise Proc's debounce timers run, as in DMS)
     // `extra`: more saved settings of the plugin (liveControl, off by default)
-    // (noTrigger: undefined makes it a first install); blur false: DMS blur off
-    function fresh(manual, extra, blur) {
+    // (noTrigger: undefined makes it a first install); blur false: DMS blur off;
+    // probeLater: with manual, the hardware probe stays pending (otherwise it
+    // answers at once, "16 CPUs, 1 GPU", and the start sync is pending)
+    function fresh(manual, extra, blur, probeLater) {
         Proc.reset();
         Proc.autoRun = !manual;
         ProcessLog.reset();
@@ -108,6 +110,8 @@ Item {
         Proc.setResult(root.sitesId, root.fx.sites, 0);
         Proc.setResult(root.hwId, "16\n1\n", 0);
         root.d = daemonComponent.createObject(root);
+        if (manual && !probeLater)
+            Proc.launchNow(root.hwId);
         return root.d;
     }
 
@@ -203,6 +207,8 @@ Item {
                 "run": () => {
                     t.ok("fixtures read", root.script.length > 0 && root.fx.sync && root.fx.status && root.fx.settings);
                     root.fresh(false);
+                    // The probe answers (its timer would in the next turn): the start sync follows
+                    Proc.launchNow(root.hwId);
                     t.check("the plugin folder comes from PluginService", root.d.pluginDir, root.dir);
                     t.check("a start sync is asked for with the 800 ms debounce", root.syncCalls().map(c => [c.debounceMs, c.timeoutMs]), [[800, 60000]]);
                     t.check("syncing is shared", root.gv("syncing"), true);
@@ -222,7 +228,7 @@ Item {
             {
                 "wait": 150,
                 "run": () => {
-                    FileViewLog.change(root.colorsPath, "{\"dark\": {}}\n");
+                    FileViewLog.change(root.colorsPath, "{\"colors\": {\"dark\": {\"surface\": \"#202428\"}}}\n");
                     t.check("nothing ran yet", root.syncs().length, 0);
                     t.ok("each change restarted the one pending sync", root.syncCalls().length >= 5);
                 }
@@ -515,16 +521,26 @@ Item {
             // --- Lite mode: the hardware probe -----------------------------------
             {
                 "run": () => {
-                    root.fresh(true);
+                    root.fresh(true, undefined, undefined, true);
                     t.check("one hardware probe at start", Proc.calls.filter(c => c.id === root.hwId).map(c => c.command[0]), ["sh"]);
                     t.check("liteActive is off before the probe", root.gv("liteActive") === true, false);
+                    t.check("the start sync waits for the probe", Proc.isPending(root.syncId), false);
+                    // Changes before the probe answered: carried by the start sync
+                    root.save("opacity", 70);
+                    root.d.requestSync("ipc");
+                    root.d.syncNow("launcher");
+                    t.check("nothing syncs before the probe", Proc.isPending(root.syncId), false);
                     Proc.flush();
-                    t.check("a strong computer: lite off, one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
+                    t.check("then the start sync is asked for", Proc.isPending(root.syncId), true);
                     Proc.flush();
+                    t.check("a strong computer: lite off, one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.settingsOf(root.syncs()[0]).opacity, root.gv("liteActive") === true], [1, false, 0.7, false]);
+                    Proc.flush();
+                    t.check("and no other", root.syncs().length, 1);
                     root.d.destroy();
 
-                    root.fresh(true);
+                    root.fresh(true, undefined, undefined, true);
                     Proc.setResult(root.hwId, "2\n1\n", 0);
+                    Proc.flush();
                     Proc.flush();
                     t.check("2 CPUs: lite on in the first sync, still one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite], [1, true]);
                     t.check("liteActive is shared", root.gv("liteActive"), true);
@@ -538,8 +554,9 @@ Item {
 
                     root.fresh(true, {
                         "lite": "off"
-                    });
+                    }, undefined, true);
                     Proc.setResult(root.hwId, "2\n0\n", 1);
+                    Proc.flush();
                     Proc.flush();
                     t.check("lite off on a weak computer", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
                     Proc.flush();
@@ -641,13 +658,24 @@ Item {
                     Proc.flush();
                     root.mark = root.syncs().length;
                     SessionData.isLightMode = true;
-                    t.check("a light/dark switch waits MODE_DEBOUNCE_MS", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.MODE_DEBOUNCE_MS);
-                    FileViewLog.change(root.colorsPath, "{\"light\": {}}\n");
-                    t.check("the colours restart it on the usual debounce", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.SYNC_DEBOUNCE_MS);
+                    t.check("a light/dark switch syncs on the usual debounce", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.SYNC_DEBOUNCE_MS);
+                    const calls = root.syncCalls().length;
+                    // DMS rewrites the colours with the new mode, same surfaces
+                    FileViewLog.change(root.colorsPath, "{\"mode\": \"light\", \"colors\": {}}\n");
+                    t.check("a rewrite keeping the surfaces asks for nothing", root.syncCalls().length, calls);
                     Proc.flush();
                     t.check("one sync for both", root.syncs().length, root.mark + 1);
                     t.check("in light mode", root.settingsOf(Proc.lastCommand(root.syncId)).isLight, true);
                     Proc.flush();
+                    t.check("and none after it", [root.syncs().length, Proc.isPending(root.syncId)], [root.mark + 1, false]);
+                    // New surfaces (a new wallpaper): synced
+                    const doc = "{\"mode\": \"light\", \"colors\": {\"light\": {\"surface\": \"#fafafa\"}}}\n";
+                    FileViewLog.change(root.colorsPath, doc);
+                    Proc.flush();
+                    t.check("new surfaces sync", root.syncs().length, root.mark + 2);
+                    Proc.flush();
+                    FileViewLog.change(root.colorsPath, doc);
+                    t.check("the same file again: no sync", Proc.isPending(root.syncId), false);
                     root.d.destroy();
                 }
             },
@@ -813,10 +841,11 @@ Item {
                     Proc.setResult(root.syncId, root.fx.sync, 0);
                     root.d = daemonComponent.createObject(root);
                     Proc.flush();
+                    Proc.flush();
                     const argv = root.syncs()[0];
                     t.check("no runtime dir: the settings in argv", [argv.indexOf("--settings-file"), argv[argv.indexOf("--settings") + 1]], [-1, root.d.lastSettingsText]);
                     t.check("and no file written", FileViewLog.writes.filter(w => w[0].indexOf("sync-settings") >= 0), []);
-                    t.check("nor a bytecode folder: the script form", argv.slice(0, 4), ["python3", "-I", root.scriptPath, "sync"]);
+                    t.check("the bytecode folder is in the cache dir all the same", argv.slice(0, 4), ["python3", "-I", "-X", "pycache_prefix=" + root.pyc]);
                     root.d.destroy();
                 }
             },

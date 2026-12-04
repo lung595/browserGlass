@@ -206,8 +206,26 @@ Item {
                     t.check("cached status argv", Logic.statusArgv(base, pyc), head.concat(["status", "--json"]));
                     t.check("cached sites argv", Logic.sitesArgv(base, pyc), head.concat(["sites", "--json", "--data", base + "/data"]));
                     t.check("cached report argv", Logic.reportArgv(base, pyc), head.concat(["report"]));
-                    t.check("the bytecode folder goes in the runtime dir", [Logic.pycachePath("/run/user/1"), Logic.pycachePath("/run/user/1/")], [pyc, pyc]);
-                    t.check("no (or a relative) runtime dir: no bytecode folder", [Logic.pycachePath(""), Logic.pycachePath(undefined), Logic.pycachePath("rel")], ["", "", ""]);
+                    t.check("the bytecode folder goes in the cache dir, the native host's one", [Logic.pycachePath("/c", "/h"), Logic.pycachePath("/c/", "/h"), t.readFile("browserglass.py").indexOf('\nPYC_CACHE_REL = "' + Logic.PYCACHE_REL + '"\n') >= 0], ["/c/dms/browserGlass-pyc", "/c/dms/browserGlass-pyc", true]);
+                    t.check("no (or a relative) cache dir: in ~/.cache, as the script reads it", [Logic.pycachePath("", "/h"), Logic.pycachePath(undefined, "/h/"), Logic.pycachePath("rel", "/h")], ["/h/.cache/dms/browserGlass-pyc", "/h/.cache/dms/browserGlass-pyc", "/h/.cache/dms/browserGlass-pyc"]);
+                    t.check("no absolute home either: no bytecode folder", [Logic.pycachePath("", ""), Logic.pycachePath("rel", "rel")], ["", ""]);
+                    // What a sync reads of dms-colors.json: the surfaces, not the mode
+                    const colorsDoc = (mode, dark) => JSON.stringify({
+                            "mode": mode,
+                            "colors": {
+                                "dark": {
+                                    "surface": dark,
+                                    "primary": mode === "dark" ? "#111111" : "#222222"
+                                },
+                                "light": {
+                                    "surface": "#fefefe"
+                                }
+                            }
+                        });
+                    t.check("a mode switch keeps the colours key", Logic.colorsKey(colorsDoc("light", "#101418")), Logic.colorsKey(colorsDoc("dark", "#101418")));
+                    t.ok("a new surface changes it", Logic.colorsKey(colorsDoc("dark", "#202428")) !== Logic.colorsKey(colorsDoc("dark", "#101418")));
+                    t.check("a missing, corrupt or empty file: one key", [Logic.colorsKey(""), Logic.colorsKey("{"), Logic.colorsKey("[]"), Logic.colorsKey("{}")], Array(4).fill(JSON.stringify([null, null])));
+                    t.check("a BOM is read", Logic.colorsKey("\ufeff" + colorsDoc("dark", "#101418")), Logic.colorsKey(colorsDoc("dark", "#101418")));
                     t.check("the uninstall keeps no cache", Logic.uninstallArgv(base, pyc), ["python3", "-I", base + "/browserglass.py", "uninstall"]);
                     t.ok("the import bootstrap never touches sys.path", Logic.IMPORT_BOOTSTRAP.indexOf("sys.path") < 0 && Logic.IMPORT_BOOTSTRAP.indexOf("spec_from_file_location") > 0);
                     t.check("manifest path", Logic.manifestPath(base + "//"), base + "/plugin.json");

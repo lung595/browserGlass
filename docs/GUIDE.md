@@ -164,7 +164,7 @@ Each write only touches files whose content actually changes, so a write with no
 | `~/.local/state/dms/browserGlass/native-host` | With **Live control**: a two-line script the browser runs to start the helper | Yes |
 | `$XDG_RUNTIME_DIR/browserGlass/` | While a browser runs with the companion: `host-<pid>.sock` (the helper's socket), `active-<pid>.json` (the active tab's host and title hash) and `ack-<pid>.json` (the last list applied). Memory only, readable by you only, removed when the browser closes | Yes |
 | `$XDG_RUNTIME_DIR/browserGlass-sync-settings.json` | Before each sync: the settings it applies (excluded sites included), so they stay out of the process list. The sync reads it and deletes it | Yes |
-| `$XDG_RUNTIME_DIR/browserGlass-pyc/` | Python's compiled copy of the helper script (and of the standard modules it uses), so each run starts faster. Memory only, readable by you only | No: cleared at logout |
+| `~/.cache/dms/browserGlass-pyc/` (`$XDG_CACHE_HOME/dms/browserGlass-pyc/`) | Python's compiled copy of the helper script (and of the standard modules it uses), for the shell's commands and the browser helper, so each run starts faster | Yes |
 
 Profiles are found in the standard places of each browser, for example `~/.mozilla/firefox`, `~/.config/mozilla/firefox`, `~/.librewolf`, `~/.config/librewolf/librewolf`, `~/.zen`, `~/.floorp`, `~/.waterfox`, their Flatpak versions under `~/.var/app/`, and the Snap Firefox under `~/snap/firefox/common/`. Every profile listed in `profiles.ini` is styled, and so are profiles of Firefox's profile groups found next to them.
 
