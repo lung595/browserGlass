@@ -138,10 +138,7 @@ function cleanThemes(t) {
 
 // theme.js gets its data before the page's scripts run: a payload that
 // defines BG_THEME and calls themeRun (theme.js, a manifest script, runs
-// first in the same sandbox; its last line covers the other order). While
-// pages are darkened, Dark Reader comes with it, in every page from its
-// start: a light page is darkened with no round trip to inject it first
-// (drLoad stays for a tab opened before the switch).
+// first in the same sandbox; its last line covers the other order).
 async function replaceThemeRegistration() {
   if (themeRegistered) {
     const old = themeRegistered;
@@ -151,10 +148,31 @@ async function replaceThemeRegistration() {
   const cfg = JSON.stringify({dark: darken, excluded, themes});
   themeRegistered = await browser.contentScripts.register({
     matches: ["http://*/*", "https://*/*"],
-    js: (darken ? [{file: "/vendor/darkreader.js"}] : []).concat(
-      {code: "var BG_THEME = " + cfg + ";typeof themeRun === 'function' && themeRun(BG_THEME, true);"}),
+    js: [{code: "var BG_THEME = " + cfg + ";typeof themeRun === 'function' && themeRun(BG_THEME, true);"}],
     runAt: "document_start",
   }).catch(() => null);
+}
+
+// While pages are darkened, Dark Reader is in every page from its start: a
+// light page is darkened with no round trip to inject it first (drLoad
+// stays for a tab opened before). Registered once per switch of darken,
+// after the open tabs got their list (registering it takes a while).
+let drRegistered = null;
+
+async function replaceDarkReader() {
+  if (!!drRegistered === darken)
+    return;
+  if (drRegistered) {
+    const old = drRegistered;
+    drRegistered = null;
+    await old.unregister().catch(() => {});
+  }
+  if (darken)
+    drRegistered = await browser.contentScripts.register({
+      matches: ["http://*/*", "https://*/*"],
+      js: [{file: "/vendor/darkreader.js"}],
+      runAt: "document_start",
+    }).catch(() => null);
 }
 
 // Excluded pages get OFF before their first paint: content.js only learns
@@ -228,6 +246,7 @@ async function applyList(domains, dark, theme, liteFlag, seq, from) {
   }
   if (Number.isInteger(seq) && from === port)
     send({type: "applied", seq});
+  await replaceDarkReader();
 }
 
 // The darkening verdict of each site a page was darkened on (whether its
@@ -389,5 +408,5 @@ browser.storage.local.get(["excluded", "darken", "themes", "lite"]).then((s) => 
   themes = cleanThemes(s.themes);
   lite = s.lite === true;
   themeKey = JSON.stringify([excluded, darken, themes.rev]);
-  return enqueue(() => replaceRegistration(excluded).then(replaceThemeRegistration));
+  return enqueue(() => replaceRegistration(excluded).then(replaceThemeRegistration).then(replaceDarkReader));
 }).catch(() => {}).then(connect);

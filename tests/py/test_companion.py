@@ -71,7 +71,8 @@ class ExtensionSourcesTest(unittest.TestCase):
         # opened before, in the top frame of the asking tab only
         self.assertEqual(scripts[1]["js"], ["theme.js", "content.js"])
         bg_js = read("background.js")
-        self.assertIn('js: (darken ? [{file: "/vendor/darkreader.js"}] : []).concat(', bg_js)
+        self.assertIn('js: [{file: "/vendor/darkreader.js"}],', bg_js)
+        self.assertIn('send({type: "applied", seq});\n  await replaceDarkReader();', bg_js)
         self.assertIn('browser.tabs.executeScript(sender.tab.id, {file: "/vendor/darkreader.js", frameId: 0, runAt: "document_start"})', bg_js)
         self.assertIn("if (!msg || !sender.tab || sender.frameId !== 0)", bg_js)
         # a verdict: the host of the sending tab, never a private one
