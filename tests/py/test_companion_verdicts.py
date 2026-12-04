@@ -26,6 +26,7 @@ const TAB_WAIT_MS = 0;
 const browser = {storage: {local: {set: async () => {}}}, tabs: {query: async () => []}};
 async function replaceRegistration() {}
 async function replaceThemeRegistration() {}
+async function replaceDarkReader() {}
 function send() {}
 function forgetVerdicts() { forgot = true; }
 %s
