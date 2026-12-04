@@ -6485,16 +6485,17 @@ function backImage(src) {
   return backImages.get(src);
 }
 
-// The copy of a picture of another origin, loaded with CORS. With its
-// credentials, as the page's own load: the same request, served from the
-// cache, not downloaded a second time. Decoded off the main thread. Not
+// The copy of a picture of another origin, loaded with CORS, without
+// credentials: a credentialed request is refused by the
+// "Access-Control-Allow-Origin: *" most image servers send. Decoded off
+// the main thread. Not
 // with lite, and not for a JPEG on a page not darkened: an opaque photo
 // never changes a verdict there.
 function borrow(src, r) {
   if (lite || (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname)))
     return;
   const copy = new Image();
-  copy.crossOrigin = "use-credentials";
+  copy.crossOrigin = "anonymous";
   copy.src = src;
   copy.decode().then(() => {
     try {
@@ -6851,9 +6852,17 @@ const bodyKids = new MutationObserver((records) => {
 // tag, id and class) until the next pass judges it, instead of showing
 // opaque for a frame or more. Observers run before the next paint. Only
 // when a removed subtree held a mark; CARRY_SCAN added elements at most.
+// One to one: a key needs an id or a class, a key held by two removed
+// elements is not carried, and each key goes to one added element (a
+// bare <div> would mark every bare <div> of the new view).
 // INK is not carried: it needs its colour read (inkFrom).
 const CARRIED = "[" + CANVAS + "], [" + BAR + "], [" + BLOCK + "], [" + FILLED + "]";
 const CARRY_SCAN = 200;
+
+function carryKey(el) {
+  const cls = (el.getAttribute("class") || "").trim();
+  return el.id || cls ? el.localName + "#" + el.id + "." + cls : "";
+}
 
 function carryMarks(records) {
   let old = null;
@@ -6865,8 +6874,12 @@ function carryMarks(records) {
           continue;
         old = old || new Map();
         for (const el of n.matches(CARRIED) ? [n, ...found] : found) {
-          const key = el.localName + "#" + el.id + "." + el.getAttribute("class");
-          if (!old.has(key))
+          const key = carryKey(el);
+          if (!key)
+            continue;
+          if (old.has(key))
+            old.set(key, null);  // two removed: which one is not known
+          else
             old.set(key, {canvas: el.getAttribute(CANVAS), filled: el.getAttribute(FILLED), bar: el.hasAttribute(BAR),
               block: el.getAttribute(BLOCK), bars: barColors.get(el), layer: layerColors.get(el)});
         }
@@ -6874,6 +6887,8 @@ function carryMarks(records) {
   if (!old)
     return;
   dirty();
+  if (![...old.values()].some(Boolean))
+    return;
   let left = CARRY_SCAN;
   for (const r of records)
     for (const n of r.addedNodes) {
@@ -6881,9 +6896,10 @@ function carryMarks(records) {
         continue;
       const walker = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT);
       for (let el = n; el && left > 0; el = walker.nextNode(), left--) {
-        const was = old.get(el.localName + "#" + el.id + "." + el.getAttribute("class"));
+        const key = carryKey(el), was = key && old.get(key);
         if (!was || el.matches(CARRIED))
           continue;
+        old.delete(key);
         if (was.canvas !== null) {
           el.setAttribute(CANVAS, was.canvas);
           if (was.layer !== undefined)
@@ -6954,7 +6970,10 @@ function armSettle(e) {
   if (off !== false || !document.body)
     return;
   const t = e && e.target;
-  if (t && t.nodeType === Node.ELEMENT_NODE && t.closest(SETTLE_NOW)) {
+  // a click in a shadow tree: its changes are not seen by the observer
+  const shadow = e && e.composedPath && (e.composedPath()[0] || t);
+  if (t && t.nodeType === Node.ELEMENT_NODE && t.closest(SETTLE_NOW)
+      || shadow && shadow.getRootNode && shadow.getRootNode() !== document) {
     disarmSettle();
     settle();
     return;

@@ -87,11 +87,21 @@ class ExtensionSourcesTest(unittest.TestCase):
                          ["darkreader-LICENSE.txt", "darkreader.js"])
 
     def test_vendored_dark_reader(self):
-        # The npm build of Dark Reader, unmodified, with its MIT licence.
+        # The npm build of Dark Reader with two patches, with its MIT licence.
         js = read("vendor/darkreader.js")
         self.assertTrue(js.startswith("/**\n * Dark Reader v4.9.135\n * https://darkreader.org/\n"))
-        # the add-on's patches of the engine (CONTRIBUTING.md lists them)
-        self.assertEqual(js.count("// browserglass patch:"), 2)
+        # the exact patches of the engine: the AMO approval notes
+        # (sign_companion.APPROVAL_NOTES) and README.md describe these two
+        self.assertEqual(re.findall(r"// browserglass patch: (.*)", js), [
+            "no image details in the page's",
+            "the sizes read before an",
+        ])
+        self.assertIn("writeImageDetailsCache", js[js.index("browserglass patch: no image") - 200:js.index("browserglass patch: no image")])
+        for doc in ("tools/sign_companion.py", "README.md"):
+            with open(os.path.join(REPO, doc), encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotIn("unmodified", text, doc)
+            self.assertIn("browserglass patch", text, doc)
         self.assertIn("image.close();", js)
         self.assertIn("exports.enable = enable;", js)
         self.assertIn("exports.setFetchMethod = setFetchMethod;", js)
@@ -122,6 +132,13 @@ class ExtensionSourcesTest(unittest.TestCase):
                       " attributeFilter: SETTLE_ATTRS});", arm)
         self.assertIn("disarmSettle();\n    settle();", arm)
         self.assertIn("settleWait = setTimeout(disarmSettle, SETTLE_MS[SETTLE_MS.length - 1]);", arm)
+        # a click in a shadow tree settles at once (the observer misses it)
+        self.assertIn("shadow.getRootNode() !== document", arm)
+        # marks carried one to one, never by a bare tag
+        carry = js[js.index("function carryKey(el)"):js.index("const SETTLE_MS")]
+        self.assertIn('return el.id || cls ? el.localName + "#" + el.id + "." + cls : "";', carry)
+        self.assertIn("old.set(key, null);", carry)
+        self.assertIn("old.delete(key);", carry)
         schemes = js[js.index("const newFrames"):js.index("function up(el)")]
         self.assertIn('el.localName === "iframe" || el.firstElementChild && el.querySelector("iframe")', schemes)
         self.assertIn("newFrames.observe(document, {childList: true, subtree: true});", schemes)
@@ -1220,10 +1237,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ("if (samples.size >= SAMPLES_MAX)",
                      # drawn SAMPLE_SIDE px long, a small icon larger
                      "const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);",
-                     # another origin: a CORS copy with the page's credentials
-                     # (the same request, from the cache), read if allowed;
-                     # none with lite, nor for a JPEG on a page not darkened
-                     'copy.crossOrigin = "use-credentials";',
+                     # another origin: an anonymous copy, read if allowed
+                     # (a credentialed one fails on "ACAO: *"); none with
+                     # lite, nor for a JPEG on a page not darkened
+                     'copy.crossOrigin = "anonymous";',
                      "if (lite || (!darkened && /\\.jpe?g$/i.test(new URL(src, location.href).pathname)))",
                      "copy.decode().then(() => {",
                      "samples.delete(samples.keys().next().value);",

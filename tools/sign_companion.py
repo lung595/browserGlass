@@ -118,9 +118,12 @@ SIGNATURE_SETS = (
 )
 
 APPROVAL_NOTES = (
-    "vendor/darkreader.js is Dark Reader 4.9.135, unmodified: it is identical to "
+    "vendor/darkreader.js is Dark Reader 4.9.135: it is "
     "package/darkreader.js of https://registry.npmjs.org/darkreader/-/darkreader-4.9.135.tgz "
-    "except for its line endings (LF instead of CRLF). "
+    "with its line endings changed (LF instead of CRLF) and two small patches, each marked "
+    "with a '// browserglass patch:' comment: writeImageDetailsCache returns at once "
+    "(no image data in sessionStorage), and the ImageBitmap is closed after "
+    "analyzeImage (its memory freed at once). "
     "The add-on only talks to its local native messaging host (browserglass); "
     "it makes no network request and collects no data."
 )

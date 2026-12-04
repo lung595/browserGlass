@@ -747,13 +747,6 @@ class TestServer:
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 for name, value in (extra[0] if extra else {}).items():
-                    # "*" as a CORS server allowing credentialed requests
-                    # answers it (a picture's copy loads with credentials)
-                    if name == "Access-Control-Allow-Origin" and value == "*" and self.headers.get("Origin"):
-                        self.send_header(name, self.headers["Origin"])
-                        self.send_header("Access-Control-Allow-Credentials", "true")
-                        self.send_header("Vary", "Origin")
-                        continue
                     self.send_header(name, value)
                 self.send_header("Content-Length", str(len(body)))
                 if no_store:
