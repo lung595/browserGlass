@@ -316,14 +316,6 @@ class RulesTest(unittest.TestCase):
         self.assertNotIn("window-rule", none)
         self.assertNotIn("xray", text)
 
-    def test_niri_xray_in_lite(self):
-        # lite: the same rule with niri's xray effect inside it
-        text = bg.niri_kdl(True, True)
-        rule = text[text.index("window-rule {"):]
-        self.assertIn("    opacity 1.0\n    background-effect {\n        xray true\n    }\n}\n", rule)
-        self.assertEqual(text.replace(bg._NIRI_XRAY, ""), bg.niri_kdl(True))
-        self.assertNotIn("window-rule", bg.niri_kdl(False, True))
-
     def test_chrome_fullscreen_opaque_last(self):
         rule = ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n  background: #000 !important;\n}\n"
         for private in (True, False):

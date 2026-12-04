@@ -66,10 +66,12 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertEqual(scripts[0]["js"], ["frame.js"])
         self.assertEqual(scripts[0]["run_at"], "document_start")
         self.assertIs(scripts[0]["all_frames"], True)
-        # no Dark Reader: background.js injects it on demand (drLoad), in
-        # the top frame of the asking tab only
+        # no Dark Reader in the manifest: background.js registers it while
+        # pages are darkened, and injects it on demand (drLoad) in a tab
+        # opened before, in the top frame of the asking tab only
         self.assertEqual(scripts[1]["js"], ["theme.js", "content.js"])
         bg_js = read("background.js")
+        self.assertIn('js: (darken ? [{file: "/vendor/darkreader.js"}] : []).concat(', bg_js)
         self.assertIn('browser.tabs.executeScript(sender.tab.id, {file: "/vendor/darkreader.js", frameId: 0, runAt: "document_start"})', bg_js)
         self.assertIn("if (!msg || !sender.tab || sender.frameId !== 0)", bg_js)
         # a verdict: the host of the sending tab, never a private one
@@ -1238,14 +1240,20 @@ class ExtensionSourcesTest(unittest.TestCase):
                      # drawn SAMPLE_SIDE px long, a small icon larger
                      "const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);",
                      # another origin: an anonymous copy, read if allowed
-                     # (a credentialed one fails on "ACAO: *"); none with
-                     # lite, nor for a JPEG on a page not darkened
+                     # (a credentialed one fails on "ACAO: *"); none for
+                     # a JPEG on a page not darkened
                      'copy.crossOrigin = "anonymous";',
                      "if (!darkened && /\\.jpe?g$/i.test(new URL(src, location.href).pathname))\n    return void samples.delete(src);",
                      "copy.decode().then(() => {",
                      "samples.delete(samples.keys().next().value);",
-                     "samples.set(src, s && {...s, far: true});"):
+                     "samples.set(src, s && {...s, far: true});",
+                     # a tainted shared canvas is dropped, never kept
+                     "} catch (e) {\n    scratch = null;\n    throw e;\n  }"):
             self.assertIn(part, pixels)
+        # lite copies pictures too (a CDN logo is still inked)
+        self.assertNotIn("if (lite)", pixels)
+        board = js[js.index("function boardTone("):js.index("function paintTone(")]
+        self.assertIn("try {\n      s = pixels(c, r);\n    } catch (e) {\n      continue;", board)
         # an inline icon in its text colour is read as text is
         icons = js[js.index("function markIcons("):js.index("function markTiles(")]
         for part in ("all.every((paint) => paint === color)",

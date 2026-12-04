@@ -83,6 +83,22 @@ class ProblemTest(unittest.TestCase):
         dirs = signed_xpi(self.plain, extra={"vendor/": b"", "META-INF/": b""})
         self.assertIsNone(self.problem(dirs))
 
+    def test_committed_xpi_of_this_version_matches(self):
+        # The committed signed xpi of the version in extension/manifest.json
+        # holds exactly extension/: a change there after signing needs a new
+        # version (and a new signature), else every sync deposits the
+        # unsigned add-on.
+        path = REPO / "companion" / "browserglass@companion.xpi"
+        if not path.exists():
+            self.skipTest("no signed xpi committed")
+        data = path.read_bytes()
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            signed = json.loads(zf.read("manifest.json"))["version"]
+        with open(EXT / "manifest.json", encoding="utf-8") as f:
+            version = json.load(f)["version"]
+        if signed == version:
+            self.assertIsNone(self.problem(data), "extension/ changed after %s was signed" % version)
+
     def test_not_the_sources(self):
         names = zipfile.ZipFile(io.BytesIO(self.plain)).namelist()
         self.assertIn("manifest.json", names)

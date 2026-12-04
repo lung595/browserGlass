@@ -164,6 +164,7 @@ Each write only touches files whose content actually changes, so a write with no
 | `~/.local/state/dms/browserGlass/native-host` | With **Live control**: a two-line script the browser runs to start the helper | Yes |
 | `$XDG_RUNTIME_DIR/browserGlass/` | While a browser runs with the companion: `host-<pid>.sock` (the helper's socket), `active-<pid>.json` (the active tab's host and title hash) and `ack-<pid>.json` (the last list applied). Memory only, readable by you only, removed when the browser closes | Yes |
 | `$XDG_RUNTIME_DIR/browserGlass-sync-settings.json` | Before each sync: the settings it applies (excluded sites included), so they stay out of the process list. The sync reads it and deletes it | Yes |
+| Each profile, the companion add-on's own storage | With **Live control** and **Dark pages**: for the last 300 sites it darkened at most (each answer used for one week), whether the site was darkened by its own dark theme (never for a private window). Cleared when **Dark pages** is switched off | Yes, with the add-on's storage folder once the browser is closed |
 | `~/.cache/dms/browserGlass-pyc/` (`$XDG_CACHE_HOME/dms/browserGlass-pyc/`) | Python's compiled copy of the helper script (and of the standard modules it uses), for the shell's commands and the browser helper, so each run starts faster | Yes |
 
 Profiles are found in the standard places of each browser, for example `~/.mozilla/firefox`, `~/.config/mozilla/firefox`, `~/.librewolf`, `~/.config/librewolf/librewolf`, `~/.zen`, `~/.floorp`, `~/.waterfox`, their Flatpak versions under `~/.var/app/`, and the Snap Firefox under `~/snap/firefox/common/`. Every profile listed in `profiles.ini` is styled, and so are profiles of Firefox's profile groups found next to them.
@@ -460,7 +461,7 @@ Restart the browser: the new tint is already written.
 In DMS's plugin settings, with the other plugins. Its own state and backups are in `~/.local/state/dms/browserGlass/`.
 
 **Does it send anything anywhere?**
-No. It makes no network request at all; the site styles ship with it. The companion add-on talks only to the local helper, which keeps the active tab's host in `$XDG_RUNTIME_DIR/browserGlass/` until the browser closes.
+No. It makes no network request at all; the site styles ship with it. The companion add-on talks only to the local helper, which keeps the active tab's host in `$XDG_RUNTIME_DIR/browserGlass/` until the browser closes. With **Dark pages**, the add-on keeps in its own storage, for the last 300 sites it darkened at most (each answer used for one week), whether the site was darkened by its own dark theme; switching **Dark pages** off or removing the add-on clears it.
 
 ## For developers
 

@@ -138,7 +138,10 @@ function cleanThemes(t) {
 
 // theme.js gets its data before the page's scripts run: a payload that
 // defines BG_THEME and calls themeRun (theme.js, a manifest script, runs
-// first in the same sandbox; its last line covers the other order).
+// first in the same sandbox; its last line covers the other order). While
+// pages are darkened, Dark Reader comes with it, in every page from its
+// start: a light page is darkened with no round trip to inject it first
+// (drLoad stays for a tab opened before the switch).
 async function replaceThemeRegistration() {
   if (themeRegistered) {
     const old = themeRegistered;
@@ -148,7 +151,8 @@ async function replaceThemeRegistration() {
   const cfg = JSON.stringify({dark: darken, excluded, themes});
   themeRegistered = await browser.contentScripts.register({
     matches: ["http://*/*", "https://*/*"],
-    js: [{code: "var BG_THEME = " + cfg + ";typeof themeRun === 'function' && themeRun(BG_THEME, true);"}],
+    js: (darken ? [{file: "/vendor/darkreader.js"}] : []).concat(
+      {code: "var BG_THEME = " + cfg + ";typeof themeRun === 'function' && themeRun(BG_THEME, true);"}),
     runAt: "document_start",
   }).catch(() => null);
 }

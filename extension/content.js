@@ -454,7 +454,12 @@ function boardTone() {
     const same = was && was.w === c.width && was.h === c.height && was.key === key;
     if (same && settleStep !== 1 && performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS))
       return was.tone;
-    const s = pixels(c, r);
+    let s;
+    try {
+      s = pixels(c, r);
+    } catch (e) {
+      continue;  // a canvas another origin's picture tainted
+    }
     if (s && s.clear <= BOARD_CLEAR) {
       const y = s.inks[INK_STEPS / 2];
       const tone = same && was.tone
@@ -1026,9 +1031,10 @@ function ask(msg) {
   }
 }
 
-// Dark Reader is not in every page: background.js injects it on the first
-// light measure of a page that could be darkened, while it waits for its
-// text (darkTheme). Once in, the darkening is looked at again.
+// Dark Reader is not in every page: background.js registers it for every
+// page while pages are darkened, and injects it on the first light measure
+// of a page opened before (darkTheme). Once in, the darkening is looked at
+// again.
 let drLoading = null;
 
 // Whether the engine is in: a script of the add-on may set a DarkReader of
@@ -2352,15 +2358,13 @@ const OWN_BG = 0.5;
 // The bar's backdrop-filter refers to it (url(#VEIL)); without it, the
 // bar gets no blur at all, hence its check before every pass. Two cheap
 // steps on the GPU after the blur: a flood of the glass's colour (GLASS)
-// at VEIL_FLOOD, and the blurred backdrop over it. Not with lite: its bars
-// have no blur (browserglass.py NAV_BAR_LITE_OPACITY); a page still on the
-// earlier styles, until the browser restarts, shows its bars unblurred.
+// at VEIL_FLOOD, and the blurred backdrop over it.
 const VEIL = "browserglass-veil";
 const VEIL_FLOOD = "0.9";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function veil(root) {
-  if (lite || (root instanceof ShadowRoot ? root : document).getElementById(VEIL))
+  if ((root instanceof ShadowRoot ? root : document).getElementById(VEIL))
     return;
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("aria-hidden", "true");
@@ -6493,12 +6497,9 @@ function backImage(src) {
 // The copy of a picture of another origin, loaded with CORS, without
 // credentials: a credentialed request is refused by the
 // "Access-Control-Allow-Origin: *" most image servers send. Decoded off
-// the main thread. Not
-// with lite, and not for a JPEG on a page not darkened: an opaque photo
-// never changes a verdict there.
+// the main thread. Not for a JPEG on a page not darkened: an opaque
+// photo never changes a verdict there.
 function borrow(src, r) {
-  if (lite)
-    return;
   // a photo is fetched once the page darkens: no null kept until then
   if (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname))
     return void samples.delete(src);
@@ -6517,7 +6518,9 @@ function borrow(src, r) {
 }
 
 // One canvas for every sample (its size set again clears it), and the
-// linear value of each channel level computed once.
+// linear value of each channel level computed once. A tainted canvas
+// stays unreadable whatever its size: one that refuses a read is dropped,
+// the next sample gets a new one.
 let scratch = null;
 const LEVELS = new Float64Array(256);
 for (let v = 0; v < 256; v++)
@@ -6533,7 +6536,13 @@ function pixels(img, r) {
   scratch.canvas.width = w;
   scratch.canvas.height = h;
   scratch.drawImage(img, 0, 0, w, h);
-  const data = scratch.getImageData(0, 0, w, h).data;
+  let data;
+  try {
+    data = scratch.getImageData(0, 0, w, h).data;
+  } catch (e) {
+    scratch = null;
+    throw e;
+  }
   const white = whiteRing(data, w, h);
   // the luminance and chroma of each opaque pixel, sorted by luminance
   // (stable: the order of the pixels kept for equal values)

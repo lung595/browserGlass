@@ -1,6 +1,6 @@
 """End-to-end: pictures and boards (liveControl). A photo of another site is
-not downloaded a second time on a page not darkened, nor an icon with
-lite; a canvas app's board near mid-grey keeps its tone; a light page
+not downloaded a second time on a page not darkened, an icon is copied
+with lite too (as without); a canvas app's board near mid-grey keeps its tone; a light page
 with a background picture of another site still darkens. In a real
 headless Firefox (and LibreWolf with BG_LIBREWOLF).
 
@@ -109,9 +109,11 @@ class PicturesE2E(unittest.TestCase):
         # a photo of another site on a page not darkened: the page's load only
         self.requests(False, lambda counts: self.assertEqual(counts.get("/photo.jpg"), 1, counts))
 
-    def test_lite_icon_once(self):
+    def test_lite_icon_copied(self):
+        # lite still copies a picture of another site (a CDN logo is
+        # inked), only the photo is skipped
         def check(counts):
-            self.assertEqual(counts.get("/icon.png"), 1, counts)
+            self.assertEqual(counts.get("/icon.png"), 2, counts)
             self.assertEqual(counts.get("/photo.jpg"), 1, counts)
         self.requests(True, check)
 

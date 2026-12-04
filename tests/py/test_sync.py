@@ -86,13 +86,15 @@ class SyncCase(unittest.TestCase):
 
 class BasicSyncTest(SyncCase):
 
-    def test_lite_niri_xray(self):
+    def test_lite_niri_rule_unchanged(self):
+        # lite writes the same niri rule: no xray line (niri turns xray on
+        # with blur itself, and DMS flags any xray rule as a conflict)
         self.home()
         self.sync(settings_doc=settings(lite=True))
-        self.assertEqual(self.fh.read(NIRI_OUT), bg.niri_kdl(True, True))
-        out = self.sync()
-        self.assertTrue(out["niri_changed"])
         self.assertEqual(self.fh.read(NIRI_OUT), bg.niri_kdl(True))
+        self.assertNotIn("xray", self.fh.read(NIRI_OUT))
+        out = self.sync()
+        self.assertFalse(out["niri_changed"])
 
     def test_first_sync_installs(self):
         self.home()

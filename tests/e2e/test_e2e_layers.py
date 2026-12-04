@@ -2253,7 +2253,8 @@ class LayersE2E(unittest.TestCase):
 
     def test_lite(self):
         """lite (weak hardware): a marked bar has no blur and no veil, a
-        denser colour instead; the add-on with lite adds no veil filter."""
+        denser colour instead; the add-on with lite still adds the veil
+        filter, which a page on the full styles needs until a restart."""
         values = bg.settings_from_json("{}")
         values.update(liveControl=True, darkPages=False, lite=True)
         css = bg._render_content(values, 0.8, bg.Sites({}, {}), False, None, [])
@@ -2266,7 +2267,7 @@ class LayersE2E(unittest.TestCase):
                 b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, True)
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
                 self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE.replace("0.65)", "0.9)"))
-                self.assertFalse(b.js("return !!document.getElementById('browserglass-veil');"), "a veil with lite")
+                self.assertTrue(b.js("return !!document.getElementById('browserglass-veil');"), "no veil filter with lite")
                 self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before')"
                                       ".backdropFilter;"), "none")
 
