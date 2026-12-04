@@ -15,6 +15,8 @@ QtObject {
     // Every savePluginSettings(): the JSON text DMS would write to
     // plugin_settings.json
     property var pluginSettingsWrites: []
+    // Every set(key, value) call, as [key, value]
+    property var sets: []
 
     // Deep copies (JSON), as DMS stores and hands out JSON round-trips: a
     // component mutating its pluginData (e.g. excluded.push()) never changes
@@ -41,7 +43,15 @@ QtObject {
     function savePluginSettings() {
         pluginSettingsWrites = pluginSettingsWrites.concat([JSON.stringify(pluginSettings, null, 2)]);
     }
+    // DMS's generic setter (it refuses a key the administrator manages)
+    function set(key, value) {
+        sets = sets.concat([[key, value]]);
+        if (key in root)
+            root[key] = value;
+        return true;
+    }
     function reset() {
+        sets = [];
         blurEnabled = true;
         syncModeWithPortal = true;
         pluginSettings = {};

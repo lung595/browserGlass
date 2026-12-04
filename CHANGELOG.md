@@ -3,7 +3,46 @@
 All notable changes to Browser Glass are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-04
+
+### Added
+
+- **Set up by itself on first install**: DMS blur on, Live control on, lite mode on older computers, one ready notification (*Browser Glass ready: restart your browser*), and a getting-started guide in the settings (Help). The README has a one-line install that turns the plugin on, or says to turn it on in Settings → Plugins when DMS does not answer. An existing install keeps its settings.
+- **Lite mode**, for older computers: automatic on a computer with 4 CPUs or fewer or without graphics acceleration, or on and off by hand (Settings → Pages). The bars Browser Glass veils (with Live control) are a denser colour of the DMS surface, without the blur and the veil drawn under them, which cost the most to draw on a computer without a fast graphics card. The mode is also sent to the companion add-on with the excluded sites, which then spaces its page passes twice as far apart and skips a hover's recolour when nothing changed. A sync without it is the full mode.
+
+### Changed
+
+- **The site list loads when the settings open**, not at start.
+- **Glass right away with DMS's opaque windows**: while the DMS window opacity is 100% (its default), Browser Glass uses its own opacity, 85%, instead of staying off. Set the plugin's own opacity to 100% to turn the glass off.
+- **Lighter while a browser waits for a restart**: Browser Glass checks when browser windows open or close, and otherwise only once a minute (it was every 10 s).
+- **Faster and lighter backend calls**: Python keeps the helper script compiled in `~/.cache/dms/browserGlass-pyc/` (the browser helper's folder too, removed by the uninstall), which halves the time and memory of each status check and sync start.
+- **One sync for a light/dark switch, as fast as before**: the DMS colours rewritten after the switch sync again only when the colours Browser Glass uses changed. The start sync waits for the hardware check of the automatic lite mode, so a slow check no longer makes a second sync.
+- **Pages and frames load faster: most site styles are matched by domain.** A site style for one domain and its subdomains is now picked by the browser's `domain()` test instead of a pattern it had to run on the address of every page and frame. The styles for a domain with a more specific style under it, or next to an excluded site, and those for a name under any ending (`-google.com`) keep their pattern.
+- **The browser helper starts faster and uses about half the memory.** The companion's native host runs from Python's cached bytecode (in `~/.cache/dms/browserGlass-pyc/`, removed by the uninstall) instead of compiling Browser Glass's script at each browser start, and no longer loads the public suffix list it did not need. Existing installs get the new helper at their next sync; a browser already running keeps the old one until it restarts.
+- **Syncs that change nothing are much faster.** The page stylesheet of the last syncs is kept in Browser Glass's state folder and read back when nothing it depends on changed (about 0.25 s instead of 0.8 s with Live control).
+- **In lite mode, fullscreen video is opaque behind the player**: in a page's fullscreen (a video, not F11) the window is black instead of glass. Without lite mode it keeps the glass.
+- A toast or tooltip added to the page no longer runs the full layer pass again: only its text is judged. Each part of the page is watched once instead of all again on each change.
+- The Dark Reader engine loads only while *Dark pages* is on (from the page's start, so a light page is darkened as soon as before), and a theme switch no longer wakes background tabs: they follow it once shown.
+- **Smoother scrolling on slow computers**: the page passes space themselves by how long they take (a third of the time at most), with timers instead of checks on every frame. A click that changes nothing, a carousel scrolling itself or a card's animation no longer re-runs them, and a hover menu gets its veil in its first frame.
+- **Less work while scrolling**: text already judged is not judged again on each scroll pass, and nothing is rewritten when nothing changed (only text in a bar or over what moves under it is); all the text is judged again once the scroll rests. A deep page skips the sections far from the window.
+- Pages that rewrite attributes of `<html>` or `<body>` while scrolling no longer measure their tone on every event: a value written again, or a scroll counter, measures nothing (a number in an attribute named for a theme, `data-dark="0"`, still does), and a theme switch is measured in the next frame, then at most once per pass gap.
+- **Less memory and fewer downloads for pictures**: one canvas for every sample (a new one once a picture of another site made it unreadable), the oldest sample dropped first instead of all; a JPEG photo of another site is not copied on a page not darkened. A canvas app's board is read at most every 400 ms and near mid-grey keeps its tone. Dark Reader frees each decoded image at once and keeps no image data in the page's session storage; a link that is no stylesheet is not downloaded whole.
+- The companion add-on changed (version 1.6.0) and is signed by Mozilla again.
+- End-to-end tests: the live test gives OFF 0.5 s past a sync's own cost on the machine (timed just before) instead of 0.5 s in all, and the Firefox release sideload tests skip a build whose `application.ini` names another browser (LibreWolf also says channel `release`).
+
+### Fixed
+
+- **A page switching to its own dark theme by a body class** (`body.nightmode`) after its tone settled gets the dark tone again, instead of light text left on light glass. A `:hover` flyout inside a veiled menu gets its ink without a scroll; a small photo of another site is still read once the page is darkened; a notice in a row of cards' white, of another size, is no longer veiled as one of them. The settings' list of files written names the bytecode cache's real folder (`~/.cache/dms/browserGlass-pyc/`, removed by the uninstall).
+- **No more white flash when a page loads or the theme switches.** The site styles faded the page's background, borders and shadows over half a second each time the add-on set a page's tone, marked a bar or the theme changed, so a light page under a dark theme showed white before the glass. These background-only fades are left out of the stylesheet (the site styles' other transitions, hover effects and the like, stay), and the light or dark tint of a page now appears at once, with the browser's own.
+- **A section kept for its text no longer blinks when the page's tone changes**: it is judged again in the same task. A page's own hover fade is no longer cut short by a style read of the add-on.
+- **Text deep in very long pages gets its ink**, and **no ink blink while a page's colours fade**: a text whose colour eases keeps its mark until the transition ends.
+- **A tab opened in the background looks the same as one opened in front** (dark pages): its layers are judged once it is shown, not against the dark fallback Dark Reader shows in a hidden tab.
+- **Pages darkened before start sooner on the next visit**: the add-on remembers, per site, whether the page's own dark theme did it, so a later visit darkens at once with no second full-page restyle. The add-on keeps it for a week, 300 sites at most, never for a private tab, and forgets it when the darkening is switched off.
+- **No more opaque flash when a single-page app swaps its view** (with Live control): the new view keeps the glass and veils of the one it replaces until the next pass judges it.
+- **A chat's title bar over its own scrolling column gets the veil** (a chat site, with Live control): a header held at the top of a column that scrolls under it is a bar, even when the column is narrower than the window; the text no longer shows through it. A header placed inside the scrolling text, which scrolls away with it, stays no bar.
+- **A light nav in a dark page's header no longer stays a solid slab** (with Live control): a bar's veil is its one surface under a dark tone too, as under a light one, so the nav's dark links are inked light on it. The background fades the stylesheet no longer has used to hide it.
+- **A bar's tint and blur switch together**: a site fading its header's background no longer shows the old tint over the new veil for a moment.
+- **A sync that changes nothing no longer repaints every open tab** (with Live control): the add-on still confirms it, but no page runs its passes again. A page back from the back/forward cache with nothing new runs none either, and a tab title that changes every second is reported once it rests.
 
 ## [1.5.3] - 2026-12-02
 
@@ -431,6 +470,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/lung595/browserGlass/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/lung595/browserGlass/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/lung595/browserGlass/compare/v1.5.0...v1.5.1

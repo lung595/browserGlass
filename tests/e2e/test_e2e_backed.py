@@ -31,8 +31,10 @@ import test_e2e_darken as dk  # noqa: E402
 bg = tone.bg
 BRAND, INK = bg.ATTR_BRAND, bg.ATTR_INK
 
-# a light photo, served from the page's origin (Dark Reader's fetch, which
-# hands over stylesheets only, cannot read it: it is left as it is)
+# a light photo, served from another origin (PHOTO_HOST): Dark Reader reads
+# a picture of the page's own origin itself and darkens it, while one of
+# another goes through the add-on's fetch, which hands over stylesheets
+# only, so it is left as it is
 PHOTO = (b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">'
          b'<rect width="400" height="200" fill="rgb(212,228,245)"/>'
          b'<circle cx="300" cy="60" r="40" fill="rgb(250,240,200)"/></svg>')
@@ -55,6 +57,7 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <p><button id="ring" type="button">Focused with a visible ring</button></p>""" + dk.TEXT + """</div></body></html>"""
 OUTLINE = "return getComputedStyle(document.getElementById(arguments[0])).outlineColor;"
 FOCUS = "document.getElementById('ring').focus({focusVisible: true});"
+PHOTO_HOST = "plain.test"
 UNMARKED = ("return !document.querySelector('style.darkreader')"
             " && !document.querySelector('[' + arguments[0] + ']');")
 
@@ -93,10 +96,10 @@ class BackedE2E(unittest.TestCase):
         self.assertEqual(b.js(OUTLINE, "ring"), "rgb(37, 99, 235)")
 
     def check_backed(self, binary):
-        routes = {"/p.html": ("text/html; charset=utf-8", PAGE.encode("utf-8")),
-                  "/photo.svg": ("image/svg+xml", PHOTO)}
-        with mn.TestServer(routes) as srv, \
+        with mn.TestServer({"/photo.svg": ("image/svg+xml", PHOTO)}) as srv, \
                 mn.Browser(content_css=dk.stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+            page = PAGE.replace("url(/photo.svg)", "url(%s)" % srv.url("/photo.svg", PHOTO_HOST))
+            srv.routes["/p.html"] = ("text/html; charset=utf-8", page.encode("utf-8"))
             tone.set_scheme(b, False)
             b.navigate(srv.url("/p.html", "light.test"))
             b.js(dk.RUN, self.content_js, self.darkreader_js, [], True)

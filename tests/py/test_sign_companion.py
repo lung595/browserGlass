@@ -392,6 +392,8 @@ class SignTest(SignCompanionCase):
         self.assertIn("https://registry.npmjs.org/darkreader/-/darkreader-4.9.135.tgz", notes)
         self.assertIn("package/darkreader.js", notes)
         self.assertIn("LF instead of CRLF", notes)
+        self.assertIn("browserglass patch", notes)
+        self.assertNotIn("unmodified", notes)
         self.assertIn("native messaging host", notes)
         self.assertIn("validation: 0 errors, 2 warnings", err)
         self.assertNotIn("private", err + json.dumps(line))  # no URL query in the output

@@ -2,7 +2,7 @@
 // Browser Glass helper (native messaging host "browserglass", run from the
 // DMS plugin). Protocol version PROTO; only these messages cross it:
 //   helper -> browser  {type: "hello", proto}
-//                      {type: "excluded", seq, domains: [host], darken, themes}
+//                      {type: "excluded", seq, domains: [host], darken, themes, lite}
 //                       the excluded sites, and whether light pages are
 //                       darkened (the darkPages setting; anything but true,
 //                       or no darken at all, is false). darken is the only
@@ -10,6 +10,8 @@
 //                       colours from the style file, whose variables a page
 //                       could set itself. themes: the site theme recipes
 //                       (data/themes.json, see theme.js), {} without.
+//                       lite: the lite setting (weak hardware), only true
+//                       counts.
 //   browser -> helper  {type: "hello", proto, version}          on connect
 //                      {type: "active", host, title_hash}         the site in the
 //                       focused window (host only, "" for a non-web page) and
@@ -37,6 +39,9 @@ const PLAIN_HOST = /^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*$/;
 let excluded = [];
 let darken = false;
 let themes = {};
+// The lite setting (weak hardware): content.js spaces its passes further
+// apart and skips its costliest optional ones. A sync that sends none is off.
+let lite = false;
 // Whether storage holds a list: the first list from the helper is written
 // even when it is empty, so that content.js, which waits for a stored list,
 // finds one.
@@ -148,6 +153,28 @@ async function replaceThemeRegistration() {
   }).catch(() => null);
 }
 
+// While pages are darkened, Dark Reader is in every page from its start: a
+// light page is darkened with no round trip to inject it first (drLoad
+// stays for a tab opened before). Registered once per switch of darken,
+// after the open tabs got their list (registering it takes a while).
+let drRegistered = null;
+
+async function replaceDarkReader() {
+  if (!!drRegistered === darken)
+    return;
+  if (drRegistered) {
+    const old = drRegistered;
+    drRegistered = null;
+    await old.unregister().catch(() => {});
+  }
+  if (darken)
+    drRegistered = await browser.contentScripts.register({
+      matches: ["http://*/*", "https://*/*"],
+      js: [{file: "/vendor/darkreader.js"}],
+      runAt: "document_start",
+    }).catch(() => null);
+}
+
 // Excluded pages get OFF before their first paint: content.js only learns
 // the list asynchronously.
 async function replaceRegistration(domains) {
@@ -182,15 +209,19 @@ function enqueue(job) {
 // with the list (content.js reads both back), and a change of darken
 // alone needs no new registration of OFF; the themes payload carries the
 // list, darken and the themes, and is registered again when one changes.
-async function applyList(domains, dark, theme, seq, from) {
+async function applyList(domains, dark, theme, liteFlag, seq, from) {
   const same = domains.length === excluded.length && domains.every((d, i) => d === excluded[i]);
   const first = !stored;
-  const changed = !same || dark !== darken || theme.rev !== themes.rev;
+  const changed = !same || dark !== darken || theme.rev !== themes.rev || liteFlag !== lite;
+  const darkOff = darken && !dark;
   excluded = domains;
   darken = dark;
   themes = theme;
+  lite = liteFlag;
+  if (darkOff)
+    forgetVerdicts();
   if (changed || !saved) {
-    saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme})
+    saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})
       .then(() => true, () => false);
     stored = stored || saved;
   }
@@ -203,15 +234,67 @@ async function applyList(domains, dark, theme, seq, from) {
   }
   // Each tab gets TAB_WAIT_MS to answer: one busy tab must not hold the ack
   // past the helper's wait, which would report a live change as "applies
-  // after a restart" (the message still reaches that tab later).
-  const tabs = await browser.tabs.query({url: ["http://*/*", "https://*/*"]}).catch(() => []);
-  await Promise.all(tabs.map((tab) => Promise.race([
-    browser.tabs.sendMessage(tab.id, {type: "excluded", domains, darken: dark, themes: theme}).catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, TAB_WAIT_MS)),
-  ])));
+  // after a restart" (the message still reaches that tab later). A push
+  // that changes nothing reaches no tab: every sync pushes, and each tab
+  // would run all its passes again for nothing (the ack is still sent).
+  if (changed || first) {
+    const tabs = await browser.tabs.query({url: ["http://*/*", "https://*/*"], discarded: false}).catch(() => []);
+    await Promise.all(tabs.map((tab) => Promise.race([
+      browser.tabs.sendMessage(tab.id, {type: "excluded", domains, darken: dark, themes: theme, lite}).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, TAB_WAIT_MS)),
+    ])));
+  }
   if (Number.isInteger(seq) && from === port)
     send({type: "applied", seq});
+  await replaceDarkReader();
 }
+
+// The darkening verdict of each site a page was darkened on (whether its
+// own dark theme did it): a later visit darkens at once with it, no second
+// full-page restyle. VERDICTS_MAX sites at most, the oldest dropped; only
+// the host of the tab that sent it, never one named by the page; nothing
+// from a private tab; forgotten when the darkening is switched off.
+const VERDICTS_MAX = 300;
+let verdicts = null;
+
+async function loadVerdicts() {
+  if (!verdicts)
+    verdicts = await browser.storage.local.get("verdicts")
+      .then((s) => s.verdicts && typeof s.verdicts === "object" ? s.verdicts : {}, () => ({}));
+  return verdicts;
+}
+
+function forgetVerdicts() {
+  verdicts = {};
+  browser.storage.local.remove("verdicts").catch(() => {});
+}
+
+async function keepVerdict(host, native) {
+  const all = await loadVerdicts();
+  delete all[host];
+  all[host] = {native, at: Date.now()};
+  const hosts = Object.keys(all);
+  for (let i = 0; i < hosts.length - VERDICTS_MAX; i++)
+    delete all[hosts[i]];
+  await browser.storage.local.set({verdicts: all}).catch(() => {});
+}
+
+// From content.js in a top frame: a verdict to keep, or Dark Reader to
+// inject (it is loaded only on pages about to be darkened).
+browser.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || !sender.tab || sender.frameId !== 0)
+    return undefined;
+  if (msg.type === "verdict") {
+    const host = hostOf(sender.tab.url || "");
+    if (host && darken && !sender.tab.incognito)
+      return enqueue(() => keepVerdict(host, msg.native === true));
+    return undefined;
+  }
+  if (msg.type === "darkreader")
+    return browser.tabs.executeScript(sender.tab.id, {file: "/vendor/darkreader.js", frameId: 0, runAt: "document_start"})
+      .then(() => true, () => false);
+  return undefined;
+});
 
 function hostOf(url) {
   try {
@@ -284,7 +367,7 @@ function connect() {
   const self = port;
   port.onMessage.addListener((msg) => {
     if (msg && msg.type === "excluded")
-      enqueue(() => applyList(cleanList(msg.domains), msg.darken === true, cleanThemes(msg.themes), msg.seq, self));
+      enqueue(() => applyList(cleanList(msg.domains), msg.darken === true, cleanThemes(msg.themes), msg.lite === true, msg.seq, self));
   });
   port.onDisconnect.addListener(() => {
     if (port === self)
@@ -299,17 +382,31 @@ browser.windows.onFocusChanged.addListener((windowId) => {
     reportFocused(windowId);
 });
 browser.tabs.onActivated.addListener(() => reportFocused());
+// A title that changes every second (a timer, an unread counter) is reported
+// once it rests TITLE_MS; a new url is reported at once.
+const TITLE_MS = 400;
+let titleTimer = 0;
 browser.tabs.onUpdated.addListener((tabId, change, tab) => {
-  if (tab.active)
+  if (!tab.active)
+    return;
+  clearTimeout(titleTimer);
+  titleTimer = 0;
+  if ("url" in change)
     reportFocused();
+  else
+    titleTimer = setTimeout(() => {
+      titleTimer = 0;
+      reportFocused();
+    }, TITLE_MS);
 }, {properties: ["url", "title"]});
 
-browser.storage.local.get(["excluded", "darken", "themes"]).then((s) => {
+browser.storage.local.get(["excluded", "darken", "themes", "lite"]).then((s) => {
   stored = Array.isArray(s.excluded);
   saved = stored;
   excluded = cleanList(s.excluded);
   darken = s.darken === true;
   themes = cleanThemes(s.themes);
+  lite = s.lite === true;
   themeKey = JSON.stringify([excluded, darken, themes.rev]);
-  return enqueue(() => replaceRegistration(excluded).then(replaceThemeRegistration));
+  return enqueue(() => replaceRegistration(excluded).then(replaceThemeRegistration).then(replaceDarkReader));
 }).catch(() => {}).then(connect);

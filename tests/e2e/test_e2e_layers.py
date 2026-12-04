@@ -1001,7 +1001,9 @@ document.getElementById("main").shadowRoot.getElementById("view").attachShadow({
 # the page's (SRF's teasers, the Docker docs' link cards), each with a
 # photo in a frame of the card's colour and a text box in it; a lone notice
 # card in the flow (YouTube's history notice, a <div>) and a lone link card
-# in a colour of its own; under a light theme the same in white.
+# in a colour of its own; under a light theme the same in white, the notice
+# too (in the cards' white but of another size: no card of their row), the
+# lone card in a colour of its own.
 CARDS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:transparent; color:rgb(235,235,235)}
 #page {background:rgb(18,20,22); min-height:200vh; padding:20px}
@@ -2248,6 +2250,26 @@ class LayersE2E(unittest.TestCase):
             for name in ("field", "toggle"):
                 self.assertFalse(self.marked(b, name, CANVAS), name + ": a field in the bar's row filled")
                 self.assertEqual(self.bg_of(b, name), "rgb(27, 30, 33)", name)
+
+    def test_lite(self):
+        """lite (weak hardware): a marked bar has no blur and no veil, a
+        denser colour instead; the add-on with lite still adds the veil
+        filter, which a page on the full styles needs until a restart."""
+        values = bg.settings_from_json("{}")
+        values.update(liveControl=True, darkPages=False, lite=True)
+        css = bg._render_content(values, 0.8, bg.Sites({}, {}), False, None, [])
+        routes = {"/a.html": ("text/html; charset=utf-8", APP_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=css, prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/a.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, True)
+                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
+                self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE.replace("0.65)", "0.9)"))
+                self.assertTrue(b.js("return !!document.getElementById('browserglass-veil');"), "no veil filter with lite")
+                self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before')"
+                                      ".backdropFilter;"), "none")
 
     def test_risen_header(self):
         for name, binary in tone.browsers():

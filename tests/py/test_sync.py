@@ -86,6 +86,16 @@ class SyncCase(unittest.TestCase):
 
 class BasicSyncTest(SyncCase):
 
+    def test_lite_niri_rule_unchanged(self):
+        # lite writes the same niri rule: no xray line (niri turns xray on
+        # with blur itself, and DMS flags any xray rule as a conflict)
+        self.home()
+        self.sync(settings_doc=settings(lite=True))
+        self.assertEqual(self.fh.read(NIRI_OUT), bg.niri_kdl(True))
+        self.assertNotIn("xray", self.fh.read(NIRI_OUT))
+        out = self.sync()
+        self.assertFalse(out["niri_changed"])
+
     def test_first_sync_installs(self):
         self.home()
         out = self.sync()
@@ -251,11 +261,16 @@ class OptionsTest(SyncCase):
 
     def test_opacity_option(self):
         self.home(opacity="1.0")
+        # DMS windows opaque: the plugin's own opacity
         out = self.sync()
+        self.assertEqual((out["glass"], out["opacity"]), (True, 0.85))
+        self.assertTrue(self.rule_on())
+        opaque = settings(opacityOverride=True, opacity=1)
+        out = self.sync(settings_doc=opaque)
         self.assertFalse(out["glass"])
         self.assertEqual(out["reason"], "opaque")
         self.assertFalse(self.rule_on())
-        out = self.sync("--opacity", "0.5")
+        out = self.sync("--opacity", "0.5", settings_doc=opaque)
         self.assertTrue(out["glass"])
         self.assertEqual(out["opacity"], 0.5)
         self.assertIn("rgba(26, 28, 34, 0.5)", self.fh.read(PROFILE + "/chrome/dms-glass-chrome.css"))
@@ -328,11 +343,12 @@ class RunningProfileTest(SyncCase):
 
     def test_browser_started_without_glass(self):
         self.home(opacity="1.0")
-        self.sync()                       # neutral CSS on disk
+        opaque = settings(opacityOverride=True, opacity=1)
+        self.sync(settings_doc=opaque)    # neutral CSS on disk
         self.browser()                    # starts without glass
         self.sync("--opacity", "0.8")     # glass on: CSS and rule now
         self.assertTrue(self.rule_on())
-        out = self.sync()                 # glass off again (opaque)
+        out = self.sync(settings_doc=opaque)  # glass off again (opaque)
         self.assertEqual(out["reason"], "opaque")
         self.assertFalse(self.rule_on(), "this browser never loaded glass")
 

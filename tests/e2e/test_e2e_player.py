@@ -66,9 +66,9 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(15,15,15); font:14p
 </div></div></div>%(more)s</body></html>""" % {"chevron": CHEVRON, "text": dk.TEXT, "more": dk.TEXT * 6,
                     "overlays": '<div class="overlay"></div>' * 20}
 # a click (the add-on's settle passes), as the site's own settings button
-OPEN = ("document.getElementById('menu').style.display = arguments[0];"
-        "document.getElementById('gear').setAttribute('aria-expanded', String(arguments[0] !== 'none'));"
-        "document.getElementById('gear').dispatchEvent(new MouseEvent('click', {bubbles: true}));")
+OPEN = ("document.getElementById('gear').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+        "document.getElementById('menu').style.display = arguments[0];"
+        "document.getElementById('gear').setAttribute('aria-expanded', String(arguments[0] !== 'none'));")
 COLOR = "return getComputedStyle(document.getElementById(arguments[0])).color;"
 POSTER = "document.getElementById('poster').classList.add('shown');"
 INKED = dk.TILED + " === 'dark';"

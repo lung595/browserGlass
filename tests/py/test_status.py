@@ -231,16 +231,28 @@ class GlassInputsTest(StatusCase):
         self.assertTrue(doc["niri"]["rule"])
         self.sync()
         doc = self.status()
-        self.assertEqual((doc["glass"]["active"], doc["glass"]["reason"]), (False, "opaque"))
+        # DMS windows opaque: the plugin's own opacity
+        glass = doc["glass"]
+        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"], glass["opacity"]),
+                         (True, "active", "default", 0.85))
         self.assertTrue(all(p["applied"] for b in doc["browsers"] for p in b["profiles"]))
+        self.assertTrue(doc["niri"]["rule"])
+
+    def test_own_opacity_at_100_turns_the_glass_off(self):
+        self.home()
+        self.sync(opacityOverride=True, opacity=1)
+        doc = self.status()
+        glass = doc["glass"]
+        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"]),
+                         (False, "opaque", "override"))
         self.assertFalse(doc["niri"]["rule"])
 
     def test_preview_before_any_sync(self):
         self.home()
         self.fh.write(".config/niri/dms/windowrules.kdl", "window-rule {\n    opacity 1\n}\n")
         glass = self.status()["glass"]
-        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"]),
-                         (False, "opaque", "dms"))
+        self.assertEqual((glass["active"], glass["reason"], glass["opacity_source"], glass["opacity"]),
+                         (True, "active", "default", 0.85))
 
     def test_profile_sync_keeps_the_global_record(self):
         # A --profile sync (as the screenshot tools do) must not change what status shows
@@ -432,6 +444,8 @@ class RestartTest(StatusCase):
         self.assertEqual(self.status()["niri"], {"config": True, "include": True, "rule": False})
         self.fh.write(NIRI_OUT, bg.niri_kdl(True) + "// edited\n")
         self.assertFalse(self.status()["niri"]["rule"], "a stale rule file is not current")
+        self.fh.write(NIRI_OUT, bg.niri_kdl(True))
+        self.assertTrue(self.status()["niri"]["rule"])
 
 
 class HelpersTest(unittest.TestCase):

@@ -131,6 +131,16 @@ let darkened = false;
 // The page's own dark theme: tried once per dark theme (nativeTried), on
 // while it shows (native: {classes, attrs}, what was added, to take back).
 let nativeTried = false;
+// A page darkened in a background tab: Dark Reader shows its fallback
+// (everything dark) until the tab is shown, so the passes judging the
+// layers wait for it (asleep: hiddenSkipped); a scheme flip while hidden
+// waits too (pendingScheme). Both run once the tab is shown.
+let hiddenSkipped = false, pendingScheme = false;
+// This site's darkening verdict from an earlier visit ({native, at}), or
+// null: darkened at once, its own dark theme not tried when it failed.
+const VERDICT_MS = 7 * 24 * 3600 * 1000;
+const VERDICT_RENEW_MS = 24 * 3600 * 1000;
+let verdict = null, nativeSkipped = false;
 let native = null;
 // The marks of the page's own dark theme (ownDark) when Dark Reader
 // started, or when it was last taken off for them.
@@ -351,8 +361,12 @@ function onPicture(el, pictures) {
   return value;
 }
 
+const PICTURE_SELECTOR = [...PICTURES].join(", ");
+
 function pictureUnder(el, r) {
   const covers = (b) => b.left <= r.left && b.right >= r.right && b.top <= r.top && b.bottom >= r.bottom;
+  // a picture met at a lower level is not tested again higher up
+  const tested = new Set();
   for (let e = el.parentElement, i = 0; e && e !== document.body && i < PICTURE_DEPTH;
        e = e.parentElement, i++) {
     if (e.hasAttribute(CANVAS))
@@ -360,9 +374,13 @@ function pictureUnder(el, r) {
     const style = getComputedStyle(e);
     if (/url\(/.test(style.backgroundImage) && /cover|contain/.test(style.backgroundSize))
       return true;
-    for (const p of e.querySelectorAll([...PICTURES].join(", ")))
-      if (!holds(p, el) && !holds(el, p) && covers(p.getBoundingClientRect()))
+    for (const p of e.querySelectorAll(PICTURE_SELECTOR)) {
+      if (tested.has(p))
+        continue;
+      tested.add(p);
+      if (covers(p.getBoundingClientRect()) && !holds(p, el) && !holds(el, p))
         return true;
+    }
     if (alpha(style.backgroundColor) >= OWN_BG)
       return false;
   }
@@ -413,8 +431,18 @@ function unseen(el) {
 const BOARD_COVER = 0.8;
 const BOARD_CLEAR = 0.1;
 
+// A board's tone is read again once BOARD_MS old (three times that with
+// lite), at once when its size or the page's classes change, and on the
+// first settle step; near mid-grey it keeps its side until the median
+// passes BOARD_LIGHT or BOARD_DARK (no flip on each redraw).
+const BOARD_MS = 400;
+const BOARD_LIGHT = 0.20;
+const BOARD_DARK = 0.16;
+const boards = new WeakMap();
+
 function boardTone() {
   const w = window.innerWidth, h = window.innerHeight;
+  const key = document.documentElement.className + "|" + document.body.className;
   for (const c of document.body.getElementsByTagName("canvas")) {
     const r = c.getBoundingClientRect();
     const seen = Math.max(0, Math.min(r.right, w) - Math.max(r.left, 0))
@@ -422,9 +450,25 @@ function boardTone() {
     if (seen < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
         || !c.checkVisibility({visibilityProperty: true, opacityProperty: true}))
       continue;
-    const s = pixels(c, r);
-    if (s && s.clear <= BOARD_CLEAR)
-      return s.inks[INK_STEPS / 2] > 0.179 ? "light" : "dark";
+    const was = boards.get(c);
+    const same = was && was.w === c.width && was.h === c.height && was.key === key;
+    if (same && settleStep !== 1 && performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS))
+      return was.tone;
+    let s;
+    try {
+      s = pixels(c, r);
+    } catch (e) {
+      continue;  // a canvas another origin's picture tainted
+    }
+    if (s && s.clear <= BOARD_CLEAR) {
+      const y = s.inks[INK_STEPS / 2];
+      const tone = same && was.tone
+        ? (was.tone === "dark" ? (y > BOARD_LIGHT ? "light" : "dark") : (y < BOARD_DARK ? "dark" : "light"))
+        : y > 0.179 ? "light" : "dark";
+      boards.set(c, {w: c.width, h: c.height, at: performance.now(), tone, key});
+      return tone;
+    }
+    boards.delete(c);
   }
   return null;
 }
@@ -467,6 +511,8 @@ let nativeKey = null, nativeFill = null;
 
 function nativeBody() {
   const root = document.documentElement, body = document.body;
+  // a body class can be a page's own dark theme (body.nightmode): always
+  // read again on a class change; retone() is throttled
   const key = root.className + "|" + body.className + "|" + document.styleSheets.length;
   if (key === nativeKey)
     return nativeFill;
@@ -621,21 +667,19 @@ function measure() {
 // observer's callback: marks, styles and the layers observed there change
 // sizes the browser is still delivering, and Firefox reports its loop
 // error to the page (crates.io shows an error notice on any error).
-let sizesFrame = 0;
+const sizesState = {frame: 0, timer: 0, next: 0};
 
 const sizes = new ResizeObserver(() => {
-  if (sizesFrame)
+  if (sizesState.frame || sizesState.timer)
     return;
   if (++resizeMeasures > RESIZE_MEASURES)
     sizes.disconnect();
   else
-    sizesFrame = requestAnimationFrame(() => {
-      sizesFrame = 0;
-      update();
-    });
+    throttled(sizesState, update);
 });
 
 function update() {
+  dirty();
   watchSheets();
   measure();
   darken();
@@ -663,10 +707,18 @@ function paint() {
   // recolour its text (white on the glass): the tone is measured again at
   // once, so it is that of the text shown. They depend on the tone being
   // set, not on its value, so a second pass never changes it back.
+  const before = root.getAttribute(TONE);
   for (let pass = 0; pass < 2 && tone !== null && root.getAttribute(TONE) !== tone; pass++) {
     root.setAttribute(TONE, tone);
+    dirty();
     unkeep();
     measure();
+  }
+  // a tone flipped: the surfaces kept for their text are judged in the
+  // same task, before a frame shows them unkept
+  if (before !== null && root.getAttribute(TONE) !== before && off === false) {
+    dirty();
+    timed(inkState, markInk);
   }
 }
 
@@ -675,13 +727,19 @@ function paint() {
 // theme, which it cannot fake here, is checked as well.
 function darkTheme() {
   const root = document.documentElement;
-  if (!root || off !== false || !helperDark || typeof DarkReader === "undefined"
-      || !window.matchMedia("(prefers-color-scheme: dark)").matches)
+  if (!root || off !== false || !helperDark || !window.matchMedia("(prefers-color-scheme: dark)").matches)
     return null;
   const style = getComputedStyle(root);
   const bg = style.getPropertyValue(DARKEN_BG).trim();
   const fg = style.getPropertyValue(DARKEN_FG).trim();
-  return bg && fg ? {darkSchemeBackgroundColor: muted(bg), darkSchemeTextColor: muted(fg)} : null;
+  if (!bg || !fg)
+    return null;
+  if (!drReady()) {
+    if (tone === "light")
+      drLoad();
+    return null;
+  }
+  return {darkSchemeBackgroundColor: muted(bg), darkSchemeTextColor: muted(fg)};
 }
 
 // Dark Reader gives grey text (and grey backgrounds) the hue and
@@ -714,14 +772,20 @@ let fetching = 0;
 
 function fetchStylesheet(url) {
   fetching++;
-  return fetch(url, {credentials: "omit", cache: "force-cache", referrerPolicy: "no-referrer"})
+  // a body that is no stylesheet is not downloaded
+  const controller = new AbortController();
+  return fetch(url, {credentials: "omit", cache: "force-cache", referrerPolicy: "no-referrer",
+    signal: controller.signal})
     .then((r) => {
-      if (!r.ok || !/^text\/css\b/i.test(r.headers.get("Content-Type") || ""))
+      if (!r.ok || !/^text\/css\b/i.test(r.headers.get("Content-Type") || "")) {
+        controller.abort();
         throw new Error("not a stylesheet");
+      }
       return r.text().then((text) => new Response(text, {headers: r.headers}));
     })
     .finally(() => {
       fetching--;
+      dirty();
       if (!fetching && restyleWaits) {
         restyleWaits = false;
         settle();
@@ -821,6 +885,7 @@ function liftRestore() {
 // are the final ones.
 function steady(fn) {
   const hold = document.createElement("style");
+  hold.className = "browserglass-hold";
   hold.textContent = NO_TRANSITIONS;
   (document.head || document.documentElement).append(hold);
   fn();
@@ -838,6 +903,13 @@ function nativeRestore() {
         value === null ? root.removeAttribute(name) : root.setAttribute(name, value);
   }
   native = null;
+}
+
+// Sets an inline property only when it changes: a write Dark Reader
+// watches (style attributes) is a restyle of that element for nothing.
+function setStyle(el, name, value, priority = "") {
+  if (el.style.getPropertyValue(name) !== value || el.style.getPropertyPriority(name) !== priority)
+    el.style.setProperty(name, value, priority);
 }
 
 // Turns on the page's own dark theme if it has one: the marks are set, the
@@ -901,6 +973,7 @@ function darken() {
   if (darkened && (!theme || own && own !== darkMarks)) {
     darkMarks = own;
     darkened = false;
+    dirty();
     DarkReader.disable();
     frameSchemes();
     for (const el of marked("[" + CANVAS + "], [" + FILLED + "], [" + BLOCK + "], [" + UNDER + "], [" + SEAM + "]"))
@@ -912,23 +985,75 @@ function darken() {
     steady(measure);
   }
   if (!darkened && theme && tone === "light" && !themeWait
-      && (sampled >= ENOUGH_TEXT || document.readyState === "complete")) {
+      && (sampled >= ENOUGH_TEXT || document.readyState === "complete" || verdict)) {
     if (!nativeTried) {
       nativeTried = true;
-      if (nativeDark())
+      nativeSkipped = !!verdict && verdict.native === false;
+      if (!nativeSkipped && nativeDark()) {
+        remember(true);
         return;
+      }
     }
     darkened = true;
+    dirty();
     darkMarks = ownDark();
     unkeep();
     markBrands();
     markPictured();
     DarkReader.setFetchMethod(fetchStylesheet);
     DarkReader.enable(theme, DR_FIXES);
+    restyleFull = true;
+    remember(false);
     frameSchemes();
     measure();
     settle();
   }
+}
+
+// Keeps this site's verdict (background.js stores it per host): sent when
+// none is known, it changed, or it is a day old.
+function remember(nativeVerdict) {
+  if (nativeSkipped)
+    return;  // not tried: kept as it is, to expire (the site may get a dark theme)
+  if (verdict && verdict.native === nativeVerdict && Date.now() - verdict.at < VERDICT_RENEW_MS)
+    return;
+  verdict = {native: nativeVerdict, at: Date.now()};
+  ask({type: "verdict", native: nativeVerdict}).catch(() => {});
+}
+
+// A message to background.js. Dark Reader wraps runtime.sendMessage once
+// in (its fetches), and its wrapper returns nothing: never a throw here.
+function ask(msg) {
+  try {
+    return Promise.resolve(browser.runtime.sendMessage(msg));
+  } catch (e) {
+    return Promise.reject(e);
+  }
+}
+
+// Dark Reader is not in every page: background.js registers it for every
+// page while pages are darkened, and injects it on the first light measure
+// of a page opened before (darkTheme). Once in, the darkening is looked at
+// again.
+let drLoading = null;
+
+// Whether the engine is in: a script of the add-on may set a DarkReader of
+// its own on the window first (its plugin hooks, as a test's fetch).
+function drReady() {
+  return typeof DarkReader !== "undefined" && typeof DarkReader.enable === "function";
+}
+
+function drLoad() {
+  if (!drLoading)
+    drLoading = ask({type: "darkreader"}).then((ok) => {
+      if (!ok)
+        drLoading = null;  // a failed injection is asked again on the next light measure
+      else if (drReady()) {
+        darken();
+        paint();
+        layers();
+      }
+    }, () => { drLoading = null; });
 }
 
 // Dark Reader darkens the style sheets a shadow tree adopts when it first
@@ -964,22 +1089,46 @@ function drOverride(sheet) {
 // methods.
 function undarkened(root, found = []) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-  for (let el = walker.nextNode(); el; el = walker.nextNode()) {
-    const tree = el.shadowRoot;
-    if (!tree)
-      continue;
-    const list = tree.adoptedStyleSheets.wrappedJSObject || tree.adoptedStyleSheets;
-    for (let i = 0; i < list.length; i++)
-      if (!drOverride(list[i]) && !drOverride(list[i + 1]) && !restyled.has(list[i]) && list[i].cssRules.length)
-        found.push(list[i]);
-    undarkened(tree, found);
-  }
+  for (let el = walker.nextNode(); el; el = walker.nextNode())
+    if (el.shadowRoot) {
+      shadowHosts.add(el);
+      adopted(el.shadowRoot, found);
+      undarkened(el.shadowRoot, found);
+    }
   return found;
 }
 
+function adopted(tree, found) {
+  const list = tree.adoptedStyleSheets.wrappedJSObject || tree.adoptedStyleSheets;
+  for (let i = 0; i < list.length; i++)
+    if (!drOverride(list[i]) && !drOverride(list[i + 1]) && !restyled.has(list[i]) && list[i].cssRules.length)
+      found.push(list[i]);
+}
+
+// The full walk of the document runs on the first and last step of a
+// settle and on the first restyle after Dark Reader started; the steps in
+// between look in the shadow trees already known (a tree attached later
+// is met by the next full walk).
+const shadowHosts = new Set();
+let restyleFull = true;
+
 function restyle() {
   const theme = darkened && restarts < RESTARTS ? darkTheme() : null;
-  const left = theme ? undarkened(document) : [];
+  let left = [];
+  if (theme && (restyleFull || settleStep === 1 || settleStep === SETTLE_MS.length)) {
+    restyleFull = false;
+    left = undarkened(document);
+  } else if (theme) {
+    for (const tree of shadows)
+      shadowHosts.add(tree.host);
+    for (const host of shadowHosts)
+      if (!host.isConnected)
+        shadowHosts.delete(host);
+      else if (host.shadowRoot) {
+        adopted(host.shadowRoot, left);
+        undarkened(host.shadowRoot, left);
+      }
+  }
   if (!left.length)
     return;
   if (fetching) {
@@ -991,6 +1140,7 @@ function restyle() {
   restarts++;
   DarkReader.disable();
   DarkReader.enable(theme, DR_FIXES);
+  restyleFull = true;
   measure();
   settle();
 }
@@ -1056,8 +1206,8 @@ function markBrands() {
       const kind = fill && brandKind(fill, ink, band);
       if (kind) {
         el.setAttribute(BRAND, part);
-        el.style.setProperty(BRAND_FILL, fill);
-        el.style.setProperty(BRAND_INK, ink);
+        setStyle(el, BRAND_FILL, fill);
+        setStyle(el, BRAND_INK, ink);
         break;
       }
     }
@@ -1178,7 +1328,7 @@ function markPictured() {
     if (!owner || el.hasAttribute(BRAND))
       continue;
     el.setAttribute(BRAND, PICTURED);
-    el.style.setProperty(BRAND_INK, getComputedStyle(el).color);
+    setStyle(el, BRAND_INK, getComputedStyle(el).color);
     pictured.set(el, [owner, pictureLook(owner)]);
   }
 }
@@ -1242,6 +1392,7 @@ let schemed = new Map();
 let framesWatched = false;
 
 const newFrames = new MutationObserver((records) => {
+  carryMarks(records);
   for (const r of records)
     for (const el of r.addedNodes)
       if (el.localName === "iframe" || el.firstElementChild && el.querySelector("iframe"))
@@ -1257,6 +1408,9 @@ function frameSchemes() {
     framesWatched = false;
     return;
   }
+  for (const el of schemed.keys())
+    if (!el.isConnected)
+      schemed.delete(el);
   if (!framesWatched) {
     framesWatched = true;
     newFrames.observe(document, {childList: true, subtree: true});
@@ -1266,7 +1420,7 @@ function frameSchemes() {
       const value = el.style.getPropertyValue("color-scheme");
       if (!schemed.has(el))
         schemed.set(el, [value, el.style.getPropertyPriority("color-scheme")]);
-      el.style.setProperty("color-scheme", value || "normal", "important");
+      setStyle(el, "color-scheme", value || "normal", "important");
     }
 }
 
@@ -1310,7 +1464,22 @@ function everywhere(selector) {
 // place, under its tree.
 const SHADOW_HOSTS = 8;
 
+// The stacks of one layer pass (stackMemo, cleared when the pass changes
+// what a hit test meets: tucked bars): a point probed by two of its
+// sub-passes is hit-tested once.
+let stackMemo = null;
+
 function stackAt(x, y) {
+  if (!stackMemo)
+    return stackAtNow(x, y);
+  const key = x + "," + y;
+  let stack = stackMemo.get(key);
+  if (!stack)
+    stackMemo.set(key, stack = stackAtNow(x, y));
+  return stack.slice();
+}
+
+function stackAtNow(x, y) {
   let stack = document.elementsFromPoint(x, y);
   const opened = new Set();
   for (let n = 0; n < stack.length && opened.size < SHADOW_HOSTS; n++) {
@@ -1424,7 +1593,7 @@ const layerColors = new WeakMap();
 // swapped) look again.
 function mark(el, attr) {
   el.setAttribute(attr, "");
-  layerSizes.observe(el);
+  observeLayer(el);
 }
 
 // Whether an element covers most of the window: a layer of the page's
@@ -1600,17 +1769,27 @@ function markCanvas() {
   const root = document.documentElement;
   if (off !== false || !root || !document.body)
     return;
+  if (asleep())
+    return;
   const w = root.clientWidth, h = window.innerHeight;
   const clear = (el) => alpha(getComputedStyle(el).backgroundColor) < CLEAR;
+  // the position of each ancestor, read once a pass
+  const positions = new Map();
+  const position = (e) => {
+    let value = positions.get(e);
+    if (value === undefined)
+      positions.set(e, value = getComputedStyle(e).position);
+    return value;
+  };
   const pinned = (el) => {
     for (let e = el; e && e !== root; e = up(e))
-      if (getComputedStyle(e).position === "fixed")
+      if (position(e) === "fixed")
         return true;
     return false;
   };
   const held = (el) => {
     for (let e = el; e && e !== root; e = up(e))
-      if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))
+      if (/^(fixed|sticky)$/.test(position(e)))
         return true;
     return false;
   };
@@ -1809,7 +1988,7 @@ function hideBackdrops() {
   for (const canvas of everywhere("canvas")) {
     if (!canvasesWatched.has(canvas)) {
       canvasesWatched.add(canvas);
-      layerSizes.observe(canvas);
+      observeLayer(canvas);
     }
     if (canvasBackdrop(canvas))
       canvas.setAttribute(UNDER, "");
@@ -1974,7 +2153,7 @@ function fades(style, ours = pageColor) {
 function fade(el, style, ours = pageColor) {
   if (el.hasAttribute(FADE) || !fades(style, ours))
     return;
-  el.style.setProperty(FADE_IMAGE, faded(style.backgroundImage, ours));
+  setStyle(el, FADE_IMAGE, faded(style.backgroundImage, ours));
   el.setAttribute(FADE, "");
 }
 
@@ -2057,7 +2236,7 @@ function clearPseudos(p, ours = pageColor, fadeOurs = ours) {
     if (style.content === "none" || style.display === "none")
       continue;
     if (!fading.includes(pseudo) && fades(style, fadeOurs)) {
-      p.style.setProperty(FADE_IMAGE + "-" + pseudo, faded(style.backgroundImage, fadeOurs));
+      setStyle(p, FADE_IMAGE + "-" + pseudo, faded(style.backgroundImage, fadeOurs));
       p.setAttribute(FADE_PSEUDO, ((p.getAttribute(FADE_PSEUDO) || "") + " " + pseudo).trim());
     }
     const color = style.backgroundColor;
@@ -2248,14 +2427,48 @@ function markBars() {
     liftHeads();
     return;
   }
+  if (asleep())
+    return;
+  for (const el of heads)
+    if (!el.isConnected)
+      heads.delete(el);
   veil(root);
   const w = root.clientWidth, h = window.innerHeight;
-  // as wide as the window, or as the page column it stays in
+  // The inner scroller the content scrolls in under `el`, or null: a chat
+  // column's title bar (a chat's), held over the column's own scroller,
+  // the column narrower than the window. Looked for under its bottom edge:
+  // the first element there not of `el`, then up to a box that scrolls
+  // vertically, spans `el` and starts at or above its bottom.
+  const panes = new Map();
+  const pane = (el) => {
+    if (panes.has(el))
+      return panes.get(el);
+    let found = null;
+    const r = el.getBoundingClientRect();
+    const e = stackAt((r.left + r.right) / 2, Math.min(r.bottom + EDGE, h - 1)).find((e) => !holds(el, e));
+    for (let p = e; p && p !== document.body && p !== root; p = up(p)) {
+      const overflow = getComputedStyle(p).overflowY;
+      if ((overflow === "auto" || overflow === "scroll") && p.scrollHeight > p.clientHeight + EDGE) {
+        const b = p.getBoundingClientRect();
+        if (b.left <= r.left + EDGE && b.right >= r.right - EDGE && b.top <= r.bottom)
+          found = p;
+        break;
+      }
+    }
+    panes.set(el, found);
+    return found;
+  };
+  // as wide as the window, or as the page column it stays in, or as the
+  // scroller it is held over
   const across = (el, r) => {
     if (r.width >= 0.6 * w)
       return true;
     const page = outer(el, "[" + CANVAS + "]");
-    return !!page && r.width >= 0.9 * page.getBoundingClientRect().width;
+    if (page && r.width >= 0.9 * page.getBoundingClientRect().width)
+      return true;
+    const position = getComputedStyle(el).position;
+    const p = (position === "sticky" || position === "absolute") && pane(el);
+    return !!p && r.width >= 0.9 * p.getBoundingClientRect().width;
   };
   // the boxes of the bars marked: a row against one of them, held there
   // (its top or bottom offset; not a sticky row the flow put there before
@@ -2269,8 +2482,17 @@ function markBars() {
   const along = (el) => {
     const r = el.getBoundingClientRect();
     return Math.min(r.width, r.height) >= BAR_MIN
-      && ((across(el, r) && r.height <= 0.35 * h && (r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r)))
+      && ((across(el, r) && r.height <= 0.35 * h
+          && (r.top <= EDGE || r.bottom >= h - EDGE || stacked(el, r) || paneTop(el, r)))
         || sideBar(r, w, h));
+  };
+  // held at the top of the scroller under it
+  const paneTop = (el, r) => {
+    const p = pane(el);
+    if (!p)
+      return false;
+    const b = p.getBoundingClientRect();
+    return (Math.abs(r.top - b.top) <= EDGE || (r.top <= b.top + EDGE && r.bottom > b.top)) && pinned(el);
   };
   const backed = (el) => {
     if (alpha(getComputedStyle(el).backgroundColor) >= OWN_BG || risers.has(el))
@@ -2286,9 +2508,17 @@ function markBars() {
     }
     return pageRow(el);
   };
+  // fixed, sticky, or absolute over a scroller (pane) its containing
+  // block is not in: an absolute box placed inside the scroller scrolls
+  // with the content
   const pinned = (el) => {
     const position = getComputedStyle(el).position;
-    return position === "fixed" || position === "sticky";
+    if (position === "fixed" || position === "sticky")
+      return true;
+    if (position !== "absolute")
+      return false;
+    const p = pane(el);
+    return !!p && !p.contains(el.offsetParent || document.body);
   };
   // a pinned bar along an edge
   const take = (el) => {
@@ -2299,6 +2529,7 @@ function markBars() {
     if (!el.hasAttribute(BAR) && (backed(el) || (!blank(el) && (over(el, w, h) || navSide(el, w, h))))) {
       barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el), ...rowColors(el)]));
       mark(el, BAR);
+      snap(el);
       rows.push(el.getBoundingClientRect());
     }
   };
@@ -2333,6 +2564,7 @@ function markBars() {
         || (heads.has(el) && (underHead(el, w, h) || el === slotHead(w, h))))
         || (blank(el) && !(barColors.get(el) || new Set()).size)) {
       el.removeAttribute(BAR);
+      snap(el);
       heads.delete(el);
     }
   rows.length = 0;
@@ -2374,14 +2606,18 @@ function markBars() {
   // one veil per bar: an inner one marked before its outer one was in place
   const bars = marked("[" + BAR + "]").filter((el) => !floats.has(el));
   for (const el of bars)
-    if (outer(el, "[" + BAR + "]"))
+    if (outer(el, "[" + BAR + "]")) {
       el.removeAttribute(BAR);
+      snap(el);
+    }
   // a bar in a shadow tree refers to a veil of its own tree
   for (const el of bars)
     if (el.getRootNode() !== document && el.hasAttribute(BAR))
       veil(el.getRootNode());
   const shown = bars.filter((el) => el.hasAttribute(BAR));
   tuckBars(shown, tuckedRows(shown, pinned), w, h);
+  if (stackMemo)
+    stackMemo.clear();
   if (glassPage)
     for (const el of bars)
       if (el.hasAttribute(BAR))
@@ -2477,7 +2713,7 @@ function liftHeads() {
   for (const [el, was] of lifts)
     if (off !== false || !el.isConnected || !el.hasAttribute(BAR)) {
       for (const [name, value, priority] of was)
-        value ? el.style.setProperty(name, value, priority) : el.style.removeProperty(name);
+        value ? setStyle(el, name, value, priority) : el.style.removeProperty(name);
       lifts.delete(el);
     }
   for (const el of marked("[" + FLAT + "]"))
@@ -2573,6 +2809,7 @@ function markHeadAs(el) {
     b.removeAttribute(BLOCK);
   barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el), ...rowColors(el)]));
   mark(el, BAR);
+  snap(el);
   heads.add(el);
 }
 
@@ -2712,12 +2949,15 @@ const floats = new Set();
 function markFloats() {
   const root = document.documentElement;
   if (!root || off !== false || !document.body)
-    return;
+    return false;
+  let changed = false;
   const w = root.clientWidth, h = window.innerHeight;
   for (const el of floats)
     if (!el.isConnected || !el.hasAttribute(BAR) || !shownFloat(el)) {
       el.removeAttribute(BAR);
+      snap(el);
       floats.delete(el);
+      changed = true;
     }
   overs.clear();
   const found = new Set(tips());
@@ -2734,8 +2974,11 @@ function markFloats() {
     // beside its box (python.org's side panel by its menu) gets its own:
     // the layer's veil stops at its box
     if (all.some((o) => o !== el && holds(o, el) && !beside(el, o))) {
-      if (floats.delete(el))
+      if (floats.delete(el)) {
         el.removeAttribute(BAR);
+        snap(el);
+        changed = true;
+      }
       continue;
     }
     if (!floats.has(el)) {
@@ -2743,7 +2986,9 @@ function markFloats() {
       el.removeAttribute(CANVAS);
       barColors.set(el, new Set([...(barColors.get(el) || []), ...painted(el)]));
       mark(el, BAR);
+      snap(el);
       floats.add(el);
+      changed = true;
       if (el.getRootNode() !== document)
         veil(el.getRootNode());
     }
@@ -2752,6 +2997,7 @@ function markFloats() {
     clearBacking(el);
   }
   liftHeads();
+  return changed;
 }
 
 // Whether a part of a layer lies mostly (BESIDE of its area) out of the
@@ -3258,7 +3504,7 @@ function cutSides(el, cut) {
   TUCK_SIDES.forEach((name, i) => {
     const value = cut[i] ? cut[i] + "px" : "";
     if (el.style.getPropertyValue(name) !== value)
-      value ? el.style.setProperty(name, value) : el.style.removeProperty(name);
+      value ? setStyle(el, name, value) : el.style.removeProperty(name);
   });
 }
 
@@ -3490,7 +3736,7 @@ function darkRow(el, style) {
 // goes too (Python's menu row, a lighter blue fading into its header's),
 // one veil. Taken off with the page's layers (unfade).
 function clearGradient(el) {
-  el.style.setProperty(FADE_IMAGE, "none");
+  setStyle(el, FADE_IMAGE, "none");
   el.setAttribute(FADE, "");
 }
 
@@ -3803,8 +4049,8 @@ function bands(block) {
 // CARD_PICTURE of it (a photo's card: the photo is the card) nor one set
 // on it as on a mat (cardLike: a shop's product tile), not laid over a
 // saturated band (overBand), and
-// one of CARD_ROW cards at least in that colour (a row of cards, not a
-// lone panel: YouTube's notice card keeps its own fill, unless light and
+// one of CARD_ROW cards at least in that colour and of one width or
+// height (a row of cards, not a lone panel: YouTube's notice card keeps its own fill, unless light and
 // right on the glass: lone) or a module
 // across MODULE_WIDE of the window at least and lower than a page column
 // (COLUMN_TALL: Heise's promotion, alone in view; a section's card taller
@@ -3840,10 +4086,6 @@ function markCards(near, texts) {
   }
   if (!on)
     return;
-  const rows = new Map();
-  for (const color of cards.values())
-    if (color !== null)
-      rows.set(color, (rows.get(color) || 0) + 1);
   // a box is looked at once from its links and once from its text (a
   // module holding more links than a link's card may)
   const found = new Map(), byLink = new Set(), byText = new Set();
@@ -3878,7 +4120,6 @@ function markCards(near, texts) {
       return;
     }
     found.set(card, [color, faces, card.localName === "pre"]);
-    rows.set(color, (rows.get(color) || 0) + 1);
   };
   const lones = new Map();
   const links = everywhere("a[href]");
@@ -3894,8 +4135,19 @@ function markCards(near, texts) {
   const across = MODULE_WIDE * document.documentElement.clientWidth;
   const low = COLUMN_TALL * window.innerHeight;
   const module = (r) => r.width >= across && r.height < low;
+  // a row: boxes of one colour sharing a width (a column, PyPI's sidebar
+  // cards) or a height (a line of teasers); a notice in the cards' white
+  // below them shares neither
+  const sized = [];
+  for (const [el, color] of cards)
+    if (color !== null && !found.has(el))
+      sized.push([color, el.getBoundingClientRect()]);
+  for (const [el, [color]] of found)
+    sized.push([color, el.getBoundingClientRect()]);
+  const row = (color, r) => sized.filter(([c, o]) => c === color
+    && (Math.abs(o.width - r.width) < 2 || Math.abs(o.height - r.height) < 2)).length >= CARD_ROW;
   for (const [el, [color, faces, code]] of found)
-    if (code || rows.get(color) >= CARD_ROW || module(el.getBoundingClientRect())) {
+    if (code || module(el.getBoundingClientRect()) || row(color, el.getBoundingClientRect())) {
       veilCard(el, color);
       for (const face of faces)
         cards.set(face, null), face.setAttribute(BLOCK, SEE_THROUGH);
@@ -4298,6 +4550,8 @@ function markFills() {
   const root = document.documentElement;
   if (!root || off !== false || !document.body)
     return;
+  if (asleep())
+    return;
   if (!pageColors.size || !marked("[" + CANVAS + "]:not([" + CANVAS + "=\"" + FILL + "\"])").length)
     return;
   const w = root.clientWidth, h = window.innerHeight;
@@ -4350,7 +4604,6 @@ const GLASS_CHROMA = 0.2;
 const INK_MS = 300;
 const INK_NODES = 4000;
 const INK_ELEMENTS = 1000;
-let inkAt = -Infinity, inkFrame = 0;
 
 // The elements holding text shown near the window, in the page's order:
 // at most INK_NODES text nodes with text and INK_ELEMENTS elements near
@@ -4366,8 +4619,23 @@ function shownText(near) {
   const shown = [], looked = new Set();
   const show = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT;
   // a stack: the last walker is walked first
+  const h = window.innerHeight;
+  // shortcut: a fixed descendant inside a far static container is skipped;
+  // look inside such containers if a site shows one.
+  const far = {acceptNode(n) {
+    if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount < 4)
+      return NodeFilter.FILTER_ACCEPT;
+    const r = n.getBoundingClientRect();
+    if (!(r.height > 0) || (r.top < 2 * h && r.bottom + Math.max(0, n.scrollHeight - n.clientHeight) > -h))
+      return NodeFilter.FILTER_ACCEPT;
+    const style = getComputedStyle(n);
+    if ((style.position !== "static" && style.position !== "relative") || style.transform !== "none"
+        || n.hasAttribute(BAR) || n.querySelector("[" + BAR + "]"))
+      return NodeFilter.FILTER_ACCEPT;
+    return NodeFilter.FILTER_REJECT;
+  }};
   const walkers = [document.body, ...marked("[" + BAR + "]")]
-    .map((root) => document.createTreeWalker(root, show));
+    .map((root) => document.createTreeWalker(root, show, far));
   for (let i = 0; walkers.length && i < INK_NODES && shown.length < INK_ELEMENTS;) {
     const n = walkers[walkers.length - 1].nextNode();
     if (!n) {
@@ -4377,7 +4645,7 @@ function shownText(near) {
     if (n.nodeType === Node.ELEMENT_NODE) {
       if (n.shadowRoot) {
         shadows.add(n.shadowRoot);
-        walkers.push(document.createTreeWalker(n.shadowRoot, show));
+        walkers.push(document.createTreeWalker(n.shadowRoot, show, far));
       }
       continue;
     }
@@ -4610,14 +4878,20 @@ function behind(el, follow = true, worst = false, ink = false) {
     if (ink && a > 0 && luminance(style.backgroundColor) !== null)
       tints.push([luminance(style.backgroundColor), a]);
     const field = follow && style.position === "absolute" ? fieldUnder(p) : null;
-    if (field)
+    if (field) {
+      behindMoved = true;
       return underTints(behind(field, false, worst, ink), tints);
-    if (follow && style.position === "absolute" && layerOverPicture(p, el))
+    }
+    if (follow && style.position === "absolute" && layerOverPicture(p, el)) {
+      behindMoved = true;
       return underTints(null, tints);
+    }
     const under = follow && (style.position === "fixed" || style.position === "sticky") && !large(p)
       ? beneath(p, el) : null;
-    if (under)
+    if (under) {
+      behindMoved = true;
       return underTints(behind(under, false, worst, ink), tints);
+    }
   }
   return underTints(glassUnder(ink), tints);
 }
@@ -4815,16 +5089,17 @@ function ownColor(el) {
 // add-on marked (a page layer, a bar, a block) is the add-on's, but for a page layer
 // off the tone's side shorter than the page (that dark section filling
 // the window, the lowest layer met): a section of the site's own, kept
-// the same way, no layer any more. Under a light tone, a bar's light veil
-// is its one surface (chrome): a section of the site's own in it (BBC's
-// dark cookie section, Le Monde's dark nav in its header) is not kept, its
-// text is inked on the veil (unkeepChrome); nor is a wide fill on the
+// the same way, no layer any more. A bar's veil is its one surface
+// (chrome), under either tone: a section of the site's own in it (BBC's
+// dark cookie section, Le Monde's dark nav in its header, a light nav in a
+// dark-veiled header) is not kept, its text is inked on the veil
+// (unkeepChrome); nor, under a light tone, is a wide fill on the
 // light side (Aftership's near-white hero): the glass is that colour
 // already, the text is inked for it.
 const MARKS = [CANVAS, BAR, BLOCK, FILLED];
 
 function kept(el, fgs) {
-  if (darkened || fading(document.documentElement) || (tone === "light" && inBar(el)))
+  if (darkened || fading(document.documentElement) || inBar(el))
     return false;
   const reads = (fill) => {
     const y = luminance(fill);
@@ -4870,12 +5145,10 @@ function unkeep() {
     el.removeAttribute(KEPT);
 }
 
-// Under a light tone, the surfaces kept before their box became a bar (a
+// The surfaces kept before their box became a bar (a
 // cookie banner inserted late, its text met first) are not kept any more:
 // the bar's veil is their surface (kept).
 function unkeepChrome() {
-  if (tone !== "light")
-    return;
   for (const el of marked("[" + KEPT + "]"))
     if (inBar(el))
       el.removeAttribute(KEPT);
@@ -4910,6 +5183,8 @@ function unmarked(el, attr) {
 // Reads `el`'s style with `change` made for the time of the read (`read`),
 // its transitions held, then cancelled once `undo` puts it back.
 function readWith(el, change, undo, read) {
+  // the page's own transitions running already (a hover fade) go on
+  const before = new Set(el.getAnimations());
   const style = el.getAttribute("style");
   el.style.setProperty("transition", "none", "important");
   change();
@@ -4918,14 +5193,55 @@ function readWith(el, change, undo, read) {
   style === null ? el.removeAttribute("style") : el.setAttribute("style", style);
   getComputedStyle(el).backgroundColor;
   for (const a of el.getAnimations())
-    if (a instanceof CSSTransition && FADED.test(a.transitionProperty))
+    if (a instanceof CSSTransition && FADED.test(a.transitionProperty) && !before.has(a))
       a.cancel();
   return value;
+}
+
+// A bar marked or unmarked switches its tint with its blur in one frame:
+// the page's own fade of its background (a transition) is cancelled, so
+// the old tint never shows over the new veil, or the other way round.
+function snap(el) {
+  getComputedStyle(el).backgroundColor;
+  for (const a of el.getAnimations())
+    if (a instanceof CSSTransition && FADED.test(a.transitionProperty))
+      a.cancel();
 }
 
 function fillOf(style) {
   return alpha(style.backgroundColor) < CLEAR || style.backgroundImage !== "none" ? null : style.backgroundColor;
 }
+
+// What a scroll alone cannot change is not judged again on its passes: a
+// text in the flow judged in this generation (inkGen, raised by every
+// change of the page, its colours, its layers or the add-on, dirty) keeps
+// its marks; text in a bar or over what moves under it (behindMoved:
+// beneath, a field, a picture) is judged on every pass; the end of a
+// scroll (scrollend) judges all again. A text whose colour is easing (a transition of
+// its colour or background) keeps its marks until the transition ends,
+// and so does all the text while the root's own background eases (the
+// glass tint after a scheme switch): judged halfway, its mark would blink.
+let inkGen = 0, inkJudgedGen = -1, behindMoved = false, easeWait = false;
+let judged = new WeakMap(), moving = new WeakSet();
+
+function dirty() {
+  inkGen++;
+}
+
+// once the transitions end, the text is judged again
+function afterEasing(anims) {
+  if (easeWait || !anims.length)
+    return;
+  easeWait = true;
+  const done = () => {
+    easeWait = false;
+    dirty();
+    ink();
+  };
+  Promise.all(anims.map((a) => a.finished)).then(done, done);
+}
+
+const EASED = /^(color|background-color|-webkit-text-fill-color)$/;
 
 function markInk() {
   const root = document.documentElement;
@@ -4935,14 +5251,34 @@ function markInk() {
     unmarkInk();
     return;
   }
+  if (asleep()) {
+    return;
+  }
   if (darkened)
     unpicture();
   unkeepChrome();
   const h = window.innerHeight;
+  const nearSeen = new WeakMap();
   const near = (el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.bottom > -h && r.top < 2 * h;
+    let value = nearSeen.get(el);
+    if (value === undefined) {
+      const r = el.getBoundingClientRect();
+      nearSeen.set(el, value = r.width > 0 && r.height > 0 && r.bottom > -h && r.top < 2 * h);
+    }
+    return value;
   };
+  const full = inkGen !== inkJudgedGen;
+  inkJudgedGen = inkGen;
+  const easing = new Set(), anims = [];
+  for (const a of document.getAnimations())
+    if (a instanceof CSSTransition && a.playState === "running" && EASED.test(a.transitionProperty)
+        && a.effect && a.effect.target) {
+      easing.add(a.effect.target);
+      anims.push(a);
+    }
+  afterEasing(anims);
+  const rootFading = !darkened && fading(root);
+  const fresh = (el) => easing.has(el) || (!full && judged.get(el) === inkGen && !moving.has(el));
   // the blocks first: the text on them is then read on the glass, after
   // the controls made see-through again
   markClears(near);
@@ -4958,8 +5294,8 @@ function markInk() {
   const held = [];
   softs = new Map();
   unfades = new Map();
-  for (const el of marked("[" + INK + "]"))
-    if (near(el)) {
+  for (const el of rootFading ? [] : marked("[" + INK + "]"))
+    if (near(el) && !fresh(el)) {
       el.style.removeProperty(SOFT_INK);
       el.style.removeProperty(UNFADE_OPACITY);
       el.removeAttribute(UNFADE);
@@ -4969,13 +5305,20 @@ function markInk() {
     }
   faces = new Map();
   const fadesSeen = new Set();
-  for (const el of texts) {
+  for (const el of rootFading ? [] : texts) {
+    if (fresh(el))
+      continue;
     const style = getComputedStyle(el);
     if (label(el, style))
       el.setAttribute(CANVAS, FILL);
     fadePseudos(el, fadesSeen);
+    behindMoved = false;
     inkText(el, style);
+    behindMoved || inBar(el) ? moving.add(el) : moving.delete(el);
+    judged.set(el, inkGen);
   }
+  if (rootFading)
+    afterEasing(root.getAnimations().filter((a) => a instanceof CSSTransition && a.playState === "running"));
   // a field's own text is no text node: the see-through fields are inked
   // too (on a bar's veil: a mega menu's search field)
   const typed = everywhere(TYPED).filter((el) => near(el)
@@ -5006,8 +5349,9 @@ function markInk() {
   inline();
   markTiles(near);
   markUninverted(near);
-  markGlyphs(near);
-  markRules(near);
+  const empty = everywhere(":empty");
+  markGlyphs(near, empty);
+  markRules(near, empty);
 }
 
 // The marks markInk sets, all taken off: on an excluded page, and at once
@@ -5256,7 +5600,7 @@ function markHolders(near) {
     const ink = lost ? shadeInk(ph.color, bg) : null;
     if (ink) {
       el.setAttribute(HOLDER, "");
-      el.style.setProperty(HOLDER_INK, ink);
+      setStyle(el, HOLDER_INK, ink);
     }
   }
 }
@@ -5312,7 +5656,7 @@ function markRing() {
   const ink = shadeInk(style.outlineColor, bg, 1, RING_RATIO + SOFT_MARGIN);
   if (ink) {
     el.setAttribute(RING, "");
-    el.style.setProperty(RING_INK, ink);
+    setStyle(el, RING_INK, ink);
   }
 }
 
@@ -5563,7 +5907,7 @@ function setSides(el) {
   TILE_SIDES.forEach((name, i) => {
     const value = sides ? sides[i] + "px" : "";
     if (el.style.getPropertyValue(name) !== value)
-      value ? el.style.setProperty(name, value) : el.style.removeProperty(name);
+      value ? setStyle(el, name, value) : el.style.removeProperty(name);
   });
 }
 
@@ -6012,8 +6356,7 @@ const GLYPH_BOX = 48;
 const GLYPH_ELEMENTS = 2000;
 const CONTROLS = "button, a[href], [role=button], summary, label";
 
-function markGlyphs(near) {
-  const empty = everywhere(":empty");
+function markGlyphs(near, empty) {
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     const r = el.getBoundingClientRect();
@@ -6062,13 +6405,14 @@ const RULE_THIN = 2;
 const RULE_LONG = 8;
 const RULE_READ = 1.6;
 
-function markRules(near) {
+function markRules(near, all) {
   if (!darkened) {
     for (const el of marked("[" + RULE + "]"))
       el.removeAttribute(RULE);
     return;
   }
-  const empty = everywhere(":empty:not([" + RULE + "]):not([" + GLYPH + "])");
+  // after markGlyphs: no glyph, and none marked already
+  const empty = all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH));
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     if (!MEDIA.has(el.localName) && near(el) && rule(el))
@@ -6115,7 +6459,14 @@ function sample(img, r = img.getBoundingClientRect()) {
   if (!img.complete)
     return null;
   if (samples.size >= SAMPLES_MAX)
-    samples.clear();
+    samples.delete(samples.keys().next().value);
+  // a picture of another origin loaded without CORS taints the canvas:
+  // not drawn for nothing (the copy is read instead)
+  if (!img.crossOrigin && !/^(data|blob):/.test(src) && new URL(src, location.href).origin !== location.origin) {
+    samples.set(src, null);
+    borrow(src, r);
+    return null;
+  }
   try {
     samples.set(src, pixels(img, r));
   } catch (e) {
@@ -6134,7 +6485,7 @@ const backImages = new Map();
 function backImage(src) {
   if (!backImages.has(src)) {
     if (backImages.size >= SAMPLES_MAX)
-      backImages.clear();
+      backImages.delete(backImages.keys().next().value);
     const img = new Image();
     img.onload = () => ink();
     img.src = src;
@@ -6143,10 +6494,19 @@ function backImage(src) {
   return backImages.get(src);
 }
 
+// The copy of a picture of another origin, loaded with CORS, without
+// credentials: a credentialed request is refused by the
+// "Access-Control-Allow-Origin: *" most image servers send. Decoded off
+// the main thread. Not for a JPEG on a page not darkened: an opaque
+// photo never changes a verdict there.
 function borrow(src, r) {
+  // a photo is fetched once the page darkens: no null kept until then
+  if (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname))
+    return void samples.delete(src);
   const copy = new Image();
   copy.crossOrigin = "anonymous";
-  copy.onload = () => {
+  copy.src = src;
+  copy.decode().then(() => {
     try {
       const s = pixels(copy, r);
       samples.set(src, s && {...s, far: true});
@@ -6154,32 +6514,51 @@ function borrow(src, r) {
       return;
     }
     ink();
-  };
-  copy.src = src;
+  }, () => {});
 }
+
+// One canvas for every sample (its size set again clears it), and the
+// linear value of each channel level computed once. A tainted canvas
+// stays unreadable whatever its size: one that refuses a read is dropped,
+// the next sample gets a new one.
+let scratch = null;
+const LEVELS = new Float64Array(256);
+for (let v = 0; v < 256; v++)
+  LEVELS[v] = linear(v / 255);
 
 function pixels(img, r) {
   const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);
   const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext("2d", {willReadFrequently: true});
-  g.drawImage(img, 0, 0, w, h);
-  const data = g.getImageData(0, 0, w, h).data;
+  if (!scratch) {
+    const canvas = document.createElement("canvas");
+    scratch = canvas.getContext("2d", {willReadFrequently: true});
+  }
+  scratch.canvas.width = w;
+  scratch.canvas.height = h;
+  scratch.drawImage(img, 0, 0, w, h);
+  let data;
+  try {
+    data = scratch.getImageData(0, 0, w, h).data;
+  } catch (e) {
+    scratch = null;
+    throw e;
+  }
   const white = whiteRing(data, w, h);
-  // [luminance, chroma] of each opaque pixel
-  const px = [];
+  // the luminance and chroma of each opaque pixel, sorted by luminance
+  // (stable: the order of the pixels kept for equal values)
+  const ys = new Float64Array(w * h), cs = new Float64Array(w * h);
+  let n = 0;
   for (let i = 0; i < data.length; i += 4)
     if (data[i + 3] >= CLEAR * 255) {
-      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-      px.push([rgbLuminance(linear(r / 255), linear(g / 255), linear(b / 255)),
-        (Math.max(r, g, b) - Math.min(r, g, b)) / 255]);
+      const red = data[i], green = data[i + 1], blue = data[i + 2];
+      ys[n] = rgbLuminance(LEVELS[red], LEVELS[green], LEVELS[blue]);
+      cs[n++] = (Math.max(red, green, blue) - Math.min(red, green, blue)) / 255;
     }
-  if (!px.length)
+  if (!n)
     return null;
-  const steps = quantiles(px.sort((a, b) => a[0] - b[0]));
-  return {clear: 1 - px.length / (w * h), inks: steps.map(([y]) => y), tints: steps.map(([, c]) => c), white,
+  const order = Array.from({length: n}, (_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  const steps = quantiles(order);
+  return {clear: 1 - n / (w * h), inks: steps.map((i) => ys[i]), tints: steps.map((i) => cs[i]), white,
     far: false};
 }
 
@@ -6213,109 +6592,252 @@ function quantiles(ys) {
 // listener for the document (load does not bubble, it is caught on its
 // way down), nothing watched per picture.
 function loaded(e) {
+  dirty();
   if (off === false && e.target.localName === "img")
     ink();
   else if (sheetNode(e.target))
     recoloured();
 }
 
-// Menus shown on hover: the floating layers looked for again, once per
-// INK_MS at most.
-let floatFrame = 0, floatsAt = -Infinity;
+// The passes run at most once per gap, the last request always served:
+// the first request after a quiet time runs in the next frame, the next
+// ones once the gap is over (a timer, then a frame; no frame polling). The
+// gap grows with the time a pass takes (GAP_COST times it, twice that and
+// twice INK_MS with lite): a slow computer spends a third of its time on
+// them at most, not all of it.
+const GAP_COST = 3;
 
-// A menu opening a while after the pointer came (a hover delay, an
-// animation) with no other event: the pass runs again FLOAT_LATE_MS after
-// the last hover (frames, no timer).
+function throttled(state, run) {
+  if (state.frame || state.timer)
+    return;
+  const wait = state.next - performance.now();
+  if (wait <= 0)
+    state.frame = requestAnimationFrame(() => timed(state, run));
+  else
+    state.timer = setTimeout(() => {
+      state.timer = 0;
+      state.frame = requestAnimationFrame(() => timed(state, run));
+    }, wait);
+}
+
+function timed(state, run) {
+  state.frame = 0;
+  const start = performance.now();
+  run();
+  const end = performance.now();
+  state.next = end + Math.max(lite ? 2 * INK_MS : INK_MS, (lite ? 2 * GAP_COST : GAP_COST) * (end - start));
+}
+
+// Menus shown on hover: the floating layers looked for again (passFloats),
+// the text judged only when they changed. A menu opening a while after the
+// pointer came (a hover delay, an animation) with no other event: the pass
+// runs again FLOAT_LATE_MS after the last hover, with the ink (a :hover
+// recolour; not with lite unless the layers changed). The pointer moving
+// inside a veiled menu changes nothing. While the pass waits for its gap,
+// a menu just opened by the new target (a positioned child of it or of an
+// ancestor, FLOAT_UP levels at most) is veiled in the next frame.
 const FLOAT_LATE_MS = 500;
-let lateFrame = 0, lateAt = 0;
+const FLOAT_UP = 12;
+const floatState = {frame: 0, timer: 0, next: 0};
+let lateTimer = 0, lastHover = null;
 
-function hovered() {
-  lateAt = performance.now() + FLOAT_LATE_MS;
-  if (off === false && !lateFrame)
-    lateFrame = requestAnimationFrame(function tick(now) {
-      if (now < lateAt) {
-        lateFrame = requestAnimationFrame(tick);
+function hovered(e) {
+  if (off !== false)
+    return;
+  const t = e && e.target;
+  // inside a veiled menu no float pass, but a nested :hover flyout (no
+  // DOM change) still needs its text judged
+  let inside = false;
+  if (t && t.nodeType === Node.ELEMENT_NODE) {
+    if (t === lastHover)
+      return;
+    const was = lastHover && lastHover.isConnected ? lastHover.closest("[" + BAR + "]") : null;
+    lastHover = t;
+    inside = was !== null && floats.has(was) && t.closest("[" + BAR + "]") === was;
+    dirty();
+    if (!inside && floatState.next > performance.now())
+      requestAnimationFrame(() => opened(t));
+  }
+  clearTimeout(lateTimer);
+  lateTimer = setTimeout(() => {
+    lateTimer = 0;
+    if (off === false && (inside || markFloats() || !lite))
+      ink();
+  }, FLOAT_LATE_MS);
+  if (inside)
+    ink();
+  else
+    passFloats();
+}
+
+function opened(t) {
+  if (off !== false || !t.isConnected || !document.body)
+    return;
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  let n = 0;
+  for (let a = t; a && a !== document.body && n < FLOAT_UP; a = up(a), n++)
+    for (const kid of a.children) {
+      if (floats.has(kid) || !/^(absolute|fixed)$/.test(getComputedStyle(kid).position)
+          || !kid.checkVisibility({visibilityProperty: true, opacityProperty: true}))
+        continue;
+      const r = kid.getBoundingClientRect();
+      if (r.width * r.height < FLOAT_AREA)
+        continue;
+      const layer = floatOf(kid, w, h);
+      if (layer && !floats.has(layer)) {
+        timed(floatState, floatsPass);
         return;
       }
-      lateFrame = 0;
-      passFloats();
-    });
-  passFloats();
+    }
+}
+
+function floatsPass() {
+  if (markFloats())
+    ink();
 }
 
 function passFloats() {
-  if (off === false && !floatFrame)
-    floatFrame = requestAnimationFrame(function tick(now) {
-      if (now - floatsAt < INK_MS) {
-        floatFrame = requestAnimationFrame(tick);
-        return;
-      }
-      floatFrame = 0;
-      floatsAt = now;
-      markFloats();
-      ink();
-    });
+  if (off === false)
+    throttled(floatState, floatsPass);
 }
+
+const inkState = {frame: 0, timer: 0, next: 0};
 
 function ink() {
-  if (!inkFrame)
-    inkFrame = requestAnimationFrame(function tick(now) {
-      if (now - inkAt < INK_MS) {
-        inkFrame = requestAnimationFrame(tick);
-        return;
-      }
-      inkFrame = 0;
-      inkAt = now;
-      markInk();
-    });
+  throttled(inkState, markInk);
 }
 
-// The layers are looked for again, once per INK_MS at most (each pass runs
+// The layers are looked for again, once per gap at most (each pass runs
 // hit-test grids and style reads, too much for every frame of a long
-// scroll; the last request is still served): when the page
-// scrolls (a header sticks, or turns fixed), is resized, has loaded, ends a
-// transition (a bar fading in), when the size of the document, the body,
-// one of its children or a marked element changes, and when the body gets
-// or loses a child. A single-page app swaps its view once its data is in:
-// after a click, a form sent, a navigation or the page's load, a few more
-// passes, the last SETTLE_MS[SETTLE_MS.length - 1] ms later (animation
-// frames, no timer). They measure the tone again too: an app's text may
-// get its colours only once its components are drawn, after the load
-// (YouTube's dark theme starts as black text), and a view may have
-// another tone. Dark Reader starting gets these passes too, which look
-// for shadow trees it left light (restyle).
-let layerFrame = 0, layersAt = -Infinity;
+// scroll; the last request is still served): when the window or a tall
+// scroller scrolls, or one holding or in a bar (scrolled: a carousel
+// alone wakes nothing), the page is resized or has loaded, a fixed,
+// sticky or marked element ends a transition that moves or shows it (a
+// bar fading in), when the size of the document, the body, one of its
+// children or a marked element changes, and when the body loses a child
+// holding a layer. A single-page app swaps its view once its data is in:
+// after a navigation or the page's load, or a click or a form sent that
+// changes the page (armSettle), a few more passes, the last
+// SETTLE_MS[SETTLE_MS.length - 1] ms later. They measure the tone again
+// too: an app's text may get its colours only once its components are
+// drawn, after the load (YouTube's dark theme starts as black text), and a
+// view may have another tone. Dark Reader starting gets these passes too,
+// which look for shadow trees it left light (restyle).
+const layerState = {frame: 0, timer: 0, next: 0};
+let scrollBars = new WeakMap();
 
 function layers() {
-  if (!layerFrame)
-    layerFrame = requestAnimationFrame(function tick(now) {
-      if (now - layersAt < INK_MS) {
-        layerFrame = requestAnimationFrame(tick);
-        return;
-      }
-      layerFrame = 0;
-      layersAt = now;
+  throttled(layerState, () => {
+    scrollBars = new WeakMap();
+    stackMemo = new Map();
+    // the layers or the page's colours changed: the text is judged again
+    const before = layerKey();
+    try {
       frameSchemes();
       markCanvas();
       markBars();
       markFills();
-      ink();
-    });
+    } finally {
+      stackMemo = null;
+    }
+    if (layerKey() !== before)
+      dirty();
+    ink();
+  });
 }
 
-const layerSizes = new ResizeObserver(layers);
+function layerKey() {
+  return document.querySelectorAll(LAYER_MARKS).length + "|" + [...pageColors].join(",");
+}
+
+function scrollHasBar(t) {
+  if (!scrollBars.has(t))
+    scrollBars.set(t, !!t.querySelector("[" + BAR + "]"));
+  return scrollBars.get(t);
+}
+
+function scrolled(e) {
+  const t = e.target;
+  if (t === document || t === document.documentElement || t === document.body
+      || (t.nodeType === Node.ELEMENT_NODE
+        && (t.clientHeight >= window.innerHeight / 2 || t.closest("[" + BAR + "]") || scrollHasBar(t))))
+    layers();
+}
+
+const MOVES = /^(opacity|transform|translate|scale|rotate|visibility|top|bottom|left|right|inset|height|max-height|width|background|background-color|filter|clip-path)$/;
+
+function transitioned(e) {
+  const t = e.target, root = document.documentElement;
+  if (t === root || t === document.body) {
+    dirty();
+    layers();
+    return;
+  }
+  if (!MOVES.test(e.propertyName) || t.nodeType !== Node.ELEMENT_NODE)
+    return;
+  for (let el = t; el && el !== document.body && el !== root; el = up(el))
+    if (el.hasAttribute(BAR) || el.hasAttribute(CANVAS) || /^(fixed|sticky)$/.test(getComputedStyle(el).position)) {
+      dirty();
+      layers();
+      return;
+    }
+}
+
+// A size report: a target gone from the page is no longer watched (the
+// pass still runs: a removal is how a swapped view is looked at again).
+// A small out-of-flow box with a size (a tooltip, a toast) is no layer,
+// bar or column: only its text is judged (ink).
+const LAYER_MARKS = "[" + CANVAS + "], [" + BAR + "], [" + FILLED + "], [" + UNDER + "]";
+
+function layersFrom(entries) {
+  dirty();
+  for (const e of entries)
+    if (!e.target.isConnected) {
+      layerSizes.unobserve(e.target);
+      observedLayers.delete(e.target);
+    }
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  for (const e of entries) {
+    const el = e.target, box = e.borderBoxSize && e.borderBoxSize[0];
+    const bw = box ? box.inlineSize : e.contentRect.width, bh = box ? box.blockSize : e.contentRect.height;
+    if (el === document.documentElement || el === document.body || el.localName === "canvas"
+        || !el.isConnected || el.matches(LAYER_MARKS) || !(bw > 0 && bh > 0 && bw < 0.5 * w && bh < 0.35 * h)
+        || !/^(fixed|absolute)$/.test(getComputedStyle(el).position)) {
+      layers();
+      return;
+    }
+  }
+  ink();
+}
+
+const layerSizes = new ResizeObserver(layersFrom);
+
+// Each element is observed once: observing it again would report it again
+// (a second pass). Taken off together, once the add-on is off.
+let observedLayers = new WeakSet();
+
+function observeLayer(el) {
+  if (!observedLayers.has(el)) {
+    observedLayers.add(el);
+    layerSizes.observe(el);
+  }
+}
 
 function watchLayers() {
-  if (off !== false || !document.body)
+  if (off !== false) {
+    layerSizes.disconnect();
+    observedLayers = new WeakSet();
+    canvasesWatched = new WeakSet();
     return;
-  layerSizes.disconnect();
-  canvasesWatched = new WeakSet();
-  layerSizes.observe(document.documentElement);
-  layerSizes.observe(document.body);
+  }
+  if (!document.body)
+    return;
+  observeLayer(document.documentElement);
+  observeLayer(document.body);
   for (const el of document.body.children)
-    layerSizes.observe(el);
+    observeLayer(el);
   for (const el of marked("[" + CANVAS + "], [" + BAR + "]"))
-    layerSizes.observe(el);
+    observeLayer(el);
   if (bodyKids.body !== document.body) {
     bodyKids.disconnect();
     bodyKids.body = document.body;
@@ -6323,27 +6845,127 @@ function watchLayers() {
   }
 }
 
-const bodyKids = new MutationObserver(() => {
-  watchLayers();
-  layers();
+// A child added to the body is watched (its size reported, layersFrom); a
+// child removed is no longer, and runs a pass only when it held a layer
+// (a swapped view: what it covered is looked at again).
+const bodyKids = new MutationObserver((records) => {
+  if (off !== false)
+    return;
+  dirty();
+  carryMarks(records);
+  let gone = false;
+  for (const r of records) {
+    for (const n of r.addedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE)
+        observeLayer(n);
+    for (const n of r.removedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        layerSizes.unobserve(n);
+        observedLayers.delete(n);
+        gone ||= n.matches(LAYER_MARKS) || !!n.querySelector(LAYER_MARKS);
+      }
+  }
+  if (gone)
+    layers();
 });
 
+// A single-page app swaps a view for a new one (same element, new text):
+// the new one keeps the glass and the veils of the one it replaces (same
+// tag, id and class) until the next pass judges it, instead of showing
+// opaque for a frame or more. Observers run before the next paint. Only
+// when a removed subtree held a mark; CARRY_SCAN added elements at most.
+// One to one: a key needs an id or a class, a key held by two removed
+// elements is not carried, and each key goes to one added element (a
+// bare <div> would mark every bare <div> of the new view).
+// INK is not carried: it needs its colour read (inkFrom).
+const CARRIED = "[" + CANVAS + "], [" + BAR + "], [" + BLOCK + "], [" + FILLED + "]";
+const CARRY_SCAN = 200;
+
+function carryKey(el) {
+  const cls = (el.getAttribute("class") || "").trim();
+  return el.id || cls ? el.localName + "#" + el.id + "." + cls : "";
+}
+
+function carryMarks(records) {
+  let old = null;
+  for (const r of records)
+    for (const n of r.removedNodes)
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        const found = n.querySelectorAll(CARRIED);
+        if (!found.length && !n.matches(CARRIED))
+          continue;
+        old = old || new Map();
+        for (const el of n.matches(CARRIED) ? [n, ...found] : found) {
+          const key = carryKey(el);
+          if (!key)
+            continue;
+          if (old.has(key))
+            old.set(key, null);  // two removed: which one is not known
+          else
+            old.set(key, {canvas: el.getAttribute(CANVAS), filled: el.getAttribute(FILLED), bar: el.hasAttribute(BAR),
+              block: el.getAttribute(BLOCK), bars: barColors.get(el), layer: layerColors.get(el)});
+        }
+      }
+  if (!old)
+    return;
+  dirty();
+  if (![...old.values()].some(Boolean))
+    return;
+  let left = CARRY_SCAN;
+  for (const r of records)
+    for (const n of r.addedNodes) {
+      if (n.nodeType !== Node.ELEMENT_NODE || !n.isConnected)
+        continue;
+      const walker = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT);
+      for (let el = n; el && left > 0; el = walker.nextNode(), left--) {
+        const key = carryKey(el), was = key && old.get(key);
+        if (!was || el.matches(CARRIED))
+          continue;
+        old.delete(key);
+        if (was.canvas !== null) {
+          el.setAttribute(CANVAS, was.canvas);
+          if (was.layer !== undefined)
+            layerColors.set(el, was.layer);
+        }
+        if (was.filled !== null)
+          el.setAttribute(FILLED, was.filled);
+        if (was.block !== null)
+          el.setAttribute(BLOCK, was.block);
+        if (was.bar) {
+          mark(el, BAR);
+          if (was.bars)
+            barColors.set(el, was.bars);
+        }
+      }
+    }
+}
+
 const SETTLE_MS = [100, 500, 1500, 3000];
-let settleStart = 0, settleStep = 0, settleFrame = 0;
+let settleStart = 0, settleStep = 0, settleFrame = 0, settleTimer = 0;
 
 function settle() {
   if (off !== false)
     return;
   settleStart = performance.now();
   settleStep = 0;
-  if (!settleFrame)
+  settleNext();
+}
+
+// the next step: a timer to its time, then a frame
+function settleNext() {
+  if (settleFrame || settleTimer)
+    return;
+  settleTimer = setTimeout(() => {
+    settleTimer = 0;
     settleFrame = requestAnimationFrame(settleTick);
+  }, Math.max(0, settleStart + SETTLE_MS[settleStep] - performance.now()));
 }
 
 function settleTick(now) {
   settleFrame = 0;
   if (now - settleStart >= SETTLE_MS[settleStep]) {
     settleStep++;
+    dirty();
     if (!darkened) {
       measure();
       darken();
@@ -6351,16 +6973,94 @@ function settleTick(now) {
     } else {
       restyle();
     }
-    markCanvas();
-    markBars();
-    markFills();
-    ink();
+    layers();
   }
-  if (settleStep < SETTLE_MS.length && !settleFrame)
-    settleFrame = requestAnimationFrame(settleTick);
+  if (settleStep < SETTLE_MS.length)
+    settleNext();
 }
 
-function apply(domains, dark, themes) {
+// A click or a form sent settles the page only once it changes the body
+// (a child, a class, a style, a panel shown): a click that changes nothing
+// runs no pass. Watched until the last step's time. A click on a form
+// control or its label settles at once: a checkbox or a <details> may
+// show a menu by CSS alone (:checked, [open] is seen), no change watched.
+const SETTLE_ATTRS = ["class", "style", "hidden", "open", "aria-hidden", "aria-expanded"];
+const SETTLE_NOW = "label, input, select, summary";
+let settleWatch = null, settleWait = 0;
+
+function armSettle(e) {
+  if (off !== false || !document.body)
+    return;
+  const t = e && e.target;
+  // a click in a shadow tree: its changes are not seen by the observer
+  const shadow = e && e.composedPath && (e.composedPath()[0] || t);
+  if (t && t.nodeType === Node.ELEMENT_NODE && t.closest(SETTLE_NOW)
+      || shadow && shadow.getRootNode && shadow.getRootNode() !== document) {
+    disarmSettle();
+    settle();
+    return;
+  }
+  if (settleWatch)
+    return;
+  settleWatch = new MutationObserver(() => {
+    disarmSettle();
+    settle();
+  });
+  settleWatch.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: SETTLE_ATTRS});
+  settleWait = setTimeout(disarmSettle, SETTLE_MS[SETTLE_MS.length - 1]);
+}
+
+function disarmSettle() {
+  if (settleWatch)
+    settleWatch.disconnect();
+  settleWatch = null;
+  clearTimeout(settleWait);
+}
+
+// lite: weak hardware (the plugin's lite setting), passes spaced further
+// apart. appliedKey: the inputs of the last apply; the same ones again (a
+// sync that changed nothing, a page back from the back/forward cache)
+// change nothing and run no pass.
+let lite = false, appliedKey = null;
+
+function asleep() {
+  if (document.hidden && darkened) {
+    hiddenSkipped = true;
+    return true;
+  }
+  return false;
+}
+
+// A tab shown: what waited runs in the next frame, after Dark Reader's own
+// listener swapped its fallback for the real styles, before the first
+// paint; while the fallback is still there, a frame later (DR_TRIES).
+const DR_TRIES = 3;
+
+function tabShown() {
+  if (document.hidden || !(hiddenSkipped || pendingScheme))
+    return;
+  let tries = 0;
+  requestAnimationFrame(function wake() {
+    if (document.querySelector(".darkreader--fallback") && ++tries < DR_TRIES) {
+      requestAnimationFrame(wake);
+      return;
+    }
+    if (pendingScheme && themeCfg && typeof themeRun === "function")
+      themeRun(themeCfg, false);
+    hiddenSkipped = pendingScheme = false;
+    dirty();
+    update();
+    timed(inkState, markInk);
+  });
+}
+
+function apply(domains, dark, themes, liteFlag) {
+  const key = JSON.stringify([Array.isArray(domains) ? domains : null, dark === true, themes && themes.rev || "", liteFlag === true]);
+  if (key === appliedKey)
+    return;
+  appliedKey = key;
+  lite = liteFlag === true;
+  dirty();
   helperDark = dark === true;
   off = Array.isArray(domains) && hostExcluded(location.hostname.toLowerCase().replace(/\.$/, ""), domains);
   themeCfg = {dark: helperDark, excluded: Array.isArray(domains) ? domains : [], themes: themes || {}};
@@ -6380,9 +7080,11 @@ function apply(domains, dark, themes) {
 // of turning on the live styles of a site excluded at sync. darken is
 // stored with it (no darken stored: an older add-on's list, false).
 function load() {
-  browser.storage.local.get(["excluded", "darken", "themes"]).then((s) => {
+  browser.storage.local.get(["excluded", "darken", "themes", "lite", "verdicts"]).then((s) => {
+    const v = s.verdicts && s.verdicts[location.hostname];
+    verdict = v && typeof v.at === "number" && Date.now() - v.at < VERDICT_MS ? v : null;
     if (!fromMessage && Array.isArray(s.excluded))
-      apply(s.excluded, s.darken, s.themes);
+      apply(s.excluded, s.darken, s.themes, s.lite);
   }, () => {});
 }
 
@@ -6395,14 +7097,42 @@ function load() {
 // style is not a theme switch: pages rewrite it on scroll or pointer
 // moves (CSS variables), and measuring forces a style flush.
 let watched = null;
-const observer = new MutationObserver((records) => {
-  watch();
-  if (records.some((r) => r.type === "childList"
-      || (r.attributeName !== "style" && !r.attributeName.startsWith(OWN)))) {
+
+// A theme switch measures the tone again in the next frame, then at most
+// once per gap (throttled): a page rewriting a class on every scroll event
+// does not measure on each. A value written again the same, or a bare
+// number becoming another (a scroll counter, data-scroll="120"), is no
+// theme switch, unless the name speaks of a theme (data-dark="1" to "0").
+const retoneState = {frame: 0, timer: 0, next: 0};
+const COUNTER = /^-?\d+(\.\d+)?$/;
+const THEMED = /theme|dark|light|night|mode|scheme/i;
+
+function retone() {
+  throttled(retoneState, () => {
+    dirty();
     measure();
     darken();
-    watchLayers();
+    paint();
     layers();
+  });
+}
+
+function rewritten(r) {
+  const value = r.target.getAttribute(r.attributeName);
+  if (value === r.oldValue)
+    return false;
+  if (!COUNTER.test(value || "") || !COUNTER.test(r.oldValue || ""))
+    return true;
+  return THEMED.test(r.attributeName);
+}
+
+const observer = new MutationObserver((records) => {
+  watch();
+  if (records.some((r) => r.type === "childList")) {
+    watchLayers();
+    retone();
+  } else if (records.some((r) => r.attributeName !== "style" && !r.attributeName.startsWith(OWN) && rewritten(r))) {
+    retone();
   }
   paint();
 });
@@ -6411,7 +7141,7 @@ function watch() {
   const root = document.documentElement;
   if (root && root !== watched) {
     watched = root;
-    observer.observe(root, {attributes: true});
+    observer.observe(root, {attributes: true, attributeOldValue: true});
   }
 }
 
@@ -6424,28 +7154,21 @@ function watch() {
 // Reader's own style elements are not the page's, nor is the inline style
 // of the body (rewritten on scroll); a darkened page stays dark.
 const SHEET_NODES = "style, link[rel~=stylesheet i]";
-let recolouredFrame = 0;
-
 function recoloured() {
-  if (darkened || off === true || recolouredFrame)
+  if (darkened || off === true)
     return;
-  recolouredFrame = requestAnimationFrame(() => {
-    recolouredFrame = 0;
-    measure();
-    darken();
-    paint();
-    layers();
-  });
+  retone();
 }
 
 function sheetNode(node) {
-  return node.nodeType === Node.ELEMENT_NODE && node.matches(SHEET_NODES) && !node.classList.contains("darkreader");
+  return node.nodeType === Node.ELEMENT_NODE && node.matches(SHEET_NODES) && !node.classList.contains("darkreader")
+    && !node.classList.contains("browserglass-hold");
 }
 
 const sheets = new MutationObserver((records) => {
   if (records.some((r) => r.type === "childList"
       ? [...r.addedNodes, ...r.removedNodes].some(sheetNode)
-      : r.attributeName !== "style" && !r.attributeName.startsWith(OWN)))
+      : r.attributeName !== "style" && !r.attributeName.startsWith(OWN) && rewritten(r)))
     recoloured();
 });
 
@@ -6459,7 +7182,7 @@ function watchSheets() {
   if (head)
     sheets.observe(head, {childList: true});
   if (body)
-    sheets.observe(body, {attributes: true});
+    sheets.observe(body, {attributes: true, attributeOldValue: true});
 }
 
 observer.observe(document, {childList: true});
@@ -6468,7 +7191,7 @@ watch();
 browser.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "excluded") {
     fromMessage = true;
-    apply(msg.domains, msg.darken, msg.themes);
+    apply(msg.domains, msg.darken, msg.themes, msg.lite);
   }
 });
 
@@ -6486,6 +7209,7 @@ window.addEventListener("pageshow", (e) => {
 // transition of the text colour of the root or the body (a theme switch
 // that animates).
 document.addEventListener("DOMContentLoaded", update);
+document.addEventListener("visibilitychange", tabShown);
 window.addEventListener("load", () => {
   loadedAt = performance.now();
   // a page whose theme was written early is judged once, a little later
@@ -6494,6 +7218,11 @@ window.addEventListener("load", () => {
 });
 window.addEventListener("load", update);
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (document.hidden) {
+    pendingScheme = true;
+    return;
+  }
+  dirty();
   if (themeCfg && typeof themeRun === "function")
     themeRun(themeCfg, false);
   update();
@@ -6503,15 +7232,30 @@ document.addEventListener("transitionend", (e) => {
       && (e.target === document.body || e.target === document.documentElement))
     update();
 }, {capture: true, passive: true});
-for (const type of ["scroll", "transitionend"])
-  document.addEventListener(type, layers, {capture: true, passive: true});
+document.addEventListener("scroll", scrolled, {capture: true, passive: true});
+document.addEventListener("transitionend", transitioned, {capture: true, passive: true});
 document.addEventListener("load", loaded, {capture: true, passive: true});
 for (const type of ["pointerover", "focusin"])
   document.addEventListener(type, hovered, {capture: true, passive: true});
-for (const type of ["scrollend", "resize", "load"])
-  window.addEventListener(type, layers, {passive: true});
+for (const type of ["resize", "load"])
+  window.addEventListener(type, () => {
+    dirty();
+    layers();
+  }, {passive: true});
+// A scroll at rest judges all the text again: SCROLL_REST_MS after the last
+// scrollend (a scroll by steps, keys or a script, ends after each step).
+const SCROLL_REST_MS = 150;
+let scrollRest = 0;
+window.addEventListener("scrollend", () => {
+  clearTimeout(scrollRest);
+  scrollRest = setTimeout(() => {
+    scrollRest = 0;
+    dirty();
+    layers();
+  }, SCROLL_REST_MS);
+}, {passive: true});
 for (const type of ["click", "submit"])
-  document.addEventListener(type, settle, {capture: true, passive: true});
+  document.addEventListener(type, armSettle, {capture: true, passive: true});
 for (const type of ["popstate", "hashchange", "load"])
   window.addEventListener(type, settle, {passive: true});
 

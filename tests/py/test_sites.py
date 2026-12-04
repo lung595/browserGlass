@@ -39,6 +39,8 @@ Documented differences with v0 (normalised away by v0_normalize()):
      (a photo behind a <section>) stay, background colours still go.
   10. A host may end with a final dot ("example.org." is the same site):
       every host end accepts an optional "\\.".
+  11. The transitions that fade only backgrounds, borders and shadows are
+      dropped (bg._drop_bg_fades): they flashed the page on every tone change.
 
 Exclusions keep "www." as entered, like v0: "www.x" refuses www.x and its
 subdomains, not x (the parity golden uses such an exclusion).
@@ -62,13 +64,31 @@ DATA = REPO / "data"
 FIXTURE = FIXTURES / "sites"
 V0_GOLDEN = GOLDEN / "v0-sites-build.css.gz"
 V0_EXCLUSIONS = "example.org,www.my-site.net"
-BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document regexp\("(?P<rx>[^"]*)"\) \{\n')
+BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document (?:regexp\("(?P<rx>[^"]*)"\)'
+                   r'|domain\("(?P<dom>[^"]*)"\), domain\("(?P=dom)\."\)) \{\n')
+
+
+def domain_rx(domain):
+    """A regexp matching the URLs domain("D"), domain("D.") does: the host D
+    or a subdomain, with or without the final dot, any scheme."""
+    return r"[a-z][a-z0-9+.-]*://(?:[^/]*\.)?%s\.?(?:[:/].*)?" % domain.replace(".", "\\.")
 
 
 def blocks(css):
-    """[(comment, compiled pattern)] of the @-moz-document regexp() blocks."""
-    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx"))))
+    """[(comment, compiled pattern)] of the @-moz-document regexp() and
+    domain() blocks."""
+    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx")) if m.group("rx") is not None
+                                            else domain_rx(m.group("dom"))))
             for m in BLOCK.finditer(css)]
+
+
+def as_regexp(css, excluded=()):
+    """`css` with each domain() block written as the regexp() block it
+    replaces (the same matches with https?)."""
+    look = bg.exclusion_lookahead([bg.normalize_domain(e) for e in excluded])
+    return re.sub(r'domain\("([^"]*)"\), domain\("\1\."\)',
+                  lambda m: 'regexp("https?://%s(?:[^/]*\\\\.)?%s\\\\.?(?:[:/].*)?")'
+                  % (look, bg.css_rx_escape(m.group(1))), css)
 
 
 def matching(css, url):
@@ -142,6 +162,8 @@ def v0_normalize(css):
             head, sep, rest = part.partition("\n")
             parts[i] = head + sep + bg._GENERIC_NO_BACKGROUND.sub("", rest)
     css = "\n\n/* ".join(parts)
+    # v1 drops the background-only transitions (bg._drop_bg_fades).
+    css = bg._drop_bg_fades(css)
     # v1 gates every style on the colour scheme (bg._scheme_gated).
     pieces = []
     for piece in css.split("\n\n/* "):
@@ -351,6 +373,56 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("background: none", generic)
         self.assertIn("background: none !important;", css[:css.index(bg.SITES_GENERIC_COMMENT)])
 
+    def test_domain_blocks(self):
+        # a plain dedicated style is matched by domain() (cheaper than a
+        # regexp on every document), final dot included; a regexp stays
+        # wherever domain() would match more than the style may
+        rule = {"glass": "body { color: red; }"}
+        sites = bg.Sites({"x.test.css": rule, "y.test.css": rule, "gist.y.test.css": rule,
+                          "-goo.test.css": rule, "m.test.css": rule}, {"m.test.css": ["mapped.test"]})
+
+        def head(css, comment):
+            return css[css.index("/* %s */\n" % comment):].split("\n")[1]
+
+        css = bg.sites_build_css(sites)
+        self.assertEqual(head(css, "x.test.css"), '@-moz-document domain("x.test"), domain("x.test.") {')
+        self.assertEqual(head(css, "gist.y.test.css"),
+                         '@-moz-document domain("gist.y.test"), domain("gist.y.test.") {')
+        # a deeper dedicated style (gist.y.test under y.test), a dash style,
+        # a mapping: regexp
+        for comment in ("y.test.css", "-goo.test.css", "m.test.css (mapping)"):
+            self.assertTrue(head(css, comment).startswith('@-moz-document regexp("'), comment)
+        # an excluded subdomain under it, or the domain itself excluded: regexp
+        for excluded in (["sub.x.test"], ["x.test"], ["www.x.test"]):
+            css = bg.sites_build_css(sites, excluded)
+            self.assertTrue(head(css, "x.test.css").startswith(
+                '@-moz-document regexp("https?://%s' % bg.exclusion_lookahead(excluded)), excluded)
+        css = bg.sites_build_css(sites, ["other.test"])
+        self.assertEqual(head(css, "x.test.css"), '@-moz-document domain("x.test"), domain("x.test.") {')
+        self.assertEqual(matching(css, "https://sub.x.test./a"), ["x.test.css"])
+        self.assertEqual(matching(css, "https://notx.test/"), ["Other sites: generic style (example.com.css)"]
+                         if bg.SITES_GENERIC_KEY in sites.styles else [])
+
+    def test_background_fades_dropped(self):
+        # background-only fades go (they flash the page on every tone
+        # change); a transition with anything else is part of the look
+        fade = ("transition: background-color 0.5s ease-in-out, background 0.5s ease-in-out, "
+                "border 0.5s ease-in-out, box-shadow 0.5s ease-in-out !important;")
+        keep_all = "transition: all 0.3s ease-in-out !important;"
+        keep_ease = "transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important;"
+        rule = "header {\n  %s\n  %s\n}\nnav { %s }" % (fade, keep_all, keep_ease)
+        sites = bg.Sites({"example.com.css": {"transparency": rule}, "a.test.css": {"glass": rule}}, {})
+        css = bg.sites_build_css(sites)
+        self.assertNotIn("box-shadow 0.5s", css)
+        self.assertIn(keep_all, css)
+        self.assertIn(keep_ease, css)
+        self.assertEqual(bg._drop_bg_fades("a { color: red; transition: background-color .2s }"),
+                         "a { color: red; }")
+        self.assertEqual(bg._drop_bg_fades("a { -moz-transition: background 1s; transition-delay: 1s }"),
+                         "a { -moz-transition: background 1s; transition-delay: 1s }")
+        self.assertEqual(bg._drop_bg_fades("a { transition: background 1s, }"),
+                         "a { transition: background 1s, }")
+
     def test_empty(self):
         self.assertEqual(bg.sites_build_css(bg.Sites({}, {})), "")
         sites = bg.Sites({"example.com.css": {"glass": "a { b: c }"}}, {})
@@ -512,14 +584,14 @@ class V0ParityTest(unittest.TestCase):
             sites.mapping)
 
     def test_with_exclusions(self):
-        v1 = bg.sites_build_css(self.sites, V0_EXCLUSIONS.split(","))
+        v1 = as_regexp(bg.sites_build_css(self.sites, V0_EXCLUSIONS.split(",")), V0_EXCLUSIONS.split(","))
         self.assertEqual(v0_normalize(self.v0).splitlines(), sort_alternatives(v1).splitlines())
 
     def test_without_exclusions(self):
         # v0 without exclusions = the same output minus its exclusion lookahead.
         lookahead = sort_alternatives(bg.exclusion_lookahead(V0_EXCLUSIONS.split(",")))
         expected = v0_normalize(self.v0).replace(lookahead, "")
-        v1 = bg.sites_build_css(self.sites)
+        v1 = as_regexp(bg.sites_build_css(self.sites))
         self.assertEqual(expected.splitlines(), sort_alternatives(v1).splitlines())
 
     def test_block_count(self):

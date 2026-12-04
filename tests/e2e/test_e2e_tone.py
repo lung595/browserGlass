@@ -72,6 +72,7 @@ declared) and dark.test (light text on a dark background). Checked:
 
 import os
 import sys
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,6 +110,12 @@ DARK_PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>
 html{background:rgb(18,18,18)} body{color:rgb(235,235,235);margin:0}
 </style></head><body><p>Readable text</p></body></html>"""
+# A light page with enough text to settle the tone, switching to its own
+# dark theme by a body class no marker list knows (body.nightmode).
+BODY_NIGHT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+body{background:rgb(250,250,250);color:rgb(20,20,20);margin:0}
+body.nightmode{background:rgb(18,18,18);color:rgb(235,235,235)}
+</style></head><body>""" + "<p>%s</p>" % ("Lots of readable body text here. " * 30) * 3 + """</body></html>"""
 SITE_CSS = "html, body { background: transparent !important; }\n"
 WHITE_CSS = SITE_CSS + "body { color: #fff !important; }\n"
 GENERIC_CSS = "section { background: transparent !important; }\n"
@@ -582,6 +589,63 @@ class ToneE2E(unittest.TestCase):
                     b.js(RUN_CONTENT, self.content_js)
                     with self.subTest(page=path, dark=dark):
                         self.tone_is(b, "light")
+
+    def test_body_night(self):
+        """Under a light theme, once the tone settled on a light page, a body
+        class switching the page to its own dark theme (body.nightmode) gives
+        the dark tone: its light text is not left on light glass."""
+        routes = {"/b.html": ("text/html; charset=utf-8", BODY_NIGHT_PAGE.encode("utf-8"))}
+        for name, binary in browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=self.gated, prefs=browser_prefs(), firefox=binary) as b:
+                set_scheme(b, False)
+                b.navigate(srv.url("/b.html", "light.test"))
+                b.js(RUN_CONTENT, self.content_js)
+                self.tone_is(b, "light")
+                time.sleep(2.5)  # the tone settled: enough text sampled
+                b.js("document.body.classList.add('nightmode');")
+                self.tone_is(b, "dark")
+
+    def test_no_fade(self):
+        """A site style's background fade (my-internet's 0.5 s transition on
+        html, body, header, section) is dropped from the build, and the tone
+        tint snaps in: when the add-on sets the tone on a light page under a
+        dark theme, no background transition runs and html shows the tint
+        at once (it faded from the page's white: a flash on every load)."""
+        fade = ("transition: background-color 0.5s ease-in-out, background 0.5s ease-in-out,"
+                " border 0.5s ease-in-out, box-shadow 0.5s ease-in-out !important;")
+        sites = bg.Sites({bg.SITES_GENERIC_KEY: {"transparency": (
+            "html, body, header, section { background-color: transparent !important; %s }\n" % fade)}}, {})
+        values = bg.settings_from_json("{}")
+        values.update(liveControl=True)
+        css = bg._render_content(values, 0.8, sites, False, None, [])
+        self.assertNotIn("box-shadow 0.5s", css)
+        page = LIGHT_PAGE.replace("<p>Readable text</p>", (
+            "<header style=\"background:rgb(250,250,250)\">Head</header>"
+            "<section style=\"background:rgb(250,250,250)\"><p>Readable text</p></section>"))
+        watch = ("const root = document.documentElement; window.seen = null;"
+                 "new MutationObserver(() => {"
+                 "  if (window.seen || !root.hasAttribute(arguments[0])) return;"
+                 "  const fades = () => document.getAnimations().filter(a => a instanceof CSSTransition"
+                 "    && /^background/.test(a.transitionProperty)).map(a => a.effect.target.localName);"
+                 "  const now = {bg: getComputedStyle(root).backgroundColor, fades: fades()};"
+                 "  requestAnimationFrame(() => { window.seen = {now: now,"
+                 "    frame: {bg: getComputedStyle(root).backgroundColor, fades: fades()}}; });"
+                 "}).observe(root, {attributes: true});")
+        routes = {"/p.html": ("text/html; charset=utf-8", page.encode("utf-8"))}
+        for name, binary in browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=css, prefs=browser_prefs(), firefox=binary) as b:
+                set_scheme(b, True)
+                b.navigate(srv.url("/p.html", "plain.test"))
+                self.assertEqual(colors(b)[1], LIGHT_BG)
+                b.js(watch, TONE)
+                b.js(RUN_CONTENT, self.content_js)
+                self.tone_is(b, "light")
+                self.assertTrue(b.wait_for("return window.seen !== null;"))
+                seen = b.js("return window.seen;")
+                for when in ("now", "frame"):
+                    self.assertEqual(seen[when], {"bg": self.tint["light"], "fades": []}, when)
 
 
 if __name__ == "__main__":

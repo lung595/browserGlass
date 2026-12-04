@@ -125,6 +125,8 @@ class FullUninstallTest(UninstallCase):
         self.fh.write(PROFILE + "/prefs.js", prefs_text({
             PREF_SCHEME: "0", PREF_TRANSPARENT: "true", PREF_STYLESHEETS: "true",
             "browser.startup.page": "3"}))
+        # and the native host cached its bytecode
+        self.fh.write(".cache/dms/browserGlass-pyc/opt/browserglass.cpython-313.pyc", "x")
         out = self.uninstall()
         self.assertEqual(out["removed"], [self.pid()])
         self.assertEqual(out["restored"], [self.pid()])

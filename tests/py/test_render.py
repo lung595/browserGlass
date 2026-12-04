@@ -314,6 +314,14 @@ class RulesTest(unittest.TestCase):
         none = bg.niri_kdl(False)
         self.assertTrue(none.startswith(bg.V1_NIRI_HEADER + "\n"))
         self.assertNotIn("window-rule", none)
+        self.assertNotIn("xray", text)
+
+    def test_chrome_fullscreen_opaque_last(self):
+        rule = ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n  background: #000 !important;\n}\n"
+        for private in (True, False):
+            self.assertTrue(bg.chrome_css(settings(privateGlass=private, lite=True), 0.85, SURFACES).endswith(rule), private)
+        # without lite a fullscreen video keeps the glass behind it
+        self.assertNotIn("inDOMFullscreen", bg.chrome_css(settings(), 0.85, SURFACES))
 
     def test_outputs_are_ascii(self):
         for label, combo in matrix(CONTENT_DIMS)[:8]:
@@ -330,8 +338,14 @@ class OpacityStateTest(unittest.TestCase):
                          (0.6, "override"))
         self.assertEqual(bg.effective_opacity(settings(opacityOverride=True), 0.8, forced=0.3),
                          (0.3, "forced"))
-        self.assertEqual(bg.effective_opacity(settings(), 7), (1.0, "dms"))
-        self.assertEqual(bg.effective_opacity(settings(), float("nan")), (1.0, "dms"))
+        # DMS windows opaque (or an unusable value, read as 1): the plugin's own opacity
+        self.assertEqual(bg.effective_opacity(settings(opacity=0.7), 1.0), (0.7, "default"))
+        self.assertEqual(bg.effective_opacity(settings(opacity=0.7), 0.9), (0.9, "dms"))
+        self.assertEqual(bg.effective_opacity(settings(), 7), (0.85, "default"))
+        self.assertEqual(bg.effective_opacity(settings(), float("nan")), (0.85, "default"))
+        # The glass is off as opaque only when the user asks for 100%
+        self.assertEqual(bg.effective_opacity(settings(opacityOverride=True, opacity=1), 1.0),
+                         (1.0, "override"))
 
     def test_glass_state_precedence(self):
         self.assertEqual(bg.glass_state(settings(glassEnabled=False, blur=False), 1.0, off=True),

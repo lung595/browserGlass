@@ -14,17 +14,21 @@
 //                           sync's "glass" until a status arrives)
 //   restartNeeded  bool     a running browser must restart to show the
 //                           current files (status.restart_needed); while it
-//                           is true the daemon polls `status --json` every
-//                           POLL_INTERVAL_MS
+//                           is true the daemon reads `status --json` when
+//                           the niri window processes change (after
+//                           WINDOW_SETTLE_MS) and every POLL_INTERVAL_MS as
+//                           a fallback
 //   status         object   the last `status --json` document (contract
 //                           spec "status"), null before the first one
 //   lastSync       object   the last successful `sync` line (contract spec
 //                           "sync"), null before the first one
-//   sites          array    `sites --json` ([{name, domains}]), loaded once
-//                           at start; null until loaded
+//   sites          array    `sites --json` ([{name, domains}]), loaded when
+//                           the settings page opens; null until loaded
 //   lastError      string   the last error ("" when the last sync and status
 //                           succeeded)
 //   syncing        bool     a sync is scheduled or running
+//   liteActive     bool     lite mode is on (liteActive() of the lite
+//                           setting and the hardware probe)
 // Daemon functions (PluginService.pluginDaemonInstances["browserGlass"],
 // also reachable with `dms ipc call browserGlass ...`):
 //   requestSync(reason)  refreshStatus()  loadSites()  toggleGlass()
@@ -46,6 +50,8 @@
 //   newTabGlass, readerOpaque, privateGlass   bool, defaults true
 //   liveControl      bool, default false (companion add-on, live exclusions)
 //   darkPages        bool, default true (companion add-on darkens light pages)
+//   lite             "auto" | "on" | "off", default "auto" -> lite bool
+//                    (auto: weakHardware()), last key
 //   blur <- SettingsData.blurEnabled, isLight <- SessionData.isLightMode
 
 var PLUGIN_ID = "browserGlass";
@@ -55,6 +61,18 @@ var PLUGIN_ID = "browserGlass";
 // at 128 KiB and the script is larger).
 var STDIN_BOOTSTRAP = "import sys; exec(compile(sys.stdin.read(), 'browserglass', 'exec'))";
 
+// Runs browserglass.py (the path after -c) as an imported module, so
+// python3 keeps its bytecode (-X pycache_prefix) instead of compiling the
+// script on every call. spec_from_file_location loads that exact file:
+// sys.path stays as -I leaves it, so no file beside the script can shadow a
+// standard module. main() reads the command from sys.argv once the path is
+// popped.
+var IMPORT_BOOTSTRAP = "import sys, importlib.util as u; s = u.spec_from_file_location('browserglass', sys.argv.pop(1)); m = u.module_from_spec(s); s.loader.exec_module(m); sys.exit(m.main())";
+// The bytecode folder, relative to $XDG_CACHE_HOME: the native host's too
+// (browserglass.py PYC_CACHE_REL), removed by uninstall; beside the v0
+// cache folder dms/browserGlass, which a sync clears
+var PYCACHE_REL = "dms/browserGlass-pyc";
+
 // browserglass.py EXIT_KEPT: `uninstall --if-gone` found plugin.json back
 // after its grace period (an update or a reinstall) and did nothing.
 var EXIT_KEPT = 3;
@@ -62,7 +80,11 @@ var EXIT_KEPT = 3;
 var SYNC_DEBOUNCE_MS = 800;
 // syncToasts()'s restart toast text (isRestartToast())
 var RESTART_TEXT = "Restart your browser to apply Browser Glass";
-var POLL_INTERVAL_MS = 10000;
+// The fallback restart poll: a browser can restart without the set of
+// window processes changing (session restore)
+var POLL_INTERVAL_MS = 60000;
+// The settle time after the window processes change before a status read
+var WINDOW_SETTLE_MS = 1000;
 var BUSY_RETRY_MS = 2000;
 var MAX_BUSY_RETRIES = 3;
 // Failed status reads in a row before the restart poll stops
@@ -89,8 +111,12 @@ var DEFAULTS = {
     "readerOpaque": true,
     "privateGlass": true,
     "liveControl": false,
-    "darkPages": true
+    "darkPages": true,
+    "lite": "auto"
 };
+var LITE_MODES = ["auto", "on", "off"];
+// Auto lite mode at this many logical CPUs or fewer
+var LITE_MAX_CPUS = 4;
 var SITE_THEMES = ["follow", "dark", "light", "none"];
 var BOOL_KEYS = ["glassEnabled", "opacityOverride", "pagesTransparent", "genericStyle",
     "newTabGlass", "readerOpaque", "privateGlass", "liveControl", "darkPages"];
@@ -143,7 +169,8 @@ function _items(list, field) {
 
 // The --settings object for `sync` (contract spec "settings"), every key
 // present. pluginData may be null or partial.
-function buildSettings(pluginData, blurEnabled, isLightMode) {
+// hardwareWeak: weakHardware()'s answer, for the "auto" lite mode.
+function buildSettings(pluginData, blurEnabled, isLightMode, hardwareWeak) {
     var d = pluginData || {};
     var s = {
         "blur": blurEnabled !== false,
@@ -158,18 +185,51 @@ function buildSettings(pluginData, blurEnabled, isLightMode) {
     s.siteTheme = SITE_THEMES.indexOf(theme) >= 0 ? theme : DEFAULTS.siteTheme;
     s.excluded = _items(d.excludedSites, "domain");
     s.disabledStyles = _items(d.disabledStyles, "name");
+    s.lite = liteActive(d.lite, hardwareWeak);
     // Key order of the contract (stable JSON text, comparable between syncs)
     var ordered = {};
     var order = ["blur", "isLight", "glassEnabled", "opacityOverride", "opacity", "siteTheme",
         "pagesTransparent", "genericStyle", "excluded", "disabledStyles", "newTabGlass",
-        "readerOpaque", "privateGlass", "liveControl", "darkPages"];
+        "readerOpaque", "privateGlass", "liveControl", "darkPages", "lite"];
     for (var j = 0; j < order.length; j++)
         ordered[order[j]] = s[order[j]];
     return ordered;
 }
 
-function settingsJson(pluginData, blurEnabled, isLightMode) {
-    return JSON.stringify(buildSettings(pluginData, blurEnabled, isLightMode));
+function settingsJson(pluginData, blurEnabled, isLightMode, hardwareWeak) {
+    return JSON.stringify(buildSettings(pluginData, blurEnabled, isLightMode, hardwareWeak));
+}
+
+// Whether lite mode is on: "on" and "off" say it, "auto" (or anything
+// else) follows weak (weakHardware())
+function liteActive(mode, weak) {
+    var m = typeof mode === "string" ? mode.trim().toLowerCase() : "";
+    if (LITE_MODES.indexOf(m) < 0)
+        m = DEFAULTS.lite;
+    if (m === "on")
+        return true;
+    if (m === "off")
+        return false;
+    return weak === true;
+}
+
+// The daemon's hardware probe: line 1 the logical CPU count, line 2 the
+// number of /dev/dri/renderD* nodes. {cpus, renderNodes}: 0 cpus or null
+// nodes when a line cannot be read (the exit code says nothing: grep -c
+// exits 1 on a count of 0)
+function parseHardware(stdout) {
+    var lines = String(stdout || "").split("\n");
+    var cpus = /^\s*\d+\s*$/.test(lines[0] || "") ? parseInt(lines[0], 10) : 0;
+    var nodes = /^\s*\d+\s*$/.test(lines[1] || "") ? parseInt(lines[1], 10) : null;
+    return {"cpus": cpus, "renderNodes": nodes};
+}
+
+// Weak hardware for the "auto" lite mode: software rendering asked for in
+// the environment, LITE_MAX_CPUS logical CPUs or fewer, or no GPU render node.
+// shortcut: no render node or software env only, a blocklisted GPU on a fast CPU is not detected; upgrade if the backend reports software WR
+function weakHardware(hw, softwareEnv) {
+    var h = hw || {};
+    return softwareEnv === true || (h.cpus > 0 && h.cpus <= LITE_MAX_CPUS) || h.renderNodes === 0;
 }
 
 function _dir(pluginDir) {
@@ -198,37 +258,77 @@ function settingsFilePath(runtimeDir) {
     return dir.charAt(0) === "/" ? dir + "/" + SETTINGS_FILE_NAME : "";
 }
 
+// Where python3 keeps the script's bytecode: in $XDG_CACHE_HOME when
+// absolute, else in ~/.cache, as browserglass.py xdg_dir() reads them; ""
+// without an absolute home (the script then runs without a cache)
+function pycachePath(xdgCacheHome, home) {
+    var dir = String(xdgCacheHome || "");
+    if (dir.charAt(0) !== "/") {
+        dir = String(home || "");
+        if (dir.charAt(0) !== "/")
+            return "";
+        dir = dir.replace(/\/+$/, "") + "/.cache";
+    }
+    return dir.replace(/\/+$/, "") + "/" + PYCACHE_REL;
+}
+
+// What a sync reads of dms-colors.json (browserglass.py dms_colors(): the
+// surface of each mode, never the file's "mode" key), as one string: a
+// rewrite that keeps it needs no sync. Keep in step with dms_colors()
+function colorsKey(text) {
+    var doc = null;
+    try {
+        doc = JSON.parse(String(text || "").replace(/^\ufeff/, ""));
+    } catch (e) {}
+    var colors = doc && typeof doc === "object" ? doc.colors : null;
+    var surface = function (mode) {
+        var p = colors && typeof colors === "object" ? colors[mode] : null;
+        return p && typeof p === "object" && typeof p.surface === "string" ? p.surface : null;
+    };
+    return JSON.stringify([surface("dark"), surface("light")]);
+}
+
+// The python3 command that runs browserglass.py: through IMPORT_BOOTSTRAP
+// with a bytecode folder, else as a script
+function _python(pluginDir, cacheDir) {
+    if (cacheDir)
+        return ["python3", "-I", "-X", "pycache_prefix=" + cacheDir, "-c", IMPORT_BOOTSTRAP, scriptPath(pluginDir)];
+    return ["python3", "-I", scriptPath(pluginDir)];
+}
+
 // --settings-file FILE (settingsFilePath()), or --settings with the JSON
 // when there is no file. --if-plugin: the script refuses ("plugin_gone:")
 // when plugin.json is gone or plugin_settings.json has the plugin disabled,
 // so a sync started just before the folder was deleted, or the plugin
 // disabled, writes nothing back after the uninstall. --plugin-dir: where
 // the companion add-on and the native host wrapper come from (live control).
-function syncArgv(pluginDir, settingsText, settingsFile) {
+// cacheDir (pycachePath()), last in every runtime command: see _python().
+function syncArgv(pluginDir, settingsText, settingsFile, cacheDir) {
     var input = settingsFile ? ["--settings-file", settingsFile] : ["--settings", settingsText];
-    return ["python3", "-I", scriptPath(pluginDir), "sync", "--data", dataDir(pluginDir)].concat(input,
+    return _python(pluginDir, cacheDir).concat(["sync", "--data", dataDir(pluginDir)], input,
         ["--if-plugin", manifestPath(pluginDir), "--plugin-dir", _dir(pluginDir)]);
 }
 // The site a niri window shows (w: {id, pid, app_id}). The title never goes
 // in the argv (every local user can read it in /proc/PID/cmdline): the
 // script asks niri for the title of window --window-id. The "--opt=value"
 // form keeps an app-id that starts with "-" a value.
-function activeSiteArgv(pluginDir, w) {
+function activeSiteArgv(pluginDir, w, cacheDir) {
     var win = w || {};
     var id = parseInt(win.id, 10);
-    return ["python3", "-I", scriptPath(pluginDir), "active-site", "--json",
+    return _python(pluginDir, cacheDir).concat(["active-site", "--json",
         "--pid=" + (parseInt(win.pid, 10) || 0), "--app-id=" + String(win.app_id || ""),
-        "--window-id=" + (isNaN(id) ? -1 : id), "--data", dataDir(pluginDir)];
+        "--window-id=" + (isNaN(id) ? -1 : id), "--data", dataDir(pluginDir)]);
 }
-function statusArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "status", "--json"];
+function statusArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["status", "--json"]);
 }
-function sitesArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "sites", "--json", "--data", dataDir(pluginDir)];
+function sitesArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["sites", "--json", "--data", dataDir(pluginDir)]);
 }
-function reportArgv(pluginDir) {
-    return ["python3", "-I", scriptPath(pluginDir), "report"];
+function reportArgv(pluginDir, cacheDir) {
+    return _python(pluginDir, cacheDir).concat(["report"]);
 }
+// No bytecode cache: the uninstall leaves nothing behind
 function uninstallArgv(pluginDir) {
     return ["python3", "-I", scriptPath(pluginDir), "uninstall"];
 }
@@ -236,6 +336,27 @@ function uninstallArgv(pluginDir) {
 // waits a grace period, then does nothing (EXIT_KEPT) if plugin.json is back.
 function sweepArgv(pluginDir) {
     return ["python3", "-I", "-c", STDIN_BOOTSTRAP, "uninstall", "--if-gone", manifestPath(pluginDir)];
+}
+
+// The sorted unique pids of niri windows, joined with ",": the key that
+// changes when a browser process starts or quits, not on a title or focus
+// change. "" for a non-array.
+function windowPidKey(windows) {
+    if (!Array.isArray(windows))
+        return "";
+    var pids = [];
+    for (var i = 0; i < windows.length; i++) {
+        var pid = windows[i] ? windows[i].pid : null;
+        if (typeof pid !== "number" || !isFinite(pid))
+            continue;
+        pid = Math.floor(pid);
+        if (pids.indexOf(pid) < 0)
+            pids.push(pid);
+    }
+    pids.sort(function (a, b) {
+        return a - b;
+    });
+    return pids.join(",");
 }
 
 // ---------------------------------------------------------------------------
@@ -678,10 +799,14 @@ function syncToasts(outcome, ctx, retrying) {
     c.lastErrorShown = "";
     var r = outcome.result;
     if (r.first_run) {
-        if (r.glass)
-            toasts.push({"level": "info", "text": "Browser Glass is set up: restart your browser to see the glass", "details": ""});
-        else
+        if (r.glass) {
+            toasts.push({"level": "info", "text": "Browser Glass ready: restart your browser", "details": ""});
+            // The one notification of an install: its warnings are marked
+            // shown (the status block lists them), never toasted
+            _warningToasts(r.warnings, c, []);
+        } else {
             toasts.push({"level": "info", "text": "Browser Glass is set up, but glass is off", "details": reasonText(r.reason), "detailsTr": true});
+        }
         if (r.running_changed.length > 0) {
             c.restartShown = true;
             c.restartOpacity = r.opacity;

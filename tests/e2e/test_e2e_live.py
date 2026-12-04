@@ -21,7 +21,9 @@ the states of data-browserglass-off / -live on <html>: at its first script
   1. hello, then the right `active` (host, domain, title hash) on navigation,
      in a new tab and back in the first tab;
   2. a sync excluding proton.test (live_push): the open page gets OFF within
-     0.5 s of the sync's start (the page stamps each state change); a new
+     0.5 s of the sync's start plus a sync's own cost on this machine (a
+     sync adding a host no page shows, timed just before; the page stamps
+     each state change); a new
      excluded page has OFF at its first script and never loses it; another
      host is untouched;
   3. un-excluding gone.test (excluded at sync): OFF goes and the live
@@ -50,6 +52,10 @@ the states of data-browserglass-off / -live on <html>: at its first script
  11. a page shown in a frame of a glass page keeps its own look: OFF on
      the frame's <html> (frame.js), put back when the page takes it off,
      its white background kept, the top page still glass.
+
+test_dark_pages_at_start: with Dark pages on, a light page loaded anew is
+darkened within DARK_DELAY of its navigation start, every load (Dark
+Reader comes registered with the list, no request to inject it first).
 """
 
 import hashlib
@@ -69,6 +75,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "py"))
 
 import companion_home as ch  # noqa: E402
 import marionette as mn  # noqa: E402
+import test_e2e_tone as tone  # noqa: E402
 from fakehome import load_script  # noqa: E402
 
 bg = load_script()
@@ -80,9 +87,10 @@ OFF, LIVE = ch.OFF, ch.LIVE
 HOSTS = ("account.proton.test", "other.test", "gone.test", "a.test", "priv.test")
 WHITE = "rgb(255, 255, 255)"
 TITLE = "Live test page"
-OFF_DELAY = 0.5   # seconds from the start of a sync to OFF on the open page
+OFF_DELAY = 0.5   # seconds past a sync's own cost to OFF on the open page
 ACK_DELAY = 2.0   # seconds from the start of a sync to the ack file
 RECONNECT = 5.0   # seconds for the add-on to start a new host (first retry: 2 s)
+DARK_DELAY = 1.0  # seconds from a light page's navigation start to its darkening
 
 # A dark-capable page (the generic style paints the glass on it under the
 # dark theme), white of its own. Its first script runs after every
@@ -122,6 +130,21 @@ FRAME_JS = (
     " bg: getComputedStyle(d.body).backgroundColor};"
 )
 
+# A light page only (no dark scheme of its own): Dark Reader darkens it. Its
+# first script notes when Dark Reader's first style is in (ms from the
+# navigation start).
+LIGHT = ("""<!doctype html><html><head><meta charset="utf-8"><title>%s</title>
+<style>html, body { background: rgb(255, 255, 255); color: rgb(20, 20, 20); }</style>
+<script>
+window.__dark = null;
+new MutationObserver(() => {
+  if (window.__dark === null && document.querySelector("style.darkreader"))
+    window.__dark = performance.now();
+}).observe(document, {childList: true, subtree: true});
+</script></head><body><p>Some text on a light page.</p></body></html>
+""" % TITLE).encode("utf-8")
+DARK_JS = "return window.__dark;"
+
 STATE_JS = (
     "const r = document.documentElement;"
     "return {off: r.hasAttribute(arguments[0]), live: r.hasAttribute(arguments[1]),"
@@ -148,7 +171,8 @@ class LiveE2E(unittest.TestCase):
 
     def setUp(self):
         self.server = mn.TestServer({"/p.html": ("text/html; charset=utf-8", PAGE),
-                                     "/f.html": ("text/html; charset=utf-8", FRAMED)},
+                                     "/f.html": ("text/html; charset=utf-8", FRAMED),
+                                     "/l.html": ("text/html; charset=utf-8", LIGHT)},
                                     cacheable=True).start()
         self.addCleanup(self.server.stop)
         self.browser = b = mn.Browser(firefox=FIREFOX, manage_user_js=False,
@@ -161,7 +185,7 @@ class LiveE2E(unittest.TestCase):
         self.wrapper = os.path.join(b.root, "bin", "native-host")
         os.makedirs(os.path.dirname(self.wrapper))
         with open(self.wrapper, "w", encoding="utf-8") as f:
-            f.write(bg.host_wrapper_text(ch.REPO))
+            f.write(bg.host_wrapper_text(ch.REPO, os.path.join(b.root, "pyc")))
         os.chmod(self.wrapper, 0o755)
 
     def tearDown(self):
@@ -179,8 +203,8 @@ class LiveE2E(unittest.TestCase):
         with open(self.h.manifest, "w", encoding="utf-8") as f:
             f.write(bg.native_manifest_text(self.wrapper))
 
-    def sync(self, excluded):
-        out = self.h.sync(excluded)
+    def sync(self, excluded, **settings):
+        out = self.h.sync(excluded, **settings)
         self.write_manifest()  # for the next host the add-on starts
         return out
 
@@ -244,6 +268,28 @@ class LiveE2E(unittest.TestCase):
         except AssertionError as exc:
             raise AssertionError("%s\n--- firefox log ---\n%s" % (exc, b.log_tail()))
 
+    def test_dark_pages_at_start(self):
+        b, h = self.browser, self.h
+        b.start()
+        b.stop()
+        self.sync([], darkPages=True)
+        b.start()
+        res = b.send("Addon:Install", {"path": os.path.join(ch.REPO, "extension"), "temporary": True})
+        self.assertEqual(res.get("value"), ch.COMPANION_ID, res)
+        self.assertTrue(h.wait(lambda: os.path.exists(self.runtime_file("host")), 10), "no helper")
+        # the first page waits for the list (it may need Dark Reader injected)
+        b.navigate(self.server.url("/l.html?warm", host="other.test"))
+        # LibreWolf's fingerprinting guard reports a light scheme to pages
+        b.chrome_js("Services.prefs.setBoolPref('privacy.resistFingerprinting', false);")
+        tone.set_scheme(b, True)
+        self.assertTrue(h.wait(lambda: b.js(DARK_JS) is not None, 10), "light page never darkened")
+        times = []
+        for i in range(3):
+            b.navigate(self.server.url("/l.html?%d" % i, host="other.test"))
+            times.append(h.wait(lambda: b.js(DARK_JS), 5))
+        self.assertTrue(all(t is not None and t <= DARK_DELAY * 1000 for t in times),
+                        "darkened after %r ms (at most %d)" % (times, DARK_DELAY * 1000))
+
     def _run(self, b, h):
         # A profile Firefox ran before (compatibility.ini names its build):
         # the sync then knows the channel, and on Firefox release deposits
@@ -275,7 +321,8 @@ class LiveE2E(unittest.TestCase):
         b.navigate(self.url("other.test"))
         act = self.wait_active("other.test")
         self.check("1 active on navigation (other.test)",
-                   act and act["domain"] == "other.test" and act["title_hash"] == title_hash(TITLE)
+                   act and act["host"] == "other.test" and "domain" not in act
+                   and act["title_hash"] == title_hash(TITLE)
                    and act["browser_pid"] == pid and not act.get("outdated"), act)
         s = h.wait(lambda: (lambda s: s if s["live"] else None)(self.page()), 10) or self.page()
         self.check("1 hello answered: the list arrived, LIVE set, glass on",
@@ -283,7 +330,7 @@ class LiveE2E(unittest.TestCase):
         b.navigate(self.url("account.proton.test"))
         act = self.wait_active("account.proton.test")
         self.check("1 active on navigation (account.proton.test -> proton.test)",
-                   act and act["domain"] == "proton.test", act)
+                   act and act["host"] == "account.proton.test", act)
         tab = b.send("WebDriver:NewWindow", {"type": "tab"})["handle"]
         b.switch_to(tab)
         b.navigate(self.url("other.test", "?tab"))
@@ -302,14 +349,21 @@ class LiveE2E(unittest.TestCase):
         s = self.open("account.proton.test", "?2")
         self.check("2 before: LIVE, no OFF, glass", s["live"] and not s["off"]
                    and mn.alpha(s["bg"]) == 0.0, s)
+        # The sync's own cost here (Python start, the styles of a new list,
+        # the push and its ack): a sync adding a host no page shows. OFF
+        # comes within OFF_DELAY of that, so a loaded machine does not fail
+        # the check while a slower apply in the add-on still does.
+        t0 = time.time()
+        self.sync(["gone.test", "unseen.test"])
+        own = time.time() - t0
         t0 = time.time()
         out = self.sync(["gone.test", "proton.test"])
         s = self.wait_page(True)
         stamp = next((e[3] for e in s["log"] or [] if e[1]), None)
         delay = stamp / 1000.0 - t0 if stamp is not None else None
-        self.check("2 open page OFF within %.1fs of the sync's start" % OFF_DELAY,
-                   s["off"] and s["bg"] == WHITE and delay is not None and delay <= OFF_DELAY,
-                   "%r %r" % (delay, s))
+        self.check("2 open page OFF within %.1fs of a sync's own cost" % OFF_DELAY,
+                   s["off"] and s["bg"] == WHITE and delay is not None and delay <= own + OFF_DELAY,
+                   "%r (own %.2fs) %r" % (delay, own, s))
         self.check("10 sync: live.acked >= 1, nothing to restart",
                    out["live"]["hosts"] >= 1 and out["live"]["acked"] >= 1
                    and out["running_changed"] == [], out)
