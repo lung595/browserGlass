@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-04
+
 ### Added
 
 - **Checklist on the Status page**: what the glass needs (Glass switch, DMS background blur, an opacity below 100%, Live control, LibreWolf's `privacy.resistFingerprinting`), each with a short explanation, a one-click **Fix** and a **Revert** that undoes it. A Revert is forgotten once you change that setting yourself, so it never overwrites your own choice.
@@ -491,6 +493,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.7.0]: https://github.com/lung595/browserGlass/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/lung595/browserGlass/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/lung595/browserGlass/compare/v1.5.1...v1.5.2
