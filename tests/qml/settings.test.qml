@@ -230,6 +230,20 @@ Item {
                 t.check("sync settings: override on", s.opacityOverride, true);
                 control("opacity").value = 100;
                 t.check("100% is 1.0", synced().opacity, 1);
+                // A drag saves only when the handle is released: a save at
+                // each step would reload the page under the pointer
+                const slider = find(control("opacity"), "slider");
+                PluginService.saves = [];
+                slider.isDragging = true;
+                slider.value = 74;
+                slider.sliderValueChanged(74);
+                t.check("no save while dragging", PluginService.saves, []);
+                t.check("the row follows the drag", control("opacity").value, 74);
+                slider.sliderDragFinished(slider.value);
+                slider.isDragging = false;
+                t.check("one save when the drag ends", PluginService.saves, [[root.pid, "opacity", 74]]);
+                control("opacity").value = 100;
+                slider.value = 100;
             }
         },
         {

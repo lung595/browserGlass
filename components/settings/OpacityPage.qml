@@ -32,7 +32,7 @@ CategoryPage {
         defaultValue: false
     }
 
-    SliderSetting {
+    SliderRow {
         objectName: "opacity"
         visible: overrideToggle.value && page.shown("opacity")
         settingKey: "opacity"

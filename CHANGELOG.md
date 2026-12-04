@@ -44,6 +44,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **A bar's tint and blur switch together**: a site fading its header's background no longer shows the old tint over the new veil for a moment.
 - **A sync that changes nothing no longer repaints every open tab** (with Live control): the add-on still confirms it, but no page runs its passes again. A page back from the back/forward cache with nothing new runs none either, and a tab title that changes every second is reported once it rests.
 
+### Fixed
+
+- **The opacity slider no longer refreshes the settings page while it is dragged.** Every step of a drag was saved, and DMS reloads the plugin on each saved setting: the row was rebuilt under the pointer. The slider now keeps the drag local and saves once, when the handle is released.
+
 ## [1.5.3] - 2026-12-02
 
 ### Fixed
