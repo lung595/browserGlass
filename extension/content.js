@@ -506,10 +506,9 @@ let nativeKey = null, nativeFill = null;
 
 function nativeBody() {
   const root = document.documentElement, body = document.body;
-  // once the tone is settled, a class of the root or the body changing
-  // (a page marking its scroll) reads nothing again; a new sheet does
-  const key = (sampled >= ENOUGH_TEXT && tone !== null ? "" : root.className + "|" + body.className)
-    + "|" + document.styleSheets.length;
+  // a body class can be a page's own dark theme (body.nightmode): always
+  // read again on a class change; retone() is throttled
+  const key = root.className + "|" + body.className + "|" + document.styleSheets.length;
   if (key === nativeKey)
     return nativeFill;
   if (root.hasAttribute(OFF))
@@ -4046,8 +4045,8 @@ function bands(block) {
 // CARD_PICTURE of it (a photo's card: the photo is the card) nor one set
 // on it as on a mat (cardLike: a shop's product tile), not laid over a
 // saturated band (overBand), and
-// one of CARD_ROW cards at least in that colour (a row of cards, not a
-// lone panel: YouTube's notice card keeps its own fill, unless light and
+// one of CARD_ROW cards at least in that colour and of one width or
+// height (a row of cards, not a lone panel: YouTube's notice card keeps its own fill, unless light and
 // right on the glass: lone) or a module
 // across MODULE_WIDE of the window at least and lower than a page column
 // (COLUMN_TALL: Heise's promotion, alone in view; a section's card taller
@@ -4083,10 +4082,6 @@ function markCards(near, texts) {
   }
   if (!on)
     return;
-  const rows = new Map();
-  for (const color of cards.values())
-    if (color !== null)
-      rows.set(color, (rows.get(color) || 0) + 1);
   // a box is looked at once from its links and once from its text (a
   // module holding more links than a link's card may)
   const found = new Map(), byLink = new Set(), byText = new Set();
@@ -4121,7 +4116,6 @@ function markCards(near, texts) {
       return;
     }
     found.set(card, [color, faces, card.localName === "pre"]);
-    rows.set(color, (rows.get(color) || 0) + 1);
   };
   const lones = new Map();
   const links = everywhere("a[href]");
@@ -4137,8 +4131,19 @@ function markCards(near, texts) {
   const across = MODULE_WIDE * document.documentElement.clientWidth;
   const low = COLUMN_TALL * window.innerHeight;
   const module = (r) => r.width >= across && r.height < low;
+  // a row: boxes of one colour sharing a width (a column, PyPI's sidebar
+  // cards) or a height (a line of teasers); a notice in the cards' white
+  // below them shares neither
+  const sized = [];
+  for (const [el, color] of cards)
+    if (color !== null && !found.has(el))
+      sized.push([color, el.getBoundingClientRect()]);
+  for (const [el, [color]] of found)
+    sized.push([color, el.getBoundingClientRect()]);
+  const row = (color, r) => sized.filter(([c, o]) => c === color
+    && (Math.abs(o.width - r.width) < 2 || Math.abs(o.height - r.height) < 2)).length >= CARD_ROW;
   for (const [el, [color, faces, code]] of found)
-    if (code || rows.get(color) >= CARD_ROW || module(el.getBoundingClientRect())) {
+    if (code || module(el.getBoundingClientRect()) || row(color, el.getBoundingClientRect())) {
       veilCard(el, color);
       for (const face of faces)
         cards.set(face, null), face.setAttribute(BLOCK, SEE_THROUGH);
@@ -6492,8 +6497,11 @@ function backImage(src) {
 // with lite, and not for a JPEG on a page not darkened: an opaque photo
 // never changes a verdict there.
 function borrow(src, r) {
-  if (lite || (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname)))
+  if (lite)
     return;
+  // a photo is fetched once the page darkens: no null kept until then
+  if (!darkened && /\.jpe?g$/i.test(new URL(src, location.href).pathname))
+    return void samples.delete(src);
   const copy = new Image();
   copy.crossOrigin = "anonymous";
   copy.src = src;
@@ -6628,24 +6636,29 @@ function hovered(e) {
   if (off !== false)
     return;
   const t = e && e.target;
+  // inside a veiled menu no float pass, but a nested :hover flyout (no
+  // DOM change) still needs its text judged
+  let inside = false;
   if (t && t.nodeType === Node.ELEMENT_NODE) {
     if (t === lastHover)
       return;
     const was = lastHover && lastHover.isConnected ? lastHover.closest("[" + BAR + "]") : null;
     lastHover = t;
-    if (was && floats.has(was) && t.closest("[" + BAR + "]") === was)
-      return;
+    inside = was !== null && floats.has(was) && t.closest("[" + BAR + "]") === was;
     dirty();
-    if (floatState.next > performance.now())
+    if (!inside && floatState.next > performance.now())
       requestAnimationFrame(() => opened(t));
   }
   clearTimeout(lateTimer);
   lateTimer = setTimeout(() => {
     lateTimer = 0;
-    if (off === false && (markFloats() || !lite))
+    if (off === false && (inside || markFloats() || !lite))
       ink();
   }, FLOAT_LATE_MS);
-  passFloats();
+  if (inside)
+    ink();
+  else
+    passFloats();
 }
 
 function opened(t) {
@@ -7080,9 +7093,10 @@ let watched = null;
 // once per gap (throttled): a page rewriting a class on every scroll event
 // does not measure on each. A value written again the same, or a bare
 // number becoming another (a scroll counter, data-scroll="120"), is no
-// theme switch.
+// theme switch, unless the name speaks of a theme (data-dark="1" to "0").
 const retoneState = {frame: 0, timer: 0, next: 0};
 const COUNTER = /^-?\d+(\.\d+)?$/;
+const THEMED = /theme|dark|light|night|mode|scheme/i;
 
 function retone() {
   throttled(retoneState, () => {
@@ -7096,7 +7110,11 @@ function retone() {
 
 function rewritten(r) {
   const value = r.target.getAttribute(r.attributeName);
-  return value !== r.oldValue && !(COUNTER.test(value || "") && COUNTER.test(r.oldValue || ""));
+  if (value === r.oldValue)
+    return false;
+  if (!COUNTER.test(value || "") || !COUNTER.test(r.oldValue || ""))
+    return true;
+  return THEMED.test(r.attributeName);
 }
 
 const observer = new MutationObserver((records) => {

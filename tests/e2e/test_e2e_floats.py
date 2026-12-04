@@ -27,6 +27,7 @@ page under a light theme, and a light page Dark Reader darkens:
 
 import os
 import sys
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -100,6 +101,16 @@ html, body {margin:0; background:rgb(18,20,22); color:rgb(235,235,235)}
 <a href="#">Three</a></div></nav>
 <nav class="nav"><button id="item2">Resources</button><div class="menu" id="menu2"><a href="#">Blog</a>
 <a href="#">Guides</a></div></nav></header><div style="height:300vh">""" + dk.TEXT * 10 + """</div></body></html>"""
+# A menu shown on hover holding an entry whose flyout shows on :hover too
+# (no DOM change), its text dark on the menu's dark veil.
+FLYOUT_PAGE = MENUS_PAGE.replace(
+    ".nav:hover .menu {display:flex}",
+    ".nav:hover .menu {display:block}\n.sub {position:relative; width:200px; height:40px}\n"
+    ".fly {display:none; position:absolute; left:200px; top:0; width:300px; height:200px; color:rgb(30,30,30)}\n"
+    ".sub:hover .fly {display:block}").replace(
+    '<a href="#">One</a> <a href="#">Two</a>\n<a href="#">Three</a>',
+    '<div id="m1" style="height:40px">First entry</div><div class="sub" id="sub1">More things here'
+    '<div class="fly" id="fly"><span id="flytext">Nested flyout text</span></div></div>')
 # window.__frames: the frames from the hover of arguments[0] to arguments[1]
 # having arguments[2]
 FRAMES_TO_BAR = ("const item = document.getElementById(arguments[0]), menu = document.getElementById(arguments[1]);"
@@ -206,6 +217,28 @@ class FloatsE2E(unittest.TestCase):
                 self.assertTrue(b.wait_for("return window.__frames !== undefined;", mn.WAIT_TIMEOUT),
                                 "the second menu never veiled")
                 self.assertLessEqual(b.js("return window.__frames;"), 2, "the second menu veiled late")
+
+    def test_nested_flyout(self):
+        # the pointer inside a veiled menu onto an entry opening a :hover
+        # flyout: its dark text inked light without a scroll
+        routes = {"/f.html": ("text/html; charset=utf-8", FLYOUT_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/f.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
+                self.move(b, "item1")
+                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "menu1", BAR), "the menu not veiled")
+                self.move(b, "m1")
+                time.sleep(1)
+                self.move(b, "sub1")
+                color = "return getComputedStyle(document.getElementById('flytext')).color;"
+                self.assertTrue(b.wait_for(color[:-1] + " !== 'rgb(30, 30, 30)';", mn.WAIT_TIMEOUT),
+                                "the flyout's text left dark on the veil: %r" % b.js(color))
+                self.assertGreater(tone.luminance(tone.rgba(b.js(color))), 0.5, b.js(color))
 
     def move(self, b, element_id):
         b.send("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse",

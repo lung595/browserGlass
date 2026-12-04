@@ -1027,7 +1027,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "box.children.length > CARD_FACES",
                      "return [box, {...u, width: u.right - u.left, height: u.bottom - u.top}, parts];",
                      # a code block alone
-                     "code || rows.get(color) >= CARD_ROW || module(el.getBoundingClientRect())",
+                     "if (code || module(el.getBoundingClientRect()) || row(color, el.getBoundingClientRect())) {",
                      "if (links > most)",
                      "shown >= CARD_PICTURE * area",
                      "shown >= CARD_MAT * area && m.left > r.left + EDGE && m.right < r.right - EDGE",
@@ -1039,7 +1039,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "p.hasAttribute(BAR) || p.hasAttribute(BLOCK) || p.hasAttribute(KEPT) || cards.has(p)",
                      "&& !wide(way[i]) && !large(way[i])",
                      "return el !== link && style.borderTopStyle !== \"none\" && parseFloat(style.borderTopWidth) > 0;",
-                     "rows.get(color) >= CARD_ROW",
+                     "&& (Math.abs(o.width - r.width) < 2 || Math.abs(o.height - r.height) < 2)).length >= CARD_ROW;",
                      "card.setAttribute(BLOCK, VEILED);",
                      "el.querySelector(CARD_MEDIA)",
                      "el.setAttribute(BLOCK, SEE_THROUGH);"):
@@ -1241,7 +1241,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      # (a credentialed one fails on "ACAO: *"); none with
                      # lite, nor for a JPEG on a page not darkened
                      'copy.crossOrigin = "anonymous";',
-                     "if (lite || (!darkened && /\\.jpe?g$/i.test(new URL(src, location.href).pathname)))",
+                     "if (!darkened && /\\.jpe?g$/i.test(new URL(src, location.href).pathname))\n    return void samples.delete(src);",
                      "copy.decode().then(() => {",
                      "samples.delete(samples.keys().next().value);",
                      "samples.set(src, s && {...s, far: true});"):
@@ -1539,7 +1539,8 @@ class ExtensionSourcesTest(unittest.TestCase):
     def test_content_retones_throttled(self):
         js = strip_comments(read("content.js"))
         self.assertIn("const COUNTER = /^-?\\d+(\\.\\d+)?$/;", js)
-        self.assertIn("return value !== r.oldValue && !(COUNTER.test(value || \"\") && COUNTER.test(r.oldValue || \"\"));", js)
+        self.assertIn("if (!COUNTER.test(value || \"\") || !COUNTER.test(r.oldValue || \"\"))\n    return true;\n"
+                      "  return THEMED.test(r.attributeName);", js)
         self.assertIn("throttled(retoneState, () => {", js)
         # a theme switch measured in the next frame, not in the observer
         obs = js[js.index("const observer = new MutationObserver"):js.index("function watch()")]

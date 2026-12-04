@@ -29,7 +29,8 @@ bg = dk.bg
 INK_MS = 300
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
-html.night, html.night body {background:rgb(18,18,18); color:rgb(230,230,230)}
+html.night, html.night body, html[data-dark="1"], html[data-dark="1"] body {background:rgb(18,18,18);
+  color:rgb(230,230,230)}
 </style></head><body>""" + dk.TEXT * 6 + """</body></html>"""
 COUNT = ("window.__measures = 0;"
          "const f = Document.prototype.createTreeWalker;"
@@ -95,15 +96,29 @@ class RetoneE2E(unittest.TestCase):
         self.run_page(check)
 
     def test_body_class_churn(self):
-        # once the tone is settled, a class of the body flipping reads the
-        # body's own colour again no more (no OFF set on <html> for it)
+        # a class of the body flipping reads the body's own colour again
+        # (OFF set on <html>) at most once per pass gap: it may be the
+        # page's own dark theme (body.nightmode)
         def check(b):
             b.js("window.__offs = 0; const f = Element.prototype.setAttribute;"
                  "Element.prototype.setAttribute = function (name) {"
                  "  if (this === document.documentElement && name === arguments[0]) window.__offs++;"
                  "  return f.apply(this, arguments); };".replace("arguments[0]", repr(bg.ATTR_OFF)))
             b.js(CHURN, "document.body.classList.toggle('scrolled');", 100, 1000)
-            self.assertEqual(b.js("return window.__offs;"), 0, "OFF set on <html> for a body class")
+            n = b.js("return window.__offs;")
+            self.assertLessEqual(n, 2 * (2 + 1000 // INK_MS), "OFF set on <html> %d times for a body class" % n)
+        self.run_page(check)
+
+    def test_number_theme(self):
+        # a theme switch written as a bare number (data-dark="1" to "0") is
+        # no scroll counter: measured again
+        def check(b):
+            b.js("document.documentElement.dataset.dark = '1';")
+            self.assertTrue(b.wait_for("return document.documentElement.getAttribute(arguments[0]) === 'dark';",
+                                       mn.WAIT_TIMEOUT, tone.TONE), "data-dark=1 not measured")
+            b.js("document.documentElement.dataset.dark = '0';")
+            self.assertTrue(b.wait_for("return document.documentElement.getAttribute(arguments[0]) === 'light';",
+                                       mn.WAIT_TIMEOUT, tone.TONE), "data-dark=0 not measured")
         self.run_page(check)
 
 

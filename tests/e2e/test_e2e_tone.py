@@ -72,6 +72,7 @@ declared) and dark.test (light text on a dark background). Checked:
 
 import os
 import sys
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,6 +110,12 @@ DARK_PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>
 html{background:rgb(18,18,18)} body{color:rgb(235,235,235);margin:0}
 </style></head><body><p>Readable text</p></body></html>"""
+# A light page with enough text to settle the tone, switching to its own
+# dark theme by a body class no marker list knows (body.nightmode).
+BODY_NIGHT_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+body{background:rgb(250,250,250);color:rgb(20,20,20);margin:0}
+body.nightmode{background:rgb(18,18,18);color:rgb(235,235,235)}
+</style></head><body>""" + "<p>%s</p>" % ("Lots of readable body text here. " * 30) * 3 + """</body></html>"""
 SITE_CSS = "html, body { background: transparent !important; }\n"
 WHITE_CSS = SITE_CSS + "body { color: #fff !important; }\n"
 GENERIC_CSS = "section { background: transparent !important; }\n"
@@ -582,6 +589,22 @@ class ToneE2E(unittest.TestCase):
                     b.js(RUN_CONTENT, self.content_js)
                     with self.subTest(page=path, dark=dark):
                         self.tone_is(b, "light")
+
+    def test_body_night(self):
+        """Under a light theme, once the tone settled on a light page, a body
+        class switching the page to its own dark theme (body.nightmode) gives
+        the dark tone: its light text is not left on light glass."""
+        routes = {"/b.html": ("text/html; charset=utf-8", BODY_NIGHT_PAGE.encode("utf-8"))}
+        for name, binary in browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=self.gated, prefs=browser_prefs(), firefox=binary) as b:
+                set_scheme(b, False)
+                b.navigate(srv.url("/b.html", "light.test"))
+                b.js(RUN_CONTENT, self.content_js)
+                self.tone_is(b, "light")
+                time.sleep(2.5)  # the tone settled: enough text sampled
+                b.js("document.body.classList.add('nightmode');")
+                self.tone_is(b, "dark")
 
     def test_no_fade(self):
         """A site style's background fade (my-internet's 0.5 s transition on

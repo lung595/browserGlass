@@ -602,8 +602,8 @@
   "Glass opacity from DMS": {
     "Glass opacity from DMS": "Opacité du verre selon DMS"
   },
-  "Python's compiled cache of the script in $XDG_RUNTIME_DIR/browserGlass-pyc/, cleared at logout.": {
-    "Python's compiled cache of the script in $XDG_RUNTIME_DIR/browserGlass-pyc/, cleared at logout.": "Le cache compilé du script par Python, dans $XDG_RUNTIME_DIR/browserGlass-pyc/, effacé à la déconnexion."
+  "Python's compiled cache of the script in ~/.cache/dms/browserGlass-pyc/ ($XDG_CACHE_HOME), removed by the uninstall.": {
+    "Python's compiled cache of the script in ~/.cache/dms/browserGlass-pyc/ ($XDG_CACHE_HOME), removed by the uninstall.": "Le cache compilé du script par Python, dans ~/.cache/dms/browserGlass-pyc/ ($XDG_CACHE_HOME), supprimé par la désinstallation."
   },
   "Lite mode": {
     "Lite mode": "Mode léger"
