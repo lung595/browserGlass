@@ -2353,13 +2353,15 @@ const OWN_BG = 0.5;
 // The bar's backdrop-filter refers to it (url(#VEIL)); without it, the
 // bar gets no blur at all, hence its check before every pass. Two cheap
 // steps on the GPU after the blur: a flood of the glass's colour (GLASS)
-// at VEIL_FLOOD, and the blurred backdrop over it.
+// at VEIL_FLOOD, and the blurred backdrop over it. Not with lite: its bars
+// have no blur (browserglass.py NAV_BAR_LITE_OPACITY); a page still on the
+// earlier styles, until the browser restarts, shows its bars unblurred.
 const VEIL = "browserglass-veil";
 const VEIL_FLOOD = "0.9";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function veil(root) {
-  if ((root instanceof ShadowRoot ? root : document).getElementById(VEIL))
+  if (lite || (root instanceof ShadowRoot ? root : document).getElementById(VEIL))
     return;
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("aria-hidden", "true");
