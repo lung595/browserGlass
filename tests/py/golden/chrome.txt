@@ -18,6 +18,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -60,6 +75,21 @@ body {
 .browserContainer, .browserStack, browser {
   background: transparent !important;
   border: none !important;
+}
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
 }
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
@@ -104,6 +134,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -146,6 +191,21 @@ body {
 .browserContainer, .browserStack, browser {
   background: transparent !important;
   border: none !important;
+}
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
 }
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
@@ -191,6 +251,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -235,6 +310,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -277,6 +367,21 @@ body {
 .browserContainer, .browserStack, browser {
   background: transparent !important;
   border: none !important;
+}
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
 }
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
@@ -351,6 +456,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -424,6 +544,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -496,6 +631,21 @@ body {
 .browserContainer, .browserStack, browser {
   background: transparent !important;
   border: none !important;
+}
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
 }
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
@@ -571,6 +721,21 @@ body {
   background: transparent !important;
   border: none !important;
 }
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
+}
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {
     background: transparent !important;
@@ -644,6 +809,21 @@ body {
 .browserContainer, .browserStack, browser {
   background: transparent !important;
   border: none !important;
+}
+.urlbar > .urlbar-background {
+  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {
+  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row[selected] {
+  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b / min(alpha, 0.98)) !important;
+}
+.urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {
+  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b / min(alpha, 0.98)) !important;
+}
+#statuspanel-label {
+  background-color: rgb(from -moz-dialog r g b / 0.98) !important;
 }
 @media (prefers-color-scheme: dark) and (-moz-content-prefers-color-scheme: light) {
   body {

@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The status warnings moved into the checklist (text only), and the *Resist fingerprinting* warning and toast now point to it instead of `about:config`.
 - Known limit: a downgrade to 1.6.0 or older leaves `privacy.resistFingerprinting` at `false` after an uninstall (older scripts do not know the pref). Revert the checklist fix before downgrading.
 
+### Fixed
+
+- **The address bar no longer flickers black while you type a search**: the focused field, the result list and the status bar at the bottom left were painted fully opaque, so the browser told niri there was nothing to blur behind them, and niri kept that for a moment after the field went back to glass. They are now 2% see-through, which looks the same.
+
 ## [1.6.0] - 2026-12-04
 
 ### Added

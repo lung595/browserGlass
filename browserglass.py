@@ -1830,6 +1830,28 @@ _CHROME_GLASS = (
     "  background: transparent !important;\n"
     "  border: none !important;\n"
     "}\n"
+    # Firefox tells the compositor which areas it paints opaque (wl_surface
+    # opaque region), and niri skips the blur behind them. The address field
+    # turns opaque when focused and its region lags when it goes back to
+    # glass: niri then shows the glass over nothing, a black field that
+    # flickers. Alpha under 1 keeps these boxes out of the opaque region.
+    ".urlbar > .urlbar-background {\n"
+    "  background-color: rgb(from var(--urlbar-background-color, Field) r g b / min(alpha, 0.98)) !important;\n"
+    "}\n"
+    ".urlbar:is([focused], [open]) > .urlbar-background, .urlbarView-background {\n"
+    "  background-color: rgb(from var(--urlbar-background-color-focus, Field) r g b / min(alpha, 0.98)) !important;\n"
+    "}\n"
+    ".urlbarView-row[selected] {\n"
+    "  background-color: rgb(from var(--urlbarview-background-color-selected, SelectedItem) r g b"
+    " / min(alpha, 0.98)) !important;\n"
+    "}\n"
+    ".urlbarView-row:is([menu-trigger], [row-selectable]:not([selected]):hover) {\n"
+    "  background-color: rgb(from var(--urlbarview-background-color-hover, transparent) r g b"
+    " / min(alpha, 0.98)) !important;\n"
+    "}\n"
+    "#statuspanel-label {\n"
+    "  background-color: rgb(from -moz-dialog r g b / 0.98) !important;\n"
+    "}\n"
 )
 # The pages' scheme (-moz-content-prefers-color-scheme, chrome only: the
 # colour-scheme override) other than the browser's (siteTheme dark or
