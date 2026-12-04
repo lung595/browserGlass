@@ -205,16 +205,16 @@ Item {
                 t.check("site theme default", control("siteTheme").value, "follow");
                 t.ok("slider hidden while the override is off", !control("opacity").visible);
                 t.check("DMS opacity read-only line", control("dmsOpacity").text, "DMS window opacity: 85% (the first global window rule)");
-                t.check("the live control toggle, off by default", [control("liveControl").label, control("liveControl").value], ["Live control", false]);
+                t.check("the live control toggle, on by default", [control("liveControl").label, control("liveControl").value], ["Live control", true]);
                 t.ok("it says what it changes", control("liveControl").description.indexOf("xpinstall.signatures.required") >= 0);
                 t.check("the dark pages toggle, on by default", [control("darkPages").label, control("darkPages").value], ["Dark pages", true]);
                 t.ok("it names the engine it bundles", control("darkPages").description.indexOf("Dark Reader") >= 0);
                 t.ok("files written lists the native manifest", control("filesWrittenList").text.indexOf("native-messaging-hosts/browserglass.json") >= 0);
                 t.check("a live control line only with a status that has it", control("statusLive").visible, json("contract/status.json").companion !== undefined);
                 PluginService.saves = [];
-                control("liveControl").value = true;
-                t.check("the toggle saves liveControl", lastSave(), [root.pid, "liveControl", true]);
-                t.check("which reaches the sync settings", synced().liveControl, true);
+                control("liveControl").value = false;
+                t.check("the toggle saves liveControl", lastSave(), [root.pid, "liveControl", false]);
+                t.check("which reaches the sync settings", synced().liveControl, false);
                 const status = json("contract/status.json");
                 status.companion = {
                     "enabled": true,

@@ -48,7 +48,7 @@
 //   excludedSites    [{domain}] (v0 key, ListSettingWithInput) -> excluded[]
 //   disabledStyles   [name] (or [{name}]) -> disabledStyles[]
 //   newTabGlass, readerOpaque, privateGlass   bool, defaults true
-//   liveControl      bool, default false (companion add-on, live exclusions)
+//   liveControl      bool, default true (companion add-on, live exclusions)
 //   darkPages        bool, default true (companion add-on darkens light pages)
 //   lite             "auto" | "on" | "off", default "auto" -> lite bool
 //                    (auto: weakHardware())
@@ -115,7 +115,7 @@ var DEFAULTS = {
     "newTabGlass": true,
     "readerOpaque": true,
     "privateGlass": true,
-    "liveControl": false,
+    "liveControl": true,
     "darkPages": true,
     "lite": "auto"
 };

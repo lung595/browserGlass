@@ -74,7 +74,7 @@ Item {
 
     // A clean shell, then a daemon. manual: nothing launches until
     // Proc.flush() (otherwise Proc's debounce timers run, as in DMS)
-    // `extra`: more saved settings of the plugin (liveControl, off by default)
+    // `extra`: more saved settings of the plugin (liveControl, on by default)
     // (noTrigger: undefined makes it a first install); blur false: DMS blur off;
     // probeLater: with manual, the hardware probe stays pending (otherwise it
     // answers at once, "16 CPUs, 1 GPU", and the start sync is pending)
@@ -510,7 +510,7 @@ Item {
                         "noTrigger": undefined
                     }, false);
                     t.check("first install, blur off: DMS blur turned on", SettingsData.sets, [["blurEnabled", true]]);
-                    t.check("and Live control saved on", PluginService.saves.filter(x => x[1] === "liveControl"), [["browserGlass", "liveControl", true]]);
+                    t.check("and no Live control save (on by default)", PluginService.saves.filter(x => x[1] === "liveControl"), []);
                     t.check("one start sync asked for", root.syncCalls().length, 1);
                     Proc.flush();
                     t.check("exactly one sync", root.syncs().length, 1);
@@ -538,7 +538,7 @@ Item {
                     t.check("existing install, blur off: no set", SettingsData.sets, []);
                     t.check("and no Live control save", PluginService.saves.filter(x => x[1] === "liveControl"), []);
                     Proc.flush();
-                    t.check("its sync keeps blur off and Live control off", [root.settingsOf(root.syncs()[0]).blur, root.settingsOf(root.syncs()[0]).liveControl], [false, false]);
+                    t.check("its sync keeps blur off, Live control on by default", [root.settingsOf(root.syncs()[0]).blur, root.settingsOf(root.syncs()[0]).liveControl], [false, true]);
                     Proc.flush();
                     // The settings page asks for the sites list
                     root.d.loadSites();
@@ -970,7 +970,9 @@ Item {
             // --- Live control and the companion add-on ------------------------------
             {
                 "run": () => {
-                    root.fresh(true);
+                    root.fresh(true, {
+                        "liveControl": false
+                    });
                     Proc.flush();
                     Proc.flush();
                     // Live control off then on, quicker than the debounce: two
@@ -1338,7 +1340,8 @@ Item {
                 "run": () => {
                     root.fresh(true, {
                         "glassEnabled": false,
-                        "opacity": 100
+                        "opacity": 100,
+                        "liveControl": false
                     });
                     Proc.flush();
                     Proc.flush();
@@ -1375,6 +1378,7 @@ Item {
                     // A stale entry (dropped by the first value save) must not come back
                     root.fresh(true, {
                         "glassEnabled": false,
+                        "liveControl": false,
                         "reverts": {
                             "live": root.entry({
                                 "liveControl": false

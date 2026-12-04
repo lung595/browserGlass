@@ -19,7 +19,7 @@ CategoryPage {
         settingKey: "liveControl"
         label: page.label("liveControl")
         description: page.help("liveControl")
-        defaultValue: false
+        defaultValue: true
     }
 
     // Where it stands, as the status block says it (read only)

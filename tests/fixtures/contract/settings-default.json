@@ -12,7 +12,7 @@
   "newTabGlass": true,
   "readerOpaque": true,
   "privateGlass": true,
-  "liveControl": false,
+  "liveControl": true,
   "darkPages": true,
   "lite": false,
   "rfpOffProfiles": []

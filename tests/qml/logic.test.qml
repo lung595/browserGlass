@@ -791,7 +791,8 @@ Item {
                     }, cur({
                         "glassEnabled": false,
                         "opacityOverride": true,
-                        "opacity": 100
+                        "opacity": 100,
+                        "liveControl": false
                     }, false), {
                         "glass": {
                             "before": {

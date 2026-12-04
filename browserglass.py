@@ -496,7 +496,7 @@ SETTINGS_DEFAULTS = collections.OrderedDict([
     ("newTabGlass", True),
     ("readerOpaque", True),
     ("privateGlass", True),
-    ("liveControl", False),
+    ("liveControl", True),
     ("darkPages", True),
     ("lite", False),
     ("rfpOffProfiles", []),

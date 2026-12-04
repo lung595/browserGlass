@@ -910,14 +910,13 @@ PluginComponent {
         // saved once, so a user's choice stays (noTrigger is no sync input).
         // Saved at every start since 1.1.0: missing, it is a first install,
         // which sets itself up so the glass works without a visit to the
-        // settings: Live control on, DMS background blur on. An existing
-        // install keeps its settings (Live control stays off by default).
+        // settings: DMS background blur on (Live control is on by default).
+        // An existing install keeps its settings.
         // Before `started` (the hardware probe's answer): these saves sync
         // nothing, the start sync carries them.
         const service = root.pluginService || PluginService;
         if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null) {
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
-            service.savePluginData(Logic.PLUGIN_ID, "liveControl", true);
             // Refused for a key the administrator manages: the first-run
             // toast then says why the glass is off. Remembered as a Fix, so
             // disabling the plugin turns it back off

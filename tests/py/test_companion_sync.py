@@ -571,10 +571,10 @@ class StatusTest(CompanionCase):
 
     def test_nothing_deposited(self):
         self.profile(LIBREWOLF)
-        # No sync yet: liveControl reads its default, off
+        # No sync yet: liveControl reads its default, on, but nothing deposited
         status, per = self.status()
-        self.assertEqual(list(per.values()), [bg.COMPANION_OFF])
-        self.assertEqual(status["companion"]["state"], "off")
+        self.assertEqual(list(per.values()), [bg.COMPANION_NO_PLUGIN])
+        self.assertEqual(status["companion"]["state"], "unavailable")
         # On, synced without the plugin folder: nothing deposited
         self.sync(plugin_dir=None)
         status, per = self.status()

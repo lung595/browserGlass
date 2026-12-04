@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- **Live control is on by default.** An install that never set it now gets the companion add-on at the next sync; one that turned it off keeps it off.
+
 ## [1.7.0] - 2026-12-04
 
 ### Added
