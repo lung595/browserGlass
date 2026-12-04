@@ -95,7 +95,11 @@ html, body {margin:0; background:%(page)s; color:%(text)s}
 
 
 CLICK = "document.getElementById('menubtn').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
-SHOW = "document.getElementById(arguments[0]).style.display = arguments[1];" + CLICK
+# the click first, then the page's change (the add-on settles once the
+# click changed the page)
+SHOW = CLICK + "document.getElementById(arguments[0]).style.display = arguments[1];"
+# a checkbox clicked (it toggles): a menu shown by CSS alone (:checked)
+TICK = "document.getElementById('langbox').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
 BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), arguments[1] || null).backdropFilter;"
 HAS_BG = BG[:-1] + " === arguments[1];"
@@ -162,9 +166,9 @@ class OverlaysE2E(unittest.TestCase):
         self.assertTrue(b.wait_for("return !" + dk.MARKED[7:], mn.WAIT_TIMEOUT, "drawer", BAR),
                         "the closed drawer still marked")
         # the dropdown its popup toggle shows, in the title bar
-        b.js("document.getElementById('langbox').checked = true;" + CLICK)
+        b.js(TICK)
         self.veiled(b, "lang", veil, "the language dropdown")
-        b.js("document.getElementById('langbox').checked = false;" + CLICK)
+        b.js(TICK)
         # the popover in a positioner of no size
         b.js(SHOW, "pop", "block")
         self.veiled(b, "pop", veil, "the popover in its positioner")

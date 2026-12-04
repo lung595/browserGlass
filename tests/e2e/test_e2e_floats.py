@@ -77,14 +77,41 @@ html, body {margin:0; background:%(page)s; color:%(text)s}
 
 DARK_PAGE = floats_page("rgb(18,20,22)", "rgb(235,235,235)", "rgb(40,40,48)")
 LIGHT_PAGE = floats_page("rgb(255,255,255)", "rgb(20,20,20)", "rgb(235,235,240)")
-# a click (the add-on's settle passes), as the site's own menu button
-OPEN = ("document.getElementById(arguments[0]).style.display = arguments[1];"
-        "document.getElementById('menubtn').dispatchEvent(new MouseEvent('click', {bubbles: true}));")
+# a click, then the page's change (the add-on's settle passes), as the
+# site's own menu button
+OPEN = ("document.getElementById('menubtn').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+        "document.getElementById(arguments[0]).style.display = arguments[1];")
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
 # the blur, on the bar's ::before
 BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), '::before').backdropFilter;"
 HAS_BG = BG[:-1] + " === arguments[1];"
 
+# Two menus of a header shown on hover, side by side.
+MENUS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:rgb(18,20,22); color:rgb(235,235,235)}
+#head {position:sticky; top:0; z-index:60; height:48px; display:flex; gap:0; align-items:center;
+  background:rgb(18,20,22)}
+.nav {position:relative; height:48px; width:160px}
+.nav button {width:160px; height:48px}
+.menu {display:none; position:absolute; top:48px; left:0; width:60vw; height:300px; z-index:40}
+.nav:hover .menu {display:flex}
+</style></head><body><header id="head">
+<nav class="nav"><button id="item1">Products</button><div class="menu" id="menu1"><a href="#">One</a> <a href="#">Two</a>
+<a href="#">Three</a></div></nav>
+<nav class="nav"><button id="item2">Resources</button><div class="menu" id="menu2"><a href="#">Blog</a>
+<a href="#">Guides</a></div></nav></header><div style="height:300vh">""" + dk.TEXT * 10 + """</div></body></html>"""
+# window.__frames: the frames from the hover of arguments[0] to arguments[1]
+# having arguments[2]
+FRAMES_TO_BAR = ("const item = document.getElementById(arguments[0]), menu = document.getElementById(arguments[1]);"
+                 "const attr = arguments[2];"
+                 "item.addEventListener('pointerover', () => {"
+                 "  let n = 0;"
+                 "  requestAnimationFrame(function step() {"
+                 "    n++;"
+                 "    if (menu.hasAttribute(attr)) { window.__frames = n; return; }"
+                 "    if (n < 120) requestAnimationFrame(step);"
+                 "  });"
+                 "}, {once: true});")
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
 class FloatsE2E(unittest.TestCase):
@@ -159,6 +186,33 @@ class FloatsE2E(unittest.TestCase):
             self.assertFalse(b.js(dk.MARKED, name, BAR), name + " veiled")
         # (its own fill, or the lighter veil of a block Dark Reader darkens)
         self.assertNotEqual(b.js(BG, "card"), veil, "the in-page card got the bar's veil")
+
+    def test_next_menu(self):
+        # the pointer from one menu of the header to the next within
+        # 200 ms: the second menu veiled within 2 frames of the hover
+        routes = {"/m.html": ("text/html; charset=utf-8", MENUS_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/m.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
+                self.move(b, "item1")
+                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "menu1", BAR), "the first menu not veiled")
+                b.js(FRAMES_TO_BAR, "item2", "menu2", BAR)
+                self.move(b, "item2")
+                self.assertTrue(b.wait_for("return window.__frames !== undefined;", mn.WAIT_TIMEOUT),
+                                "the second menu never veiled")
+                self.assertLessEqual(b.js("return window.__frames;"), 2, "the second menu veiled late")
+
+    def move(self, b, element_id):
+        b.send("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse",
+                                                         "parameters": {"pointerType": "mouse"},
+                                                         "actions": [{"type": "pointerMove", "x": 0, "y": 0,
+                                                                      "origin": b.js("return document.getElementById"
+                                                                                     "(arguments[0]);", element_id)}]}]})
 
 
 if __name__ == "__main__":

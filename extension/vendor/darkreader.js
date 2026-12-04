@@ -2818,6 +2818,9 @@
         );
     }
     function writeImageDetailsCache(url, imageDetails) {
+        // browserglass patch: no image details in the page's
+        // sessionStorage (data URLs of every picture, kept per tab)
+        return;
         if (!url || !url.startsWith("https://")) {
             return;
         }
@@ -3013,12 +3016,21 @@
                         (await loadImage(dataURL));
                 }
                 imageManager.addTask(() => {
+                    // browserglass patch: the sizes read before an
+                    // ImageBitmap is closed (its memory freed at once)
+                    const {width, height} = image;
                     const analysis = analyzeImage(image);
+                    if (
+                        typeof ImageBitmap !== "undefined" &&
+                        image instanceof ImageBitmap
+                    ) {
+                        image.close();
+                    }
                     resolve({
                         src: url,
                         dataURL: analysis.isLarge ? "" : dataURL,
-                        width: image.width,
-                        height: image.height,
+                        width,
+                        height,
                         useViewBox,
                         ...analysis
                     });

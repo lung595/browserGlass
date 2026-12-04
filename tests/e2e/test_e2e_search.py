@@ -72,8 +72,8 @@ AirPods, Apple Intelligence</p></form></div></li></ul>
 # in its dark nav's
 DARK_PAGE = search_page("rgb(22,22,23)", "rgb(235,235,235)", "rgb(22,22,23)")
 LIGHT_PAGE = search_page("rgb(255,255,255)", "rgb(20,20,20)", "rgb(22,22,23)")
-OPEN = ("for (const id of arguments[0]) document.getElementById(id).style.display = arguments[1];"
-        "document.getElementById('find').dispatchEvent(new MouseEvent('click', {bubbles: true}));")
+OPEN = ("document.getElementById('find').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+        "for (const id of arguments[0]) document.getElementById(id).style.display = arguments[1];")
 
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
