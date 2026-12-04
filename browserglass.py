@@ -255,7 +255,8 @@ RING_INK = "--browserglass-ring-ink"
 # v0 cache of the my-internet styles (relative to $XDG_CACHE_HOME); removed
 # by uninstall. Files inside: styles.json, css-mapping.json, .fetched
 V0_CACHE_REL = "dms/browserGlass"
-# The native host's bytecode (host_wrapper_text), beside the v0 cache, which
+# The bytecode of the native host (host_wrapper_text) and of the daemon's
+# commands (components/logic.js PYCACHE_REL), beside the v0 cache, which
 # sync deletes
 PYC_CACHE_REL = "dms/browserGlass-pyc"
 

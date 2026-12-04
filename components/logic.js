@@ -68,10 +68,10 @@ var STDIN_BOOTSTRAP = "import sys; exec(compile(sys.stdin.read(), 'browserglass'
 // standard module. main() reads the command from sys.argv once the path is
 // popped.
 var IMPORT_BOOTSTRAP = "import sys, importlib.util as u; s = u.spec_from_file_location('browserglass', sys.argv.pop(1)); m = u.module_from_spec(s); s.loader.exec_module(m); sys.exit(m.main())";
-// The bytecode folder in $XDG_RUNTIME_DIR (per user, mode 700, cleared at
-// logout); never in the cache folder, which a sync clears as the v0 cache,
-// nor in the browserGlass/ socket folder, which uninstall removes
-var PYCACHE_NAME = "browserGlass-pyc";
+// The bytecode folder, relative to $XDG_CACHE_HOME: the native host's too
+// (browserglass.py PYC_CACHE_REL), removed by uninstall; beside the v0
+// cache folder dms/browserGlass, which a sync clears
+var PYCACHE_REL = "dms/browserGlass-pyc";
 
 // browserglass.py EXIT_KEPT: `uninstall --if-gone` found plugin.json back
 // after its grace period (an update or a reinstall) and did nothing.
@@ -85,9 +85,6 @@ var RESTART_TEXT = "Restart your browser to apply Browser Glass";
 var POLL_INTERVAL_MS = 60000;
 // The settle time after the window processes change before a status read
 var WINDOW_SETTLE_MS = 1000;
-// A light/dark switch waits longer: the dms-colors.json rewrite that follows
-// it restarts the debounce, so both make one sync
-var MODE_DEBOUNCE_MS = 2500;
 var BUSY_RETRY_MS = 2000;
 var MAX_BUSY_RETRIES = 3;
 // Failed status reads in a row before the restart poll stops
@@ -261,11 +258,34 @@ function settingsFilePath(runtimeDir) {
     return dir.charAt(0) === "/" ? dir + "/" + SETTINGS_FILE_NAME : "";
 }
 
-// Where python3 keeps the script's bytecode: an absolute runtime folder
-// only, else "" (the script then runs without a cache)
-function pycachePath(runtimeDir) {
-    var dir = String(runtimeDir || "").replace(/\/+$/, "");
-    return dir.charAt(0) === "/" ? dir + "/" + PYCACHE_NAME : "";
+// Where python3 keeps the script's bytecode: in $XDG_CACHE_HOME when
+// absolute, else in ~/.cache, as browserglass.py xdg_dir() reads them; ""
+// without an absolute home (the script then runs without a cache)
+function pycachePath(xdgCacheHome, home) {
+    var dir = String(xdgCacheHome || "");
+    if (dir.charAt(0) !== "/") {
+        dir = String(home || "");
+        if (dir.charAt(0) !== "/")
+            return "";
+        dir = dir.replace(/\/+$/, "") + "/.cache";
+    }
+    return dir.replace(/\/+$/, "") + "/" + PYCACHE_REL;
+}
+
+// What a sync reads of dms-colors.json (browserglass.py dms_colors(): the
+// surface of each mode, never the file's "mode" key), as one string: a
+// rewrite that keeps it needs no sync. Keep in step with dms_colors()
+function colorsKey(text) {
+    var doc = null;
+    try {
+        doc = JSON.parse(String(text || "").replace(/^\ufeff/, ""));
+    } catch (e) {}
+    var colors = doc && typeof doc === "object" ? doc.colors : null;
+    var surface = function (mode) {
+        var p = colors && typeof colors === "object" ? colors[mode] : null;
+        return p && typeof p === "object" && typeof p.surface === "string" ? p.surface : null;
+    };
+    return JSON.stringify([surface("dark"), surface("light")]);
 }
 
 // The python3 command that runs browserglass.py: through IMPORT_BOOTSTRAP

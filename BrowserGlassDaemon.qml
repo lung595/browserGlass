@@ -45,9 +45,9 @@ PluginComponent {
     // The --settings JSON of the next sync goes there, never in the argv
     // ("" without a runtime folder: the argv then)
     readonly property string settingsFile: Logic.settingsFilePath(Quickshell.env("XDG_RUNTIME_DIR"))
-    // python3's bytecode of the script ("" without a runtime folder: the
-    // script is compiled on each call then)
-    readonly property string pycacheDir: Logic.pycachePath(Quickshell.env("XDG_RUNTIME_DIR"))
+    // python3's bytecode of the script, the native host's folder too ("":
+    // the script is compiled on each call then)
+    readonly property string pycacheDir: Logic.pycachePath(Quickshell.env("XDG_CACHE_HOME"), home)
     // The hardware probe's answer (probeHardware()), for the "auto" lite
     // mode, and software rendering asked for in the shell's environment
     property bool hardwareWeak: false
@@ -65,7 +65,12 @@ PluginComponent {
     // Failed status reads in a row (the restart poll stops at
     // Logic.MAX_STATUS_FAILURES)
     property int statusFailures: 0
+    // True once the hardware probe answered: the start sync waits for it, so
+    // it already carries the "auto" lite mode (one sync, never two)
     property bool started: false
+    // Logic.colorsKey() of dms-colors.json as last read: a rewrite that
+    // keeps it (the "mode" key of a light/dark switch) syncs nothing
+    property string colorsKey: ""
     // The lastSync (JSON) whose pending add-on a status found loaded: the
     // sync that records it is asked for once (statusDone())
     property string companionResyncOf: ""
@@ -160,6 +165,9 @@ PluginComponent {
     function requestSync(reason, debounceMs) {
         if (!root.pluginDir)
             return false;
+        // Before the probe answered: the start sync that follows carries it
+        if (!root.started)
+            return true;
         const wait = typeof debounceMs === "number" ? debounceMs : Logic.SYNC_DEBOUNCE_MS;
         const r = Logic.syncRequest(root.book, reason || "request", Date.now(), wait);
         root.book = r.book;
@@ -173,6 +181,8 @@ PluginComponent {
     function syncNow(reason) {
         if (!root.pluginDir)
             return false;
+        if (!root.started)
+            return true;
         const r = Logic.syncRequestNow(root.book, reason || "launcher", Date.now());
         root.book = r.book;
         root.publish(syncingVar, true);
@@ -185,9 +195,9 @@ PluginComponent {
     // (SliderSetting saves its default on load, for one). Live control turned
     // off or on syncs at once: off then on within the debounce would be one
     // sync with it on, and only a sync with it off lets the add-on of a
-    // profile where it was removed in the browser be placed again. A
-    // light/dark switch waits Logic.MODE_DEBOUNCE_MS, so the dms-colors.json
-    // rewrite that follows it (800 ms) folds into the same sync
+    // profile where it was removed in the browser be placed again. The
+    // dms-colors.json rewrite that follows a light/dark switch syncs again
+    // only when it changed the surfaces (the colors FileView)
     function settingsChanged(reason) {
         if (!root.started)
             return;
@@ -197,7 +207,7 @@ PluginComponent {
         if (Logic.liveControlChanged(root.lastSettingsText, text))
             root.syncNow(reason);
         else
-            root.requestSync(reason, reason === "mode" ? Logic.MODE_DEBOUNCE_MS : undefined);
+            root.requestSync(reason);
     }
 
     // The settings go in a file the sync reads and deletes (the excluded
@@ -352,14 +362,31 @@ PluginComponent {
     }
 
     // One probe per shell start for the "auto" lite mode: the logical CPUs
-    // and the GPU render nodes. Its answer usually lands within the start
-    // sync's debounce, which settingsChanged() restarts with it: one sync
+    // and the GPU render nodes. The start sync is asked for with its answer
+    // (Proc answers a probe that timed out too), so it carries the lite mode
+    // and none follows it for the probe alone
     function probeHardware() {
         Proc.runCommand(root.hwId, ["sh", "-c", "getconf _NPROCESSORS_ONLN; ls /dev/dri 2>/dev/null | grep -c '^renderD'"], (out, code) => {
-            root.hardwareWeak = Logic.weakHardware(Logic.parseHardware(out), root.softwareEnv);
-            root.publishLite();
-            root.settingsChanged("hardware");
+            try {
+                root.hardwareWeak = Logic.weakHardware(Logic.parseHardware(out), root.softwareEnv);
+                root.publishLite();
+            } finally {
+                const first = !root.started;
+                root.started = true;
+                if (first)
+                    root.requestSync("start");
+                else
+                    root.settingsChanged("hardware");
+            }
         }, 0, 5000, root);
+    }
+
+    function colorsRead(text) {
+        const key = Logic.colorsKey(text);
+        if (key === root.colorsKey)
+            return;
+        root.colorsKey = key;
+        root.requestSync("colors");
     }
 
     function publishLite() {
@@ -706,10 +733,12 @@ PluginComponent {
         path: root.cacheHome + "/dms/dms-colors.json"
         watchChanges: true
         printErrors: false
-        onFileChanged: {
-            reload();
-            root.requestSync("colors");
-        }
+        onFileChanged: reload()
+        // The text is read once loaded (a missing file reads as ""): a
+        // sync only when the surfaces changed; none for the first load
+        // at start, which the start sync reads
+        onLoaded: root.colorsRead(text())
+        onLoadFailed: root.colorsRead("")
     }
 
     // Only while a running browser must restart: tells when it did. A
@@ -791,8 +820,8 @@ PluginComponent {
         // which sets itself up so the glass works without a visit to the
         // settings: Live control on, DMS background blur on. An existing
         // install keeps its settings (Live control stays off by default).
-        // Before `started`: these saves sync nothing, the start sync carries
-        // them.
+        // Before `started` (the hardware probe's answer): these saves sync
+        // nothing, the start sync carries them.
         const service = root.pluginService || PluginService;
         if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null) {
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
@@ -802,10 +831,9 @@ PluginComponent {
             if (!SettingsData.blurEnabled && typeof SettingsData.set === "function")
                 SettingsData.set("blurEnabled", true);
         }
+        root.colorsKey = Logic.colorsKey(colors.text());
         root.publishLite();
         root.probeHardware();
-        root.requestSync("start");
-        root.started = true;
     }
 
     Component.onDestruction: {
