@@ -35,7 +35,8 @@ LibreWolf (BG_LIBREWOLF; unsigned add-ons allowed, autoDisableScopes 15):
   4. signed: the signed xpi is deposited as is and loads, with no
      xpinstall.signatures.required anywhere in user.js.
 Firefox release (BG_FIREFOX or the auto-detected one; skipped on another
-channel):
+channel, skipped when application.ini names another app such as
+LibreWolf, whose channel-prefs.js also says "release"):
   5. signed: a profile started once (compatibility.ini names the release
      build) gets the signed xpi (pending_restart), no
      xpinstall.signatures.required in user.js; at the next start the add-on
@@ -52,6 +53,7 @@ channel):
      it again.
 """
 
+import configparser
 import json
 import os
 import re
@@ -109,6 +111,16 @@ def binary_channel(binary):
             channel = next((c for c in map(bg._channel_of, bg.FIREFOX_BUILDS)
                             if c is not None), None)
     return channel
+
+
+def binary_app_name(binary):
+    """Name= of the [App] section of the build's application.ini, or None
+    when the folder has none (a launcher script). LibreWolf ships a
+    "release" channel-prefs.js but never enforces signatures."""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read(os.path.join(os.path.dirname(os.path.realpath(binary)), "application.ini"),
+                encoding="utf-8")
+    return parser.get("App", "Name", fallback=None)
 
 
 def plugin_folder(root, signed_xpi=None):
@@ -342,6 +354,9 @@ class FirefoxReleaseSideloadE2E(_Sideload):
     ROOT = ".mozilla/firefox"
 
     def setUp(self):
+        name = binary_app_name(FIREFOX)
+        if name not in (None, "Firefox"):
+            self.skipTest("%s is %s, not a Firefox release build" % (FIREFOX, name))
         channel = binary_channel(FIREFOX)
         if channel not in bg.SIGNED_CHANNELS:
             self.skipTest("Firefox channel %r does not require signing" % channel)

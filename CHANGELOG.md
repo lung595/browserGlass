@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Pages that rewrite attributes of `<html>` or `<body>` while scrolling no longer measure their tone on every event: a value written again, or a scroll counter, measures nothing, and a theme switch is measured in the next frame, then at most once per pass gap.
 - **Less memory and fewer downloads for pictures**: one canvas for every sample, the oldest sample dropped first instead of all; a picture of another site is copied with the page's credentials (from the cache, not downloaded again), not at all with lite, nor for a JPEG on a page not darkened. A canvas app's board is read at most every 400 ms and near mid-grey keeps its tone. Dark Reader frees each decoded image at once and keeps no image data in the page's session storage; a link that is no stylesheet is not downloaded whole.
 - The companion add-on changed: a development checkout deposits the unsigned add-on until the next signed release.
+- End-to-end tests: the live test gives OFF 0.5 s past a sync's own cost on the machine (timed just before) instead of 0.5 s in all, and the Firefox release sideload tests skip a build whose `application.ini` names another browser (LibreWolf also says channel `release`).
 
 ### Fixed
 
