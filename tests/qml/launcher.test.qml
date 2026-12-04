@@ -250,6 +250,14 @@ Item {
                             "opacity": 0.2,
                             "opacity_source": "override"
                         })], ["Opacity 75%, from the DMS window rules", "Now 20%"]);
+                // DMS windows opaque: the default item and the status give the plugin's own opacity
+                SettingsData.setPluginSetting(root.pid, "opacity", 85);
+                t.check("DMS at 100%: the default item gives Browser Glass's own opacity", dmsComment({
+                        "opacity": 0.85,
+                        "opacity_source": "default",
+                        "dms_opacity": 1
+                    }), "Opacity 85% (Browser Glass default)");
+                t.check("and the status says so", items("glass status")[0].comment, "Glass is on · Opacity 85% (Browser Glass default)");
                 root.daemon.calls = [];
                 ["glass off", "verre 70", "glass sync", "glass status", "glass settings", "exclure le lien copié", "opacité du verre", "verre par défaut"].forEach(q => root.launcher.executeItem(items(q)[0]));
                 t.check("running them: by name, the opacity with its value", root.daemon.calls, [["glassCommand", "off"], ["glassCommand", "opacity 70"], ["glassCommand", "sync"], ["glassCommand", "status"], ["glassCommand", "settings"], ["glassCommand", "clipboard"], ["glassCommand", "opacity"], ["glassCommand", "opacity default"]]);

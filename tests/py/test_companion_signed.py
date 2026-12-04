@@ -546,6 +546,9 @@ class SignedStatesTest(SignedCase):
         self.assertEqual(self.fh.resolve(FIREFOX + XPI_REL).read_bytes(), self.signed)
 
 
+RFP = "privacy.resistFingerprinting"
+
+
 class MigrationTest(SignedCase):
     """A v1.1/v1.2 install (xpinstall.signatures.required false in the
     block, and in prefs.js where the browser copied it) meets the signed
@@ -554,7 +557,9 @@ class MigrationTest(SignedCase):
     ORIGINALS = (None, "true", "false")
 
     def as_v12(self, original):
-        prefs = {"browser.startup.page": "3"}
+        # RFP off: glass is on (DMS windows opaque: the plugin's own
+        # opacity) and LibreWolf would warn about it
+        prefs = {"browser.startup.page": "3", RFP: "false"}
         if original is not None:
             prefs[SIG] = original
         self.profile(LIBREWOLF, prefs=prefs)
@@ -711,7 +716,7 @@ class GuardOnFailureTest(CompanionCase):
     def test_live_control_off_with_a_read_only_prefs_js(self):
         # f1 without the signed xpi: liveControl off, browser closed,
         # prefs.js read-only: the block holds the originals meanwhile.
-        prefs = {"browser.startup.page": "3", AUTO: "11"}
+        prefs = {"browser.startup.page": "3", AUTO: "11", RFP: "false"}
         self.profile(LIBREWOLF, prefs=prefs)
         self.sync()
         managed = dict(prefs, **self.userjs(LIBREWOLF))

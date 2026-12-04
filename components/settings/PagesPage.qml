@@ -3,10 +3,48 @@ import qs.Common
 import qs.Widgets
 import qs.Modules.Plugins
 
-// Which pages are glass, and whether they are asked for light or dark.
+// Lite mode, which pages are glass, and whether they are asked for light or
+// dark.
 CategoryPage {
     id: page
     category: "pages"
+
+    required property var settings
+
+    SelectionSetting {
+        id: lite
+        objectName: "lite"
+        visible: page.shown("lite")
+        settingKey: "lite"
+        label: page.label("lite")
+        description: page.help("lite")
+        options: [
+            {
+                "label": I18n.trFor("browserGlass", "Automatic"),
+                "value": "auto"
+            },
+            {
+                "label": I18n.trFor("browserGlass", "On"),
+                "value": "on"
+            },
+            {
+                "label": I18n.trFor("browserGlass", "Off"),
+                "value": "off"
+            }
+        ]
+        defaultValue: "auto"
+    }
+
+    // What "Automatic" chose for this computer (the daemon's liteActive)
+    StyledText {
+        objectName: "liteState"
+        visible: lite.value === "auto" && page.shown("lite")
+        width: parent.width
+        text: page.settings.vars.liteActive === true ? I18n.trFor("browserGlass", "Automatic: lite mode is on for this computer") : I18n.trFor("browserGlass", "Automatic: lite mode is off for this computer")
+        wrapMode: Text.WordWrap
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.surfaceVariantText
+    }
 
     SelectionSetting {
         objectName: "siteTheme"

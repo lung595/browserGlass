@@ -20,7 +20,10 @@ Item {
             {
                 "run": () => {
                     // --- Settings JSON -------------------------------------------
-                    const defaults = root.fixture("settings-default.json");
+                    // "lite" is the last key; the contract fixture gains it with the backend
+                    const defaults = Object.assign(root.fixture("settings-default.json"), {
+                        "lite": root.fixture("settings-default.json").lite === true
+                    });
                     t.check("no pluginData gives the contract's defaults", Logic.buildSettings({}, true, false), defaults);
                     t.check("null pluginData too", Logic.buildSettings(null, true, false), defaults);
                     t.check("every contract key, in the contract's order", Object.keys(Logic.buildSettings({}, true, false)), Object.keys(defaults));
@@ -76,8 +79,46 @@ Item {
                         "readerOpaque": false,
                         "privateGlass": false,
                         "liveControl": false,
-                        "darkPages": false
+                        "darkPages": false,
+                        "lite": false
                     });
+                    t.check("lite is the last key", Object.keys(JSON.parse(Logic.settingsJson({}, true, false))).slice(-2), ["darkPages", "lite"]);
+                    t.check("liteActive: on, off, auto weak, auto strong", [Logic.liteActive("on", false), Logic.liteActive("off", true), Logic.liteActive("auto", true), Logic.liteActive("auto", false)], [true, false, true, false]);
+                    t.check("liteActive: unset or junk is auto", [Logic.liteActive(undefined, true), Logic.liteActive("turbo", true), Logic.liteActive(" ON ", false), Logic.liteActive(7, false)], [true, true, true, false]);
+                    t.check("lite reaches the settings", [Logic.buildSettings({
+                            "lite": "on"
+                        }, true, false).lite, Logic.buildSettings({}, true, false, true).lite, Logic.buildSettings({
+                            "lite": "off"
+                        }, true, false, true).lite], [true, true, false]);
+                    t.check("parseHardware", [Logic.parseHardware("8\n1\n"), Logic.parseHardware(""), Logic.parseHardware("4\n0\n"), Logic.parseHardware("x\n\n")], [{
+                                "cpus": 8,
+                                "renderNodes": 1
+                            }, {
+                                "cpus": 0,
+                                "renderNodes": null
+                            }, {
+                                "cpus": 4,
+                                "renderNodes": 0
+                            }, {
+                                "cpus": 0,
+                                "renderNodes": null
+                            }]);
+                    t.check("weakHardware", [Logic.weakHardware({
+                                "cpus": 4,
+                                "renderNodes": 1
+                            }, false), Logic.weakHardware({
+                                "cpus": 8,
+                                "renderNodes": 1
+                            }, false), Logic.weakHardware({
+                                "cpus": 8,
+                                "renderNodes": 0
+                            }, false), Logic.weakHardware({
+                                "cpus": 16,
+                                "renderNodes": 2
+                            }, true), Logic.weakHardware({
+                                "cpus": 0,
+                                "renderNodes": null
+                            }, false)], [true, false, true, true, false]);
                     t.check("blur and isLight come from DMS, not pluginData", [Logic.buildSettings({
                             "blur": false,
                             "isLight": true
@@ -152,6 +193,23 @@ Item {
                     t.check("sites argv", Logic.sitesArgv(base), ["python3", "-I", base + "/browserglass.py", "sites", "--json", "--data", base + "/data"]);
                     t.check("report argv", Logic.reportArgv(base), ["python3", "-I", base + "/browserglass.py", "report"]);
                     t.check("uninstall argv", Logic.uninstallArgv(base), ["python3", "-I", base + "/browserglass.py", "uninstall"]);
+                    // With a bytecode folder: the script is imported, the rest unchanged
+                    const pyc = "/run/user/1/browserGlass-pyc";
+                    const head = ["python3", "-I", "-X", "pycache_prefix=" + pyc, "-c", Logic.IMPORT_BOOTSTRAP, base + "/browserglass.py"];
+                    const w = {
+                        "id": 7,
+                        "pid": 4242,
+                        "app_id": "firefox"
+                    };
+                    t.check("cached sync argv", Logic.syncArgv(dir, "{}", "/run/user/1/f.json", pyc), head.concat(Logic.syncArgv(dir, "{}", "/run/user/1/f.json").slice(3)));
+                    t.check("cached active-site argv", Logic.activeSiteArgv(base, w, pyc), head.concat(Logic.activeSiteArgv(base, w).slice(3)));
+                    t.check("cached status argv", Logic.statusArgv(base, pyc), head.concat(["status", "--json"]));
+                    t.check("cached sites argv", Logic.sitesArgv(base, pyc), head.concat(["sites", "--json", "--data", base + "/data"]));
+                    t.check("cached report argv", Logic.reportArgv(base, pyc), head.concat(["report"]));
+                    t.check("the bytecode folder goes in the runtime dir", [Logic.pycachePath("/run/user/1"), Logic.pycachePath("/run/user/1/")], [pyc, pyc]);
+                    t.check("no (or a relative) runtime dir: no bytecode folder", [Logic.pycachePath(""), Logic.pycachePath(undefined), Logic.pycachePath("rel")], ["", "", ""]);
+                    t.check("the uninstall keeps no cache", Logic.uninstallArgv(base, pyc), ["python3", "-I", base + "/browserglass.py", "uninstall"]);
+                    t.ok("the import bootstrap never touches sys.path", Logic.IMPORT_BOOTSTRAP.indexOf("sys.path") < 0 && Logic.IMPORT_BOOTSTRAP.indexOf("spec_from_file_location") > 0);
                     t.check("manifest path", Logic.manifestPath(base + "//"), base + "/plugin.json");
                     t.check("sweep argv", Logic.sweepArgv(base), ["python3", "-I", "-c", Logic.STDIN_BOOTSTRAP, "uninstall", "--if-gone", base + "/plugin.json"]);
                     t.ok("EXIT_KEPT is the script's own code", t.readFile("browserglass.py").indexOf("\nEXIT_KEPT = " + Logic.EXIT_KEPT + "  #") >= 0);
@@ -160,7 +218,18 @@ Item {
                     t.ok("STDIN_BOOTSTRAP is the script's own constant", script.indexOf("\nSTDIN_BOOTSTRAP = " + JSON.stringify(Logic.STDIN_BOOTSTRAP) + "\n") >= 0);
                     t.ok("the bootstrap reads stdin, not a file", Logic.STDIN_BOOTSTRAP.indexOf("sys.stdin.read()") > 0 && Logic.STDIN_BOOTSTRAP.length < 200);
                     t.check("the plugin id", Logic.PLUGIN_ID, "browserGlass");
-                    t.check("constants of the plan", [Logic.SYNC_DEBOUNCE_MS, Logic.POLL_INTERVAL_MS], [800, 10000]);
+                    t.check("constants of the plan", [Logic.SYNC_DEBOUNCE_MS, Logic.POLL_INTERVAL_MS], [800, 60000]);
+                    t.check("windowPidKey of no window", Logic.windowPidKey([]), "");
+                    t.check("windowPidKey: sorted unique pids, no pid skipped", Logic.windowPidKey([{
+                                "pid": 3
+                            }, {
+                                "pid": 1
+                            }, {
+                                "pid": 3
+                            }, {
+                                "pid": null
+                            }, null]), "1,3");
+                    t.check("windowPidKey of a non-array", Logic.windowPidKey(undefined), "");
 
                     // --- Parsing ---------------------------------------------------
                     const syncText = t.readFile("contract/sync.json");
@@ -331,10 +400,16 @@ Item {
                     t.ok("the signed xpi warning has its own sentence", Logic.warningText("signed_xpi_unusable") !== Logic.warningText("unknown_code"));
                     let ctx = Logic.newToastContext();
                     let out = Logic.syncToasts(Logic.parseSync(t.readFile("contract/sync.json"), 0), ctx);
-                    t.check("first run: set-up toast + the zen warning", out.toasts.map(x => x.level), ["info", "warning"]);
-                    t.ok("first run with glass on asks for a restart", /restart/i.test(out.toasts[0].text));
+                    t.check("first run with glass on: one toast, the ready one", out.toasts.map(x => [x.level, x.text, x.details]), [["info", "Browser Glass ready: restart your browser", ""]]);
                     t.ok("the first run counts as the restart toast", out.ctx.restartShown);
-                    t.check("the warning toast carries the message", out.toasts[1].details, "Zen transparency mod detected; it may stack with browserGlass.");
+                    t.check("its warnings are marked shown, not toasted", out.ctx.warningsShown, JSON.parse(t.readFile("contract/sync.json")).warnings.filter(w => Logic.TOAST_WARNINGS.indexOf(w.code) >= 0).map(w => w.code + "/" + (w.profile || "")));
+                    t.ok("there is one to mark", out.ctx.warningsShown.length === 1);
+                    const offWarn = Logic.syncToasts(Logic.parseSync(JSON.stringify(Object.assign(JSON.parse(t.readFile("contract/sync.json")), {
+                        "glass": false,
+                        "reason": "blur_disabled"
+                    })), 0), Logic.newToastContext());
+                    t.check("first run with glass off: why, then the warning", offWarn.toasts.map(x => [x.level, x.text]), [["info", "Browser Glass is set up, but glass is off"], ["warning", "Zen transparency mod detected: it may stack with Browser Glass"]]);
+                    t.check("the warning toast carries the message", offWarn.toasts[1].details, "Zen transparency mod detected; it may stack with browserGlass.");
                     const firstCtx = out.ctx;
                     const later = Logic.parseSync(JSON.stringify({
                         "glass": true,

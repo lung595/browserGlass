@@ -39,6 +39,8 @@ PopoutComponent {
             return I18n.trFor("browserGlass", "%1%, browser override").arg(percent);
         case "forced":
             return I18n.trFor("browserGlass", "%1%, forced").arg(percent);
+        case "default":
+            return I18n.trFor("browserGlass", "%1%, Browser Glass default").arg(percent);
         default:
             return I18n.trFor("browserGlass", "%1%, from DMS").arg(percent);
         }

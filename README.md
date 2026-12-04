@@ -21,19 +21,21 @@ Opacity, blur and colours follow DMS, light or dark.
 | niri | Any recent version | The window rule that keeps video and text solid |
 | A Firefox-family browser | Firefox, LibreWolf, Zen, Floorp or Waterfox; native, Flatpak or Snap. Tested live: native Firefox and LibreWolf; the others follow their documented layouts, and Snap Firefox needs one extra niri rule (see [Known limits](ROADMAP.md#known-limits)) | Everything |
 | Python 3 | 3.9 or newer, standard library only | Everything (the plugin's helper script) |
-| DMS blur | **Settings → Interface style → Background blur** on | The glass itself: with blur off, Browser Glass stays off |
+| DMS blur | **Settings → Interface style → Background blur** on (Browser Glass turns it on when it is first installed) | The glass itself: with blur off, Browser Glass stays off |
 
-The glass uses the opacity of your DMS window rules (**Settings → Applications → Window rules**, the first rule with no match that sets an opacity), or your own value from the plugin settings. At 100% there is nothing to see through, so Browser Glass stays off.
+The glass uses the opacity of your DMS window rules (**Settings → Applications → Window rules**, the first rule with no match that sets an opacity), or your own value from the plugin settings. At 100% (DMS's default) Browser Glass uses its own opacity, 85%, which you can change; set the plugin's own opacity to 100% to turn the glass off.
 
 ### 1. Install
 
-Browser Glass is not in the DMS plugin registry, so it installs with git:
+Browser Glass is not in the DMS plugin registry. With DMS running, this one line installs it with git and turns it on:
 
 ```sh
-git clone https://github.com/lung595/browserGlass ~/.config/dms/plugins/browserGlass
+d="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"; [ ! -e "$d/browserGlass" ] && mkdir -p "$d" && t=$(mktemp -d "$d/.bg.XXXXXX") && git clone --depth 1 https://github.com/lung595/browserGlass "$t/browserGlass" && mv "$t/browserGlass" "$d/" && rmdir "$t" && for i in $(seq 20); do dms ipc call plugins enable browserGlass | grep -q SUCCESS && echo 'Browser Glass enabled' && break; sleep 0.5; done
 ```
 
-Then click **Settings → Plugins → Manage Registries → *Scan*** if the plugin does not appear by itself.
+- The clone goes through a hidden temporary folder, so DMS only ever sees the complete plugin. It does nothing if a `browserGlass` folder is already there (see *Updating*).
+- The loop waits for DMS to notice the new plugin, then turns it on.
+- If DMS was not running, or the plugins folder was just created, run `dms restart`, then `dms ipc call plugins enable browserGlass` (or turn **Browser Glass** on in **Settings → Plugins**).
 
 <details>
 <summary>Updating</summary>
@@ -46,11 +48,11 @@ dms restart
 `dms restart` reloads the plugin's code; your settings are kept.
 </details>
 
-### 2. Enable
+### 2. Restart your browser
 
-In **Settings → Plugins**, turn **Browser Glass** on. It sets up every browser profile it finds at once and shows *Browser Glass is set up: restart your browser to see the glass*.
+Browser Glass sets itself up: it sets up every browser profile it finds, turns DMS background blur on if it was off, turns **Live control** on, picks **Lite mode** on older computers, and uses its own opacity while DMS windows are opaque. When it shows *Browser Glass ready: restart your browser*, close every browser window and open the browser again. **Settings → Plugins → Browser Glass → Help** has these steps too.
 
-### 3. Add the widget
+### 3. Add the widget (optional)
 
 The widget is optional: the glass works without it. It shows whether the glass is on, tells you when a browser needs a restart and gives you the glass switch.
 
@@ -58,7 +60,7 @@ The widget is optional: the glass works without it. It shows whether the glass i
 
 ### 4. First steps
 
-1. **Restart your browser.** Firefox reads its style files only when it starts. Until then the widget shows a dot, and its menu names the browser to restart.
+1. **Restart your browser** if you have not yet. Firefox reads its style files only when it starts. Until then the widget shows a dot, and its menu names the browser to restart.
 2. Open a web page: the background is now the blurred, tinted desktop, and the page's pictures, video and text stay solid.
 3. Open **Settings → Plugins → Browser Glass** to check the **Status** section and tune the look.
 
@@ -99,6 +101,7 @@ The widget is optional: the glass works without it. It shows whether the glass i
 - **Knows when to restart**: Browser Glass sees which running browser has not loaded the latest change yet and names it.
 - **Every Firefox-family browser and profile**: Firefox, LibreWolf, Zen, Floorp and Waterfox, native, Flatpak and Snap, all profiles at once. Tested live: native Firefox and LibreWolf; the others follow their documented layouts, and Snap Firefox needs one extra niri rule (see [Known limits](ROADMAP.md#known-limits)).
 - **Leaves nothing behind.** Disabling the plugin restores `userChrome.css`, `userContent.css` and `user.js` byte for byte, even with the browsers open; the original preference values go back into `prefs.js` once each browser closes. A file you edited yourself keeps your edits.
+- **Light on older computers**: *Lite mode* trades the live blur of page bars for a plain see-through tint, and turns itself on with 4 processors or fewer, or without graphics acceleration.
 - **No network.** Everything, site styles included, ships with the plugin.
 
 ## Usage
@@ -146,7 +149,7 @@ A phrase needs two things: what it is about (`glass`, `verre`, `blur`, `transpar
 
 A short toast confirms each action: *Glass on*, *Glass off*, *Glass on, but not shown* (with the reason, for example when DMS blur is off), *example.org excluded*, *example.org back under glass*, *example.org is already excluded*, *example.org is not excluded*, *Glass opacity 70%* or *Browser Glass synced*. When the site cannot be told, a warning says why and nothing is done: *No browser in the foreground*, *Private window: site not detected*, *Not a web page* (a `file:` or `about:` page), *Address not supported* (an IPv6 address, or a name such as `github.io` that holds other people's sites), *Current tab uncertain*, *Browser session unreadable*, *Restart the browser once more* (after a plugin update), or *Current site not found* (try again in a few seconds).
 
-**At once, or at the next restart.** With **Live control** on (off by default, see [Settings](#live-control)) and its companion add-on running in the browser, an exclusion applies to the open pages at once: the toast says *example.org excluded*. Otherwise the toast says *example.org excluded — applies after a restart* (or *example.org back under glass — applies after a restart*): the change is written, and the browser shows it after its next restart. That is the case on Firefox release builds, before the first browser restart after the add-on was installed, in Flatpak and Snap browsers and in private windows (see [Troubleshooting](#troubleshooting)). `glass on`, `glass off` and the opacity always need a browser restart for the browser's own bars: the window itself follows at once.
+**At once, or at the next restart.** With **Live control** on (on for a new install, see [Settings](#live-control)) and its companion add-on running in the browser, an exclusion applies to the open pages at once: the toast says *example.org excluded*. Otherwise the toast says *example.org excluded — applies after a restart* (or *example.org back under glass — applies after a restart*): the change is written, and the browser shows it after its next restart. That is the case on Firefox release builds, before the first browser restart after the add-on was installed, in Flatpak and Snap browsers and in private windows (see [Troubleshooting](#troubleshooting)). `glass on`, `glass off` and the opacity always need a browser restart for the browser's own bars: the window itself follows at once.
 
 **Which site.** The site is taken from the browser window in focus, or the one that was in focus just before the launcher opened; with several browsers open, it is that window's browser. The companion add-on reports the open tab's host; without it, Browser Glass reads the browser's saved session, which can be some seconds late (when it is more than 10 s old, the toast adds *from the session saved 25 s ago*). A private window is never read: `exclude site` refuses there.
 
@@ -190,6 +193,7 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| **Lite mode** | Automatic | Lighter effects for older computers (see [Lite mode](docs/GUIDE.md#lite-mode)): *Automatic* turns it on with 4 processors or fewer, or without graphics acceleration; *On*; *Off* |
 | **Site theme** | Follow DMS | The light or dark scheme websites are asked for: *Follow DMS*, *Always dark*, *Always light* or *Leave as is* (your browser's own choice) |
 | **Dark pages** | On | Under a dark theme, the companion add-on switches light pages to their own dark theme when they have one, otherwise turns them dark with the bundled [Dark Reader](https://darkreader.org) engine, and their background becomes glass. Needs *Live control* |
 | **Glass web pages** | On | Off: only the browser's own interface (tabs, address bar) is glass |
@@ -211,7 +215,7 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Live control** | Off | Installs Browser Glass's small companion add-on in each browser profile, so that the launcher's glass commands apply at once instead of at the next browser restart. The add-on is signed by Mozilla, so every Firefox build loads it, release included; Browser Glass lets add-ons placed in the profile folder load without a prompt. Uninstalling Browser Glass removes the add-on and puts these settings back. Off, the pages get the basic glass only: the sites' own dark themes, Dark pages, the bars' veil and the text kept readable all need the add-on. It is off until you turn it on, as it changes the browsers' add-on settings; the widget's popout says what it would add while it is off |
+| **Live control** | On for a new install (an earlier install keeps its own) | Installs Browser Glass's small companion add-on in each browser profile, so that the launcher's glass commands apply at once instead of at the next browser restart. The add-on is signed by Mozilla, so every Firefox build loads it, release included; Browser Glass lets add-ons placed in the profile folder load without a prompt. Uninstalling Browser Glass removes the add-on and puts these settings back. Off, the pages get the basic glass only: the sites' own dark themes, Dark pages, the bars' veil and the text kept readable all need the add-on. It is off until you turn it on, as it changes the browsers' add-on settings; the widget's popout says what it would add while it is off |
 
 The page, like the **Status** page, has a line for it:
 
@@ -221,7 +225,7 @@ The page, like the **Status** page, has a line for it:
 | *Live control: waiting for a browser restart* | The add-on is in place and loads at the next browser start. After a plugin update, it also shows while the browser still runs the older add-on |
 | *Live control: not available for these browsers; changes apply at the next restart* | No profile could take the add-on: a Firefox release, ESR or Beta build (the add-on is not signed yet), only Flatpak and Snap browsers, or a browser that refused it (see [Troubleshooting](#troubleshooting)) |
 | *Live control: the add-on was removed in the browser; turn Live control off and on to add it back* | The add-on was removed in about:addons, so Browser Glass leaves it out and puts the add-on settings back. Turn **Live control** off and on to install it again |
-| *Live control: off. Pages get the basic glass only; turn it on for site dark themes, veiled bars and sharp text* | The setting is off (the default) |
+| *Live control: off. Pages get the basic glass only; turn it on for site dark themes, veiled bars and sharp text* | The setting is off (the default of an earlier install) |
 
 The [user guide](docs/GUIDE.md#live-control) explains how it works.
 
@@ -327,7 +331,7 @@ Turn on **Settings → Interface style → Background blur**. Without blur, glas
 <details>
 <summary><b>The status says <i>Window opacity is 100%</i></b></summary>
 
-Your DMS window rules give windows an opacity of 1 (or none at all). Set an opacity below 100% in **Settings → Applications → Window rules**, or turn on **Override** in the Browser Glass settings and pick a **Browser opacity**.
+The opacity in use is 100%: **Override** is on with a **Browser opacity** of 100%, or the command line forced it. Pick a lower **Browser opacity**, or turn **Override** off to follow DMS (or Browser Glass's own 85% while DMS windows are opaque).
 </details>
 
 <details>
@@ -384,9 +388,9 @@ Click **Copy report** in **Settings → Plugins → Browser Glass → Status** a
 ## Privacy
 
 - **No network access at all.** The site styles ship with the plugin; nothing is downloaded or sent, at install or at run time.
-- **What is written, and where.** In each browser profile: `chrome/dms-glass-chrome.css`, `chrome/dms-glass-content.css`, one `@import` line in `userChrome.css` and in `userContent.css`, a marked block of up to three preferences in `user.js`, and the clean-up of those preferences in `prefs.js`. For niri: `~/.config/niri/dms-browser-glass.kdl` and one `include` line in `~/.config/niri/config.kdl`. For itself: a state file, a lock and the backups of the browser files in `~/.local/state/dms/browserGlass/` (`$XDG_STATE_HOME`). With **Live control**, also the companion add-on `extensions/browserglass@companion.xpi` and up to three more preferences in each profile, the helper's manifest `~/.mozilla/native-messaging-hosts/browserglass.json`, its launcher script `~/.local/state/dms/browserGlass/native-host`, and while a browser runs, a socket and two small files in `$XDG_RUNTIME_DIR/browserGlass/`. Its state folder also keeps `state-dirs.json` (the folders made for the state folder, with or without Live control) and `native-dirs.json` (the folders made for that manifest). Before each sync, the settings go in `$XDG_RUNTIME_DIR/browserGlass-sync-settings.json`, which the sync reads and deletes. Your DMS window rules and `~/.config/dms/firefox.css` are never touched. [More](docs/GUIDE.md#what-is-written-where)
+- **What is written, and where.** In each browser profile: `chrome/dms-glass-chrome.css`, `chrome/dms-glass-content.css`, one `@import` line in `userChrome.css` and in `userContent.css`, a marked block of up to three preferences in `user.js`, and the clean-up of those preferences in `prefs.js`. For niri: `~/.config/niri/dms-browser-glass.kdl` and one `include` line in `~/.config/niri/config.kdl`. For itself: a state file, a lock and the backups of the browser files in `~/.local/state/dms/browserGlass/` (`$XDG_STATE_HOME`). With **Live control**, also the companion add-on `extensions/browserglass@companion.xpi` and up to three more preferences in each profile, the helper's manifest `~/.mozilla/native-messaging-hosts/browserglass.json`, its launcher script `~/.local/state/dms/browserGlass/native-host`, and while a browser runs, a socket and two small files in `$XDG_RUNTIME_DIR/browserGlass/`. Its state folder also keeps `state-dirs.json` (the folders made for the state folder, with or without Live control) and `native-dirs.json` (the folders made for that manifest). Before each sync, the settings go in `$XDG_RUNTIME_DIR/browserGlass-sync-settings.json`, which the sync reads and deletes, and Python keeps its compiled copy of the helper script in `$XDG_RUNTIME_DIR/browserGlass-pyc/` (memory only, cleared at logout). Your DMS window rules and `~/.config/dms/firefox.css` are never touched. [More](docs/GUIDE.md#what-is-written-where)
 - **Backups first.** The first time a browser file is changed, its original is saved. [More](docs/GUIDE.md#backups)
-- **No timer at rest.** Browser Glass acts only when a setting, the DMS colours, the blur or the window rules change, and checks the browsers every 10 s only while one needs a restart. The launcher asks for the current site only when you type a glass command.
+- **No timer at rest.** Browser Glass acts only when a setting, the DMS colours, the blur or the window rules change, and checks the browsers only while one needs a restart: when browser windows open or close, and otherwise once a minute. The launcher asks for the current site only when you type a glass command.
 - **The companion add-on stays local.** With **Live control**, the add-on tells the Browser Glass helper the host of the active tab of the browser window in focus (`account.example.org`, never the full address or the page) and a short hash of its title, so the launcher can tell which site you mean. The helper is started by the browser, talks only to it and to Browser Glass on your machine, and keeps that host in a file under `$XDG_RUNTIME_DIR/browserGlass/` (memory, readable by you only), deleted when the browser closes. Nothing is written elsewhere, logged or sent. Private windows are never seen.
 - **The anonymous report** holds versions, counts, settings and warning codes: no path, profile name, site or address. It is built only when you ask, goes to your clipboard, and is never sent anywhere.
 - **Uninstalling leaves nothing.** Disabling the plugin restores `userChrome.css`, `userContent.css` and `user.js` byte for byte, even with the browsers open; the original preference values go back into `prefs.js` once each browser closes (a cleaner waits for it, for up to 7 days). It also removes the niri file and line, the companion add-on, its preferences and the helper's files, and the plugin's state. A file you edited yourself since its backup keeps your edits: only Browser Glass's lines are taken out, and the backup stays for you. Deleting the plugin folder while DMS runs starts the same clean-up on its own. [More](docs/GUIDE.md#uninstalling)

@@ -246,6 +246,18 @@ Item {
                 t.check("always light", synced().siteTheme, "light");
                 control("siteTheme").choose("Leave as is");
                 t.check("leave as is", synced().siteTheme, "none");
+                // Lite mode: automatic by default, says what it chose
+                openCategory("pages");
+                t.check("lite mode: its label and default", [control("lite").label, control("lite").value], ["Lite mode", "auto"]);
+                t.ok("automatic: the state line shows", control("liteState").visible);
+                t.check("automatic, a strong computer", control("liteState").text, "Automatic: lite mode is off for this computer");
+                PluginService.setGlobalVar(root.pid, "liteActive", true);
+                t.check("automatic, a weak computer", control("liteState").text, "Automatic: lite mode is on for this computer");
+                control("lite").choose("On");
+                t.check("lite saves its value", lastSave(), [root.pid, "lite", "on"]);
+                t.check("lite in the sync settings", synced().lite, true);
+                t.ok("on by hand: no state line", !control("liteState").visible);
+                control("lite").choose("Automatic");
             }
         },
         {
@@ -384,6 +396,21 @@ Item {
                 t.check("DMS opacity while overridden: both values", control("dmsOpacity").text, "DMS window opacity: 85%, the glass uses 70%");
                 t.ok("Zen warning raised", root.page.zenWarning);
                 t.check("override opacity line", control("statusOpacity").text, "Opacity 70%, set by the override");
+                setGlass({
+                    "opacity": 0.85,
+                    "opacity_source": "default",
+                    "dms_opacity": 1
+                });
+                t.check("DMS windows opaque: the plugin's own opacity", [control("statusOpacity").text, control("dmsOpacity").text], ["Opacity 85%, Browser Glass's default (DMS windows are opaque)", "DMS window opacity: 100%, the glass uses 85%"]);
+                setGlass({
+                    "opacity": 0.7,
+                    "opacity_source": "override"
+                }, [{
+                        "code": "zen_transparency_mod",
+                        "message": "x",
+                        "family": "zen",
+                        "profile": "p"
+                    }]);
                 t.check("the warning says what it means, for which browser", findAll(control("statusBlock"), "statusWarning", []).map(i => i.text), ["Zen: Zen transparency mod detected: it may stack with Browser Glass"]);
                 setGlass({
                     "opacity": 0.7,
@@ -486,7 +513,8 @@ Item {
                 };
                 walk(control("settingsShell"));
                 t.check("every setting is indexed", settings.filter(n => !indexed[n]), []);
-                t.check("all the settings are there", settings.slice().sort(), ["darkPages", "excludedSites", "genericStyle", "glassEnabled", "liveControl", "newTabGlass", "opacity", "opacityOverride", "pagesTransparent", "privateGlass", "readerOpaque", "siteList", "siteTheme"]);
+                t.ok("the getting-started steps are on the Help page", find(control("page:help"), "setupGuide") !== null);
+                t.check("all the settings are there", settings.slice().sort(), ["darkPages", "excludedSites", "genericStyle", "glassEnabled", "lite", "liveControl", "newTabGlass", "opacity", "opacityOverride", "pagesTransparent", "privateGlass", "readerOpaque", "siteList", "siteTheme"]);
                 t.check("the labels come from the index", [control("opacityOverride").label, control("siteList").label, control("openGuide").text], ["Override", "Dedicated site styles", "Guide"]);
             }
         },
@@ -518,7 +546,10 @@ Item {
                 t.press(control("excludeClipboard"));
                 t.check("the matched button works", root.daemon.calls[root.daemon.calls.length - 1], ["excludeClipboard"]);
                 control("searchInput").text = "opacity";
-                t.check("a search across pages", shownPages(), ["status", "opacity"]);
+                t.check("a search across pages (the getting-started steps name the opacity)", shownPages(), ["status", "opacity", "help"]);
+                control("searchInput").text = "install";
+                t.ok("searching install finds the getting-started steps", shownPages().indexOf("help") >= 0 && control("setupGuide").visible);
+                t.ok("which say to restart the browser, and name no bar widget added by itself", control("setupGuideSteps").text.indexOf("1. Restart your browser") === 0 && control("setupGuideSteps").text.indexOf("5. Optional: add the Browser Glass widget") > 0);
                 t.ok("no intro paragraph in a search", !control("about").visible);
                 control("searchInput").text = "slider";
                 t.check("the slider hidden (override off): its override switch shows instead", [control("opacityOverride").visible, control("opacity").visible, view.counts], [true, false, {

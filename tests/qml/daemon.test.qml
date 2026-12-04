@@ -27,12 +27,14 @@ Item {
     readonly property string colorsPath: "/tmp/fakehome/.cache/dms/dms-colors.json"
     readonly property string runDir: "/tmp/fakehome/run"
     readonly property string runFile: runDir + "/browserGlass-sync-settings.json"
+    readonly property string pyc: runDir + "/browserGlass-pyc"
     readonly property string syncId: "browserGlass.sync"
     readonly property string statusId: "browserGlass.status"
     readonly property string sitesId: "browserGlass.sites"
     readonly property string reportId: "browserGlass.report"
     readonly property string pasteId: "browserGlass.paste"
     readonly property string siteId: "browserGlass.site"
+    readonly property string hwId: "browserGlass.hw"
     readonly property string busyText: "another browserGlass command holds the state lock; try again"
 
     property string script: ""
@@ -64,7 +66,8 @@ Item {
     // A clean shell, then a daemon. manual: nothing launches until
     // Proc.flush() (otherwise Proc's debounce timers run, as in DMS)
     // `extra`: more saved settings of the plugin (liveControl, off by default)
-    function fresh(manual, extra) {
+    // (noTrigger: undefined makes it a first install); blur false: DMS blur off
+    function fresh(manual, extra, blur) {
         Proc.reset();
         Proc.autoRun = !manual;
         ProcessLog.reset();
@@ -79,11 +82,18 @@ Item {
         PopoutService.reset();
         NiriService.reset();
         SettingsData.reset();
+        SettingsData.blurEnabled = blur !== false;
         SessionData.isLightMode = false;
+        // An existing install unless extra says {noTrigger: undefined} (a
+        // first install: the daemon saved noTrigger at every start since 1.1.0)
+        const store = Object.assign({
+            "enabled": true,
+            "noTrigger": true
+        }, extra || {});
+        if (store.noTrigger === undefined)
+            delete store.noTrigger;
         SettingsData.pluginSettings = {
-            "browserGlass": Object.assign({
-                "enabled": true
-            }, extra || {})
+            "browserGlass": store
         };
         FileViewLog.reset();
         FileViewLog.put(root.manifest, "{\"id\": \"browserGlass\"}\n");
@@ -96,6 +106,7 @@ Item {
         Proc.setResult(root.syncId, root.fx.sync, 0);
         Proc.setResult(root.statusId, root.fx.status, 0);
         Proc.setResult(root.sitesId, root.fx.sites, 0);
+        Proc.setResult(root.hwId, "16\n1\n", 0);
         root.d = daemonComponent.createObject(root);
         return root.d;
     }
@@ -128,8 +139,12 @@ Item {
         const vars = PluginService.globalVars.browserGlass || {};
         return vars[name];
     }
+    // The contract defaults, with "lite" last (the fixture gains it with the
+    // backend)
     function defaults(changes) {
-        return Object.assign(JSON.parse(root.fx.settings), changes || {});
+        const d = JSON.parse(root.fx.settings);
+        d.lite = d.lite === true;
+        return Object.assign(d, changes || {});
     }
     // The status fixture with other warnings and restart_needed
     function statusWith(restartNeeded, warnings) {
@@ -222,14 +237,10 @@ Item {
                         "isLight": true,
                         "opacity": 0.7
                     }));
-                    t.check("argv", root.syncs()[0], Logic.syncArgv(root.dir, JSON.stringify(s), root.runFile));
+                    t.check("argv", root.syncs()[0], Logic.syncArgv(root.dir, JSON.stringify(s), root.runFile, root.pyc));
                     t.check("the settings file is read at launch, then gone", [Proc.launched.filter(l => l.id === root.syncId)[0].settingsFile, FileViewLog.has(root.runFile)], [JSON.stringify(s), false]);
-                    t.check("then one status", Proc.commandsFor(root.statusId), [Logic.statusArgv(root.dir)]);
-                    t.check("and the sites list once", Proc.commandsFor(root.sitesId), [Logic.sitesArgv(root.dir)]);
-                    t.check("sites are shared", root.gv("sites"), JSON.parse(root.fx.sites).map(x => ({
-                                "name": x.name,
-                                "domains": x.domains
-                            })));
+                    t.check("then one status", Proc.commandsFor(root.statusId), [Logic.statusArgv(root.dir, root.pyc)]);
+                    t.check("no sites list at start: the settings page loads it", Proc.commandsFor(root.sitesId), []);
                     t.check("syncing is over", root.gv("syncing"), false);
                     // A change after the sync ran: a sync of its own
                     root.save("siteTheme", "dark");
@@ -250,8 +261,8 @@ Item {
                     Proc.flush();
                     t.check("the start sync ran", root.syncs().length, 1);
                     const first = root.syncs()[0];
-                    t.check("no setting yet: the contract defaults", root.settingsOf(first), JSON.parse(root.fx.settings));
-                    t.check("keys in the contract's order", Object.keys(root.settingsOf(first)), Object.keys(JSON.parse(root.fx.settings)));
+                    t.check("no setting yet: the contract defaults", root.settingsOf(first), root.defaults());
+                    t.check("keys in the contract's order", Object.keys(root.settingsOf(first)), Object.keys(root.defaults()));
                     t.ok("--settings is compact JSON", first[first.indexOf("--settings") + 1].indexOf("\n") < 0);
                     Proc.flush();
                     root.mark = Proc.calls.length;
@@ -307,12 +318,12 @@ Item {
                 "run": () => {
                     root.fresh(true);
                     Proc.flush();
-                    t.check("first run: the set-up toast, then the Zen warning", ToastService.log.map(x => [x.level, x.message]), [["info", "Browser Glass is set up: restart your browser to see the glass"], ["warning", "Zen transparency mod detected: it may stack with Browser Glass"]]);
-                    t.check("toasts carry the plugin's category", ToastService.log.map(x => x.category), ["browserGlass", "browserGlass"]);
+                    t.check("first run: one notification, the Zen warning only in the status", ToastService.log.map(x => [x.level, x.message]), [["info", "Browser Glass ready: restart your browser"]]);
+                    t.check("toasts carry the plugin's category", ToastService.log.map(x => x.category), ["browserGlass"]);
                     t.check("lastSync is shared", root.gv("lastSync"), Logic.parseSync(root.fx.sync, 0).result);
                     t.check("glassActive is shared", root.gv("glassActive"), true);
                     Proc.flush();
-                    t.check("the same warning in status: no second toast", ToastService.log.length, 2);
+                    t.check("the same warning in status: no toast", ToastService.log.length, 1);
                     t.check("status is shared", root.gv("status"), JSON.parse(root.fx.status));
                     t.check("restartNeeded is shared", [root.gv("restartNeeded"), root.d.restartNeeded], [true, true]);
                     t.check("no error", root.gv("lastError") ?? "", "");
@@ -322,19 +333,19 @@ Item {
                     root.d.requestSync("test");
                     Proc.flush();
                     Proc.flush();
-                    t.check("a no-op sync shows nothing", ToastService.log.length, 2);
+                    t.check("a no-op sync shows nothing", ToastService.log.length, 1);
 
                     // A failure: one toast per distinct error
                     Proc.setResult(root.syncId, root.fx.error, 2);
                     root.d.requestSync("test");
                     Proc.flush();
-                    t.check("an error toast with the error text", ToastService.log.slice(2).map(x => [x.level, x.message, x.details]), [["error", "Browser Glass sync failed", "invalid --settings: expected a JSON object"]]);
+                    t.check("an error toast with the error text", ToastService.log.slice(1).map(x => [x.level, x.message, x.details]), [["error", "Browser Glass sync failed", "invalid --settings: expected a JSON object"]]);
                     t.check("lastError is shared", root.gv("lastError"), "invalid --settings: expected a JSON object");
                     Proc.flush();
                     root.d.requestSync("test");
                     Proc.flush();
                     Proc.flush();
-                    t.check("the same error again: no second toast", ToastService.log.length, 3);
+                    t.check("the same error again: no second toast", ToastService.log.length, 2);
 
                     // The state lock: silent retries on a 2 s debounce, then one toast
                     Proc.setResult(root.syncId, JSON.stringify({
@@ -345,10 +356,10 @@ Item {
                     Proc.flush();
                     Proc.flush();
                     Proc.flush();
-                    t.check("busy: three retries, silent", ToastService.log.length, 3);
+                    t.check("busy: three retries, silent", ToastService.log.length, 2);
                     t.check("on the 2 s retry debounce", root.syncCalls().slice(root.mark + 1).map(c => c.debounceMs), [2000, 2000, 2000]);
                     Proc.flush();
-                    t.check("still busy after them: one error toast", ToastService.log.slice(3).map(x => [x.level, x.details]), [["error", root.busyText]]);
+                    t.check("still busy after them: one error toast", ToastService.log.slice(2).map(x => [x.level, x.details]), [["error", root.busyText]]);
                     t.check("and no more retries", Proc.isPending(root.syncId), false);
 
                     // Back to normal: the error clears
@@ -357,7 +368,7 @@ Item {
                     Proc.flush();
                     Proc.flush();
                     t.check("a good sync clears lastError", root.gv("lastError"), "");
-                    t.check("and shows nothing", ToastService.log.length, 4);
+                    t.check("and shows nothing", ToastService.log.length, 3);
                     root.d.destroy();
                 }
             },
@@ -401,6 +412,7 @@ Item {
             {
                 "run": () => {
                     root.fresh(true);
+                    root.d.pollIntervalMs = 500;
                     Proc.setResult(root.statusId, root.statusWith(false, []), 0);
                     Proc.flush();
                     Proc.flush();
@@ -416,10 +428,10 @@ Item {
                 }
             },
             {
-                "wait": Logic.POLL_INTERVAL_MS + 400,
+                "wait": 900,
                 "run": () => {
-                    t.check("a status is asked for every 10 s", Proc.isPending(root.statusId), true);
-                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir));
+                    t.check("a status is asked for every POLL interval", Proc.isPending(root.statusId), true);
+                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir, root.pyc));
                     t.check("nothing else", Proc.pendingIds(), [root.statusId]);
                     // The browser restarted
                     Proc.setResult(root.statusId, root.statusWith(false, []), 0);
@@ -430,7 +442,7 @@ Item {
                 }
             },
             {
-                "wait": Logic.POLL_INTERVAL_MS + 400,
+                "wait": 900,
                 "run": () => {
                     t.check("no status asked for once stopped", Proc.calls.length, root.mark);
                     t.check("nothing pending", Proc.pendingIds(), []);
@@ -450,6 +462,192 @@ Item {
                     root.d.statusDone(root.statusWith(true, []), 0);
                     root.d.statusDone("", 1);
                     t.check("a good status resets the count", root.d.polling, true);
+                    root.d.destroy();
+                }
+            },
+            // --- First install: set up without a visit to the settings ----------
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    }, false);
+                    t.check("first install, blur off: DMS blur turned on", SettingsData.sets, [["blurEnabled", true]]);
+                    t.check("and Live control saved on", PluginService.saves.filter(x => x[1] === "liveControl"), [["browserGlass", "liveControl", true]]);
+                    t.check("one start sync asked for", root.syncCalls().length, 1);
+                    Proc.flush();
+                    t.check("exactly one sync", root.syncs().length, 1);
+                    const s = root.settingsOf(root.syncs()[0]);
+                    t.check("it carries Live control and blur", [s.liveControl, s.blur], [true, true]);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    });
+                    t.check("first install, blur already on: no set", SettingsData.sets, []);
+                    Proc.flush();
+                    t.check("Live control on in its sync", root.settingsOf(root.syncs()[0]).liveControl, true);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            {
+                "run": () => {
+                    root.fresh(true, {}, false);
+                    t.check("existing install, blur off: no set", SettingsData.sets, []);
+                    t.check("and no Live control save", PluginService.saves.filter(x => x[1] === "liveControl"), []);
+                    Proc.flush();
+                    t.check("its sync keeps blur off and Live control off", [root.settingsOf(root.syncs()[0]).blur, root.settingsOf(root.syncs()[0]).liveControl], [false, false]);
+                    Proc.flush();
+                    // The settings page asks for the sites list
+                    root.d.loadSites();
+                    Proc.flush();
+                    t.check("loadSites shares the list", root.gv("sites"), JSON.parse(root.fx.sites).map(x => ({
+                                "name": x.name,
+                                "domains": x.domains
+                            })));
+                    root.d.destroy();
+                }
+            },
+            // --- Lite mode: the hardware probe -----------------------------------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    t.check("one hardware probe at start", Proc.calls.filter(c => c.id === root.hwId).map(c => c.command[0]), ["sh"]);
+                    t.check("liteActive is off before the probe", root.gv("liteActive") === true, false);
+                    Proc.flush();
+                    t.check("a strong computer: lite off, one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true);
+                    Proc.setResult(root.hwId, "2\n1\n", 0);
+                    Proc.flush();
+                    t.check("2 CPUs: lite on in the first sync, still one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite], [1, true]);
+                    t.check("liteActive is shared", root.gv("liteActive"), true);
+                    Proc.flush();
+                    root.save("lite", "off");
+                    t.check("lite off by hand: shared at once", root.gv("liteActive"), false);
+                    Proc.flush();
+                    t.check("and synced", root.settingsOf(Proc.lastCommand(root.syncId)).lite, false);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true, {
+                        "lite": "off"
+                    });
+                    Proc.setResult(root.hwId, "2\n0\n", 1);
+                    Proc.flush();
+                    t.check("lite off on a weak computer", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
+                    Proc.flush();
+                    root.d.destroy();
+
+                    root.fresh(true, {
+                        "lite": "on"
+                    });
+                    Proc.flush();
+                    t.check("lite on on a strong computer", [root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive")], [true, true]);
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            // --- Restart check on window events ---------------------------------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    root.d.windowSettleMs = 100;
+                    Proc.setResult(root.statusId, root.statusWith(true, []), 0);
+                    Proc.flush();
+                    Proc.flush();
+                    t.check("a restart is needed", root.d.restartNeeded, true);
+                    t.check("nothing pending", Proc.pendingIds(), []);
+                    root.mark = Proc.commandsFor(root.statusId).length;
+                    NiriService.windows = [{
+                            "id": 1,
+                            "pid": 42,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                    t.check("no status before the settle time", Proc.isPending(root.statusId), false);
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a new window process: one status read", Proc.pendingIds(), [root.statusId]);
+                    t.check("with the status argv", Proc.calls[Proc.calls.length - 1].command, Logic.statusArgv(root.dir, root.pyc));
+                    Proc.flush();
+                    t.check("it ran", Proc.commandsFor(root.statusId).length, root.mark + 1);
+                    root.mark = Proc.calls.length;
+                    // Only the title changes: same processes
+                    NiriService.windows = [{
+                            "id": 1,
+                            "pid": 42,
+                            "app_id": "firefox",
+                            "title": "b"
+                        }];
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a title change reads no status", Proc.calls.length, root.mark);
+                    // The restart is done: window events read nothing
+                    root.d.statusDone(root.statusWith(false, []), 0);
+                    t.check("no restart needed", root.d.restartNeeded, false);
+                    NiriService.windows = [{
+                            "id": 2,
+                            "pid": 43,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                    root.mark = Proc.calls.length;
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("no restart needed: a new process reads no status", Proc.calls.length, root.mark);
+                    root.d.statusDone(root.statusWith(true, []), 0);
+                    // A sync pending: its end reads a status anyway
+                    root.d.requestSync("test");
+                    t.check("a sync is pending", root.d.book.phase, "scheduled");
+                    root.mark = Proc.calls.filter(c => c.id === root.statusId).length;
+                    NiriService.windows = [{
+                            "id": 3,
+                            "pid": 44,
+                            "app_id": "firefox",
+                            "title": "a"
+                        }];
+                }
+            },
+            {
+                "wait": 300,
+                "run": () => {
+                    t.check("a sync pending: the window event reads no status", Proc.calls.filter(c => c.id === root.statusId).length, root.mark);
+                    Proc.flush();
+                    Proc.flush();
+                    root.d.destroy();
+                }
+            },
+            // --- A light/dark switch and the colours that follow: one sync -------
+            {
+                "run": () => {
+                    root.fresh(true);
+                    Proc.flush();
+                    Proc.flush();
+                    root.mark = root.syncs().length;
+                    SessionData.isLightMode = true;
+                    t.check("a light/dark switch waits MODE_DEBOUNCE_MS", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.MODE_DEBOUNCE_MS);
+                    FileViewLog.change(root.colorsPath, "{\"light\": {}}\n");
+                    t.check("the colours restart it on the usual debounce", root.syncCalls()[root.syncCalls().length - 1].debounceMs, Logic.SYNC_DEBOUNCE_MS);
+                    Proc.flush();
+                    t.check("one sync for both", root.syncs().length, root.mark + 1);
+                    t.check("in light mode", root.settingsOf(Proc.lastCommand(root.syncId)).isLight, true);
+                    Proc.flush();
                     root.d.destroy();
                 }
             },
@@ -500,7 +698,7 @@ Item {
                     t.check("sync answers OK", IpcRegistry.call("browserGlass", "sync"), "OK");
                     Proc.flush();
                     t.check("and runs one sync", root.syncs().length, root.mark + 1);
-                    t.check("with the sync argv", Proc.lastCommand(root.syncId), Logic.syncArgv(root.dir, Logic.settingsJson({}, true, false), root.runFile));
+                    t.check("with the sync argv", Proc.lastCommand(root.syncId), Logic.syncArgv(root.dir, Logic.settingsJson({}, true, false), root.runFile, root.pyc));
                     Proc.flush();
 
                     t.check("toggle turns glass off", IpcRegistry.call("browserGlass", "toggle"), "glass off");
@@ -561,7 +759,7 @@ Item {
                     Proc.setResult(root.reportId, "browserGlass report\nversion 1.0.0\n", 0);
                     t.check("report answers OK", IpcRegistry.call("browserGlass", "report"), "OK");
                     Proc.flush();
-                    t.check("it runs the report argv", Proc.commandsFor(root.reportId), [Logic.reportArgv(root.dir)]);
+                    t.check("it runs the report argv", Proc.commandsFor(root.reportId), [Logic.reportArgv(root.dir, root.pyc)]);
                     t.check("and copies it with dms cl copy", Quickshell.detached, [["dms", "cl", "copy", "--", "browserGlass report\nversion 1.0.0\n"]]);
                     t.check("one info toast", ToastService.log.slice(-1).map(x => [x.level, x.message]), [["info", "Report copied to the clipboard"]]);
                     Proc.setResult(root.reportId, JSON.stringify({
@@ -570,14 +768,16 @@ Item {
                     IpcRegistry.call("browserGlass", "report");
                     Proc.flush();
                     t.check("a failed report: an error toast, nothing copied", [ToastService.log.slice(-1).map(x => [x.level, x.details]), Quickshell.detached.length], [[["error", "boom"]], 1]);
-                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || l.command[2].indexOf(root.dir + "/") === 0), true);
+                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || (l.id === root.hwId && l.command[0] === "sh") || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
                     root.d.destroy();
                 }
             },
             // --- Launcher: noTrigger -------------------------------------------------
             {
                 "run": () => {
-                    root.fresh(true);
+                    root.fresh(true, {
+                        "noTrigger": undefined
+                    });
                     t.check("noTrigger saved at start", PluginService.saves.filter(x => x[1] === "noTrigger"), [["browserGlass", "noTrigger", true]]);
                     t.check("and one start sync only", root.syncCalls().length, 1);
                     Proc.flush();
@@ -616,6 +816,7 @@ Item {
                     const argv = root.syncs()[0];
                     t.check("no runtime dir: the settings in argv", [argv.indexOf("--settings-file"), argv[argv.indexOf("--settings") + 1]], [-1, root.d.lastSettingsText]);
                     t.check("and no file written", FileViewLog.writes.filter(w => w[0].indexOf("sync-settings") >= 0), []);
+                    t.check("nor a bytecode folder: the script form", argv.slice(0, 4), ["python3", "-I", root.scriptPath, "sync"]);
                     root.d.destroy();
                 }
             },
@@ -762,7 +963,7 @@ Item {
                     t.check("an active-site lookup starts", Proc.isPending(root.siteId), true);
                     t.check("asked once while it runs", [root.d.siteFor(), Proc.calls.filter(c => c.id === root.siteId).length], [null, 1]);
                     Proc.flush();
-                    t.check("for the focused window", Proc.lastCommand(root.siteId), Logic.activeSiteArgv(root.dir, NiriService.windows[0]));
+                    t.check("for the focused window", Proc.lastCommand(root.siteId), Logic.activeSiteArgv(root.dir, NiriService.windows[0], root.pyc));
                     t.check("by its window id, never its title", [Proc.lastCommand(root.siteId).indexOf("--window-id=3") >= 0, Proc.lastCommand(root.siteId).join(" ").indexOf("Proton Mail")], [true, -1]);
                     t.check("the launcher is asked to update", PluginService.launcherUpdates, ["browserGlass"]);
                     t.check("then the site is known", root.d.siteFor().domain, "proton.me");
@@ -1026,7 +1227,7 @@ Item {
             },
             {
                 "run": () => {
-                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId].sort());
+                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId, root.hwId].sort());
                     t.check("a pending sync never runs after unload", [Proc.flush(), Proc.isPending(root.syncId)], [0, false]);
                     t.check("reload/quit: no uninstall", Quickshell.detached, []);
                     t.check("no sweep either", ProcessLog.runs.length, 0);

@@ -5,6 +5,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- **Set up by itself on first install**: DMS blur on, Live control on, lite mode on older computers, one ready notification (*Browser Glass ready: restart your browser*), and a getting-started guide in the settings (Help). The README has a one-line install that turns the plugin on. An existing install keeps its settings.
+- **Lite mode**: automatic on older computers, or on and off by hand (Settings → Pages). Page bars get a plain see-through tint instead of a live blur, and the companion add-on does less work.
+
+### Changed
+
+- **The site list loads when the settings open**, not at start.
+- **Glass right away with DMS's opaque windows**: while the DMS window opacity is 100% (its default), Browser Glass uses its own opacity, 85%, instead of staying off. Set the plugin's own opacity to 100% to turn the glass off.
+- **Lighter while a browser waits for a restart**: Browser Glass checks when browser windows open or close, and otherwise only once a minute (it was every 10 s).
+- **Faster and lighter backend calls**: Python keeps the helper script compiled in `$XDG_RUNTIME_DIR/browserGlass-pyc/` (memory only, cleared at logout), which halves the time and memory of each status check and sync start.
+- **One sync for a light/dark switch**: the switch waits 2.5 s, so the DMS colours rewritten after it go into the same sync.
+
 ## [1.5.3] - 2026-12-02
 
 ### Fixed

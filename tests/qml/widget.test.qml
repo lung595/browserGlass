@@ -253,6 +253,12 @@ Item {
                     root.set("status", JSON.parse(JSON.stringify(s)));
                     t.check("turned off", root.pop.detailsText, "Glass is turned off");
                     t.check("a forced opacity", root.rowValue("opacityRow"), "70%, forced");
+                    s.glass = Object.assign({}, s.glass, {
+                        "opacity": 0.85,
+                        "opacity_source": "default"
+                    });
+                    root.set("status", JSON.parse(JSON.stringify(s)));
+                    t.check("Browser Glass's own opacity (DMS windows opaque)", root.rowValue("opacityRow"), "85%, Browser Glass default");
                     t.check("only niri rule codes: no warning line", root.find(root.pop, "warningsText").visible, false);
 
                     root.set("restartNeeded", false);

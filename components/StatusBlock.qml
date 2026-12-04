@@ -64,6 +64,8 @@ Column {
             return I18n.trFor("browserGlass", "Opacity %1%, set by the override").arg(value);
         if (block.glass.opacity_source === "forced")
             return I18n.trFor("browserGlass", "Opacity %1%, forced").arg(value);
+        if (block.glass.opacity_source === "default")
+            return I18n.trFor("browserGlass", "Opacity %1%, Browser Glass's default (DMS windows are opaque)").arg(value);
         return I18n.trFor("browserGlass", "Opacity %1%, from the DMS window rules").arg(value);
     }
 
