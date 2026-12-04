@@ -5078,16 +5078,17 @@ function ownColor(el) {
 // add-on marked (a page layer, a bar, a block) is the add-on's, but for a page layer
 // off the tone's side shorter than the page (that dark section filling
 // the window, the lowest layer met): a section of the site's own, kept
-// the same way, no layer any more. Under a light tone, a bar's light veil
-// is its one surface (chrome): a section of the site's own in it (BBC's
-// dark cookie section, Le Monde's dark nav in its header) is not kept, its
-// text is inked on the veil (unkeepChrome); nor is a wide fill on the
+// the same way, no layer any more. A bar's veil is its one surface
+// (chrome), under either tone: a section of the site's own in it (BBC's
+// dark cookie section, Le Monde's dark nav in its header, a light nav in a
+// dark-veiled header) is not kept, its text is inked on the veil
+// (unkeepChrome); nor, under a light tone, is a wide fill on the
 // light side (Aftership's near-white hero): the glass is that colour
 // already, the text is inked for it.
 const MARKS = [CANVAS, BAR, BLOCK, FILLED];
 
 function kept(el, fgs) {
-  if (darkened || fading(document.documentElement) || (tone === "light" && inBar(el)))
+  if (darkened || fading(document.documentElement) || inBar(el))
     return false;
   const reads = (fill) => {
     const y = luminance(fill);
@@ -5133,12 +5134,10 @@ function unkeep() {
     el.removeAttribute(KEPT);
 }
 
-// Under a light tone, the surfaces kept before their box became a bar (a
+// The surfaces kept before their box became a bar (a
 // cookie banner inserted late, its text met first) are not kept any more:
 // the bar's veil is their surface (kept).
 function unkeepChrome() {
-  if (tone !== "light")
-    return;
   for (const el of marked("[" + KEPT + "]"))
     if (inBar(el))
       el.removeAttribute(KEPT);

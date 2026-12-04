@@ -1054,15 +1054,17 @@ class ExtensionSourcesTest(unittest.TestCase):
         # a colour of its own on the glass is shaded, its hue kept
         self.assertIn("if (lost && !(own && glass) && (op === 1 || !backed))", ink)
         keep = js[js.index("function kept("):js.index("function markInk()")]
-        for part in ('if (darkened || fading(document.documentElement) || (tone === "light" && inBar(el)))',
+        for part in ('if (darkened || fading(document.documentElement) || inBar(el))',
                      "p.setAttribute(KEPT, \"\");", "el.removeAttribute(KEPT);",
                      "a instanceof CSSTransition && FADED.test(a.transitionProperty)", "a.cancel();"):
             self.assertIn(part, keep)
-        # under a light tone, a bar's veil is the chrome's surface (nothing
-        # kept in it, even kept before it was a bar) and a wide fill on the
-        # light side is the glass's colour: neither is kept
+        # a bar's veil is the chrome's surface under either tone (nothing
+        # kept in it, even kept before it was a bar) and, under a light
+        # tone, a wide fill on the light side is the glass's colour: neither
+        # is kept
         self.assertIn('if (!reads(fill) || (tone === "light" && toned(fill) && wide(p)))', keep)
         self.assertIn("if (inBar(el))\n      el.removeAttribute(KEPT);", keep)
+        self.assertNotIn('if (tone !== "light")\n    return;\n  for (const el of marked("[" + KEPT', keep)
         self.assertIn("unkeepChrome();", ink)
         # a dark row of text across a light floating layer goes see-through
         # whatever its height (MDN's navy title row in its mega menu)
