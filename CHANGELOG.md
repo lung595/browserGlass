@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- **Set up by itself on first install**: DMS blur on, Live control on, lite mode on older computers, one ready notification (*Browser Glass ready: restart your browser*), and a getting-started guide in the settings (Help). The README has a one-line install that turns the plugin on. An existing install keeps its settings.
+- **Set up by itself on first install**: DMS blur on, Live control on, lite mode on older computers, one ready notification (*Browser Glass ready: restart your browser*), and a getting-started guide in the settings (Help). The README has a one-line install that turns the plugin on, or says to turn it on in Settings → Plugins when DMS does not answer. An existing install keeps its settings.
 - **Lite mode**, for older computers: automatic on a computer with 4 CPUs or fewer or without graphics acceleration, or on and off by hand (Settings → Pages). The bars Browser Glass veils (with Live control) are a denser colour of the DMS surface, without the blur and the veil drawn under them, which cost the most to draw on a computer without a fast graphics card. The mode is also sent to the companion add-on with the excluded sites, which then spaces its page passes twice as far apart and skips its costliest work (picture copies). A sync without it is the full mode.
 - **Lite mode also makes niri reuse its wallpaper blur for the browser** (its `xray` effect) instead of blurring again what lies under the browser's window each time it changes. The blur, noise and saturation stay those of DMS's rule.
 

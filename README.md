@@ -30,11 +30,11 @@ The glass uses the opacity of your DMS window rules (**Settings → Applications
 Browser Glass is not in the DMS plugin registry. With DMS running, this one line installs it with git and turns it on:
 
 ```sh
-d="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"; [ ! -e "$d/browserGlass" ] && mkdir -p "$d" && t=$(mktemp -d "$d/.bg.XXXXXX") && git clone --depth 1 https://github.com/lung595/browserGlass "$t/browserGlass" && mv "$t/browserGlass" "$d/" && rmdir "$t" && for i in $(seq 20); do dms ipc call plugins enable browserGlass | grep -q SUCCESS && echo 'Browser Glass enabled' && break; sleep 0.5; done
+d="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins"; [ ! -e "$d/browserGlass" ] && mkdir -p "$d" && t=$(mktemp -d "$d/.bg.XXXXXX") && git clone --depth 1 https://github.com/lung595/browserGlass "$t/browserGlass" && mv "$t/browserGlass" "$d/" && rmdir "$t" && { ok=; for i in $(seq 20); do dms ipc call plugins enable browserGlass 2>/dev/null | grep -q SUCCESS && ok=1 && break; sleep 0.5; done; [ -n "$ok" ] && echo 'Browser Glass enabled' || echo 'Browser Glass installed but not enabled: turn it on in Settings → Plugins'; }
 ```
 
 - The clone goes through a hidden temporary folder, so DMS only ever sees the complete plugin. It does nothing if a `browserGlass` folder is already there (see *Updating*).
-- The loop waits for DMS to notice the new plugin, then turns it on.
+- The loop waits for DMS to notice the new plugin, then turns it on. When that fails for 10 seconds, it says so.
 - If DMS was not running, or the plugins folder was just created, run `dms restart`, then `dms ipc call plugins enable browserGlass` (or turn **Browser Glass** on in **Settings → Plugins**).
 
 <details>
