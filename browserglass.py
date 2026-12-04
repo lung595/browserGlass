@@ -123,6 +123,8 @@ STATE_DIR_REL = "dms/browserGlass"
 STATE_FILE = "state.json"
 STATE_LOCK = "state.lock"
 BACKUP_DIR = "backup"  # backup/<profile-hash>/{userChrome.css,userContent.css,user.js}
+RENDER_DIR = "render"  # render/<key>.json: the last content renders (_render_content_cached)
+RENDER_KEEP = 6
 
 # Embedded data (relative to the --data folder, <plugin>/data).
 PSL_FILE = "public_suffix_list.dat"   # Mozilla Public Suffix List (section psl)
@@ -253,6 +255,9 @@ RING_INK = "--browserglass-ring-ink"
 # v0 cache of the my-internet styles (relative to $XDG_CACHE_HOME); removed
 # by uninstall. Files inside: styles.json, css-mapping.json, .fetched
 V0_CACHE_REL = "dms/browserGlass"
+# The native host's bytecode (host_wrapper_text), beside the v0 cache, which
+# sync deletes
+PYC_CACHE_REL = "dms/browserGlass-pyc"
 
 # userChrome.css / userContent.css: v0 prepended this exact line at the top.
 V0_IMPORT_CHROME = '@import "dms-glass-chrome.css";'
@@ -484,6 +489,7 @@ SETTINGS_DEFAULTS = collections.OrderedDict([
     ("privateGlass", True),
     ("liveControl", False),
     ("darkPages", True),
+    ("lite", False),
 ])
 # The largest `sync --settings-file` the script reads (bytes)
 SETTINGS_FILE_MAX = 4 * 1024 * 1024
@@ -1831,6 +1837,14 @@ _CHROME_SPLIT = (
 # privateGlass=false: private windows get an opaque tint. "temporary" only:
 # "permanent" is the always-private mode, which must stay like normal windows.
 _CHROME_PRIVATE_SELECTOR = ':root[privatebrowsingmode="temporary"] body'
+# lite only, last (it beats the private selector by source order): in DOM
+# fullscreen (a video) the window is a plain black, nothing to blend behind
+# the player; F11 is sizemode, not inDOMFullscreen, and keeps the glass.
+_CHROME_FULLSCREEN = (
+    ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n"
+    "  background: #000 !important;\n"
+    "}\n"
+)
 # Generic page rule: web pages get transparent html and body. Under a light
 # browser theme every page does (the tint is light, like most pages). Under a
 # dark one only pages that say they have a dark mode do: a light-only page
@@ -1883,6 +1897,8 @@ _CONTENT_GENERIC_TONE = _content_generic(_DARK_PAGE_TONE_ROOT)  # liveControl
 # dark theme gets a light glass, a dark page under a light theme a dark one.
 # "html:root[...]" (0,2,1) beats the "html" and ":root" backgrounds of the
 # site styles (html { background: transparent !important }).
+# "transition: none" snaps the tint in with the chrome's (their 0.5 s
+# background fades flashed the page white on load and theme switch).
 # A page that declares a dark version (_DARK_PAGE_MARKERS) never gets the
 # light glass, whatever was measured: a single-page app (YouTube) may show
 # little text when the add-on first measures it.
@@ -1891,12 +1907,14 @@ _CONTENT_TONE = (
     "  @media (prefers-color-scheme: dark) {{\n"
     "    html:root[" + ATTR_TONE + "=\"light\"]:not(" + _DARK_PAGE_WHERE + ") {{\n"
     "      background: rgba({light}, {a}) !important;\n"
+    "      transition: none !important;\n"
     "      --browserglass-bar: rgba({light}, {bar});\n"
     "    }}\n"
     "  }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
     "    html:root[" + ATTR_TONE + "=\"dark\"] {{\n"
     "      background: rgba({dark}, {a}) !important;\n"
+    "      transition: none !important;\n"
     "      --browserglass-bar: rgba({dark}, {bar});\n"
     "    }}\n"
     "  }}\n"
@@ -2041,6 +2059,8 @@ _CONTENT_DARKEN = (
 # Two ids in :not() outweigh the selectors of the generic and site styles
 # (user !important rules too, so specificity decides).
 NAV_BAR_OPACITY = 0.65
+# lite: no blur and no veil, so a denser bar keeps the text behind it unreadable
+NAV_BAR_LITE_OPACITY = 0.9
 SCROLL_THUMB_OPACITY = 0.4
 BLOCK_VEIL_OPACITY = 0.35
 RULE_OPACITY = 0.25
@@ -2161,7 +2181,7 @@ _CONTENT_LAYERS = (
     " min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;"
     " transform: none !important; opacity: 1 !important;"
     " border-radius: inherit !important; background: none !important;"
-    " backdrop-filter: " + NAV_BAR_BLUR + " !important; }}\n"
+    " backdrop-filter: {blur} !important; }}\n"
     + "  " + _FLAT_SELECTOR + "::before {{ content: none !important; }}\n"
     # a flat bar has no ::before to hold: no stacking context of its own,
     # or its fixed sheets and menus (IKEA's, at 400) would paint under the
@@ -2172,7 +2192,7 @@ _CONTENT_LAYERS = (
     # a tucked bar's clip-path would make it the Backdrop Root of its
     # ::before: its blur on the bar itself
     # (bars only: a row tucked under a bar, such as a full-window scrim, no blur)
-    + "  " + _TUCK_BAR_SELECTOR + " {{ backdrop-filter: " + NAV_BAR_BLUR + " !important; }}\n"
+    + "  " + _TUCK_BAR_SELECTOR + " {{ backdrop-filter: {blur} !important; }}\n"
     + "  " + _TUCK_BAR_SELECTOR + "::before {{ backdrop-filter: none !important; }}\n"
     "  :root {{ " + NAV_BAR_VAR + ": rgba({dark}, {nav}); }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
@@ -2242,7 +2262,16 @@ _NIRI_RULE = (
     "window-rule {{\n"
     "    match app-id=r#\"^({app_ids})$\"#\n"
     "    opacity 1.0\n"
+    "{effect}"
     "}}\n"
+)
+# lite: niri reuses its wallpaper blur (xray) for the browsers instead of
+# blurring what lies under them again; blur, noise and saturation stay those
+# of DMS's rule (niri merges the rules)
+_NIRI_XRAY = (
+    "    background-effect {\n"
+    "        xray true\n"
+    "    }\n"
 )
 _NIRI_NO_RULE = (
     "// No rule: glass is inactive, the browsers follow DMS's global window rule.\n"
@@ -2782,7 +2811,7 @@ def chrome_css(settings, opacity, surfaces, off=False):
     if not settings["privateGlass"]:
         text += _CHROME_TINT.format(selector=_CHROME_PRIVATE_SELECTOR, a="1", **rgb_text)
         text += _chrome_split(_CHROME_PRIVATE_SELECTOR[:-len("body")], "1", rgb_text)
-    return text
+    return text + (_CHROME_FULLSCREEN if settings["lite"] else "")
 
 
 def _chrome_split(root, a, rgb_text):
@@ -2833,15 +2862,18 @@ def content_css(settings, opacity, sites_css="", off=False, surfaces=None, sites
     surfaces = surfaces if isinstance(surfaces, dict) else {}
     rgb = {mode: "%d, %d, %d" % surface_rgb(surfaces.get(mode), mode) for mode in MODES}
     bar = format_number(SITES_BAR_OPACITY)
+    lite = settings["lite"]
+    nav = format_number(NAV_BAR_LITE_OPACITY if lite else NAV_BAR_OPACITY)
     if sites_css and sites_css.strip():
-        parts.append(_content_block("https?://.*", _CONTENT_BAR_VAR.format(a=bar, nav=format_number(NAV_BAR_OPACITY), **rgb), gate))
+        parts.append(_content_block("https?://.*", _CONTENT_BAR_VAR.format(a=bar, nav=nav, **rgb), gate))
         parts.append(sites_css if sites_css.endswith("\n") else sites_css + "\n")
     if gate:
         # one block for every page: ATTR_TONE comes with the add-on, which
         # also sets ATTR_OFF on an excluded page (see "live gating")
         parts.append(_content_block("https?://.*", _CONTENT_TONE.format(
             a=format_number(SITES_TONE_OPACITY), bar=bar, **rgb), gate))
-        parts.append(_content_block("https?://.*", _CONTENT_LAYERS.format(nav=format_number(NAV_BAR_OPACITY), **rgb)
+        parts.append(_content_block("https?://.*", _CONTENT_LAYERS.format(
+            nav=nav, blur="none" if lite else NAV_BAR_BLUR, **rgb)
                                     + _CONTENT_TINT.format(a=format_number(_clamp01(opacity))), gate))
         if settings["darkPages"]:
             hexes = {mode + "_hex": "#%02x%02x%02x" % surface_rgb(surfaces.get(mode), mode)
@@ -2883,12 +2915,12 @@ def content_live_section(settings, sites):
         generic = settings["genericStyle"]
         hosts = _live_hosts(_sites_index(sites, generic), domains)
         rows = _sites_block_rows(sites, (), settings["disabledStyles"], generic)
-        for comment, tail, body, may_match in rows:
+        for comment, tail, body, may_match, _ in rows:
             if not any(may_match(host) for host in hosts):
                 continue
             rx = re.compile(css_unescape("https?://" + tail))
             if any(rx.fullmatch("https://%s/" % host) for host in hosts):
-                out.append(_sites_block_text(comment, "https?://" + look + tail, body,
+                out.append(_sites_block_text(comment, 'regexp("https?://%s%s")' % (look, tail), body,
                                              GATE_LIVE_ROOT) + "\n")
     return "\n".join(out)
 
@@ -2939,18 +2971,19 @@ def userjs_block(settings, opacity, off=False, profile=None):
     return userjs_block_text(userjs_prefs(settings, opacity, off, profile))
 
 
-def niri_kdl(rule_needed):
+def niri_kdl(rule_needed, xray=False):
     """Text of $XDG_CONFIG_HOME/niri/dms-browser-glass.kdl.
 
     With `rule_needed` (decided by sync: true while a running browser has
     glass loaded, or glass is active) it holds a window-rule giving the
-    APP_IDS (anchored regexp) opacity 1.0; without, only comments.
+    APP_IDS (anchored regexp) opacity 1.0, and with `xray` (lite) the xray
+    background effect; without, only comments.
     """
     head = V1_NIRI_HEADER + "\n"
     if not rule_needed:
         return head + _NIRI_NO_RULE
     app_ids = "|".join(app_id.replace(".", "\\.") for app_id in APP_IDS)
-    return head + _NIRI_RULE.format(app_ids=app_ids)
+    return head + _NIRI_RULE.format(app_ids=app_ids, effect=_NIRI_XRAY if xray else "")
 
 
 # ============================================================================
@@ -3286,7 +3319,8 @@ def _deeper_domains(suffix):
 
 def sites_build_css(sites, excluded=(), disabled=(), generic=True, problems=None, gate=None):
     """userContent CSS of the site styles: one @-moz-document regexp() block
-    per dedicated style, per mapping entry, then the generic style. "" when
+    (domain() for most dedicated styles, see _sites_block_rows) per
+    dedicated style, per mapping entry, then the generic style. "" when
     there is nothing to emit.
 
     `excluded`: domains (normalize_domain) refused by every block.
@@ -3300,24 +3334,25 @@ def sites_build_css(sites, excluded=(), disabled=(), generic=True, problems=None
     (live_gate; None: not gated by liveControl). Every block is also gated
     on the colour scheme (_scheme_gated), with or without `gate`.
     """
-    blocks = _sites_blocks(sites, excluded, disabled, generic, problems)
-    if not blocks:
+    rows = _sites_block_rows(sites, excluded, disabled, generic, problems)
+    if not rows:
         return ""
     out = [SITES_HEADER]
-    out += [_sites_block_text(comment, "https?://" + tail, body, gate)
-            for comment, tail, body in blocks]
+    out += [_sites_block_text(comment, cond or 'regexp("https?://%s")' % tail, body, gate)
+            for comment, tail, body, _, cond in rows]
     return "\n\n".join(out) + "\n"
 
 
-def _sites_block_text(comment, rx, body, gate=None):
+def _sites_block_text(comment, cond, body, gate=None):
     """One site style block: `comment` line, then `body` in an
-    @-moz-document regexp("`rx`") block, gated on the colour scheme and
+    @-moz-document `cond` block (its regexp() or domain() condition text),
+    gated on the colour scheme and
     `gate` (_scheme_gated; the generic style without the shadow branch
     under a dark theme, and, live-gated, never on an element carrying
     ATTR_OWN: the add-on's marks need liveControl)."""
     generic = comment == SITES_GENERIC_COMMENT
-    return '%s\n@-moz-document regexp("%s") {\n%s\n}' % (
-        comment, rx, _scheme_gated(body, gate, not generic, generic and gate is not None))
+    return '%s\n@-moz-document %s {\n%s\n}' % (
+        comment, cond, _scheme_gated(body, gate, not generic, generic and gate is not None))
 
 
 def _sites_blocks(sites, excluded=(), disabled=(), generic=True, problems=None):
@@ -3326,6 +3361,25 @@ def _sites_blocks(sites, excluded=(), disabled=(), generic=True, problems=None):
     block's regexp is "https?://" + `rx_tail` (CSS string text), `body` its
     rules, not gated."""
     return [row[:3] for row in _sites_block_rows(sites, excluded, disabled, generic, problems)]
+
+
+# Background-only transitions of the site styles (upstream my-internet):
+# they restart on every tone, mark and theme change and the add-on reads
+# the page mid-fade (flicker). A list with anything else (all, opacity, a
+# cubic-bezier() comma) is part of the style's look and stays.
+_TRANSITION_DECL = re.compile(r"(?<![-\w])transition\s*:([^;{}]*)(?:;|(?=\}))", re.I)
+_FADE_PROPS = frozenset(("background", "background-color", "border", "border-color", "box-shadow"))
+
+
+@functools.lru_cache(maxsize=2048)
+def _drop_bg_fades(css):
+    """`css` without its transition declarations that fade only
+    _FADE_PROPS."""
+    def repl(m):
+        items = re.sub(r"!\s*important", "", m.group(1), flags=re.I).split(",")
+        props = [(item.split() or [""])[0].lower() for item in items]
+        return "" if all(p in _FADE_PROPS for p in props) else m.group(0)
+    return _TRANSITION_DECL.sub(repl, css)
 
 
 @functools.lru_cache(maxsize=2048)
@@ -3338,7 +3392,13 @@ def _sites_errors(text):
 def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=None):
     """_sites_blocks with a fourth item per block, `may_match(host)`: False
     when the block's regexp cannot match https://host/ (a test cheaper than
-    the regexp, for content_live_section)."""
+    the regexp, for content_live_section), and a fifth, `cond`: the
+    domain() condition sites_build_css writes instead of the regexp, or
+    None. A dedicated style D with no deeper dedicated style and no
+    excluded domain under or above it matches exactly D and its
+    subdomains: domain("D"), domain("D.") (the final dot), which Firefox
+    tests much faster than a regexp on every document (frames included).
+    The scheme is not tested: harmless."""
     index = _sites_index(sites, generic)
     excluded = [d for d in (normalize_domain(x) for x in excluded) if d]
     skip = {name + ".css" for name in (normalize_style_name(x) for x in disabled) if name}
@@ -3354,18 +3414,21 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
     www = "(?:www\\\\.)?"
     out = []
 
-    def block(comment, tail, text, may_match):
-        out.append(("/* %s */" % comment, tail, text, may_match))
+    def block(comment, tail, text, may_match, cond=None):
+        out.append(("/* %s */" % comment, tail, _drop_bg_fades(text), may_match, cond))
 
     deeper = _deeper_domains(index.suffix)
     for domain, key in sorted(index.suffix.items()):
         if key in skip:
             continue
         neg = ""
+        cond = None
         if deeper.get(domain):
             neg = "(?!%s(?:%s)%s)" % (any_sub, css_rx_alt(deeper[domain]), _HOST_END)
+        elif not any(_covered(e, [domain]) or _covered(domain, [e]) for e in excluded):
+            cond = 'domain("%s"), domain("%s.")' % (domain, domain)
         block(key, "%s%s%s%s%s" % (neg_excl, neg, any_sub, css_rx_escape(domain), end),
-              index.css[key], lambda host, d=domain: host == d or host.endswith("." + d))
+              index.css[key], lambda host, d=domain: host == d or host.endswith("." + d), cond)
     for base, key in sorted(index.dash.items()):
         if key in skip:
             continue
@@ -3389,7 +3452,7 @@ def _sites_block_rows(sites, excluded=(), disabled=(), generic=True, problems=No
             known.append("%s(?:%s)%s" % (www, css_rx_alt(hosts), _HOST_END))
         lookahead = "(?!%s)" % "|".join(known) if known else ""
         out.append((SITES_GENERIC_COMMENT, "%s%s.*" % (neg_excl, lookahead),
-                    index.css[SITES_GENERIC_KEY], lambda host: True))
+                    _drop_bg_fades(index.css[SITES_GENERIC_KEY]), lambda host: True, None))
     return out
 
 
@@ -4851,21 +4914,33 @@ def native_manifest_text(wrapper_path):
     return json.dumps(doc, indent=2) + "\n"
 
 
-def host_wrapper_text(plugin_dir):
-    """The /bin/sh wrapper the browser runs as the native host: it runs this
-    file from the absolute `plugin_dir` (ValueError otherwise) with the
-    browser's own arguments (manifest path, add-on id) after
-    `native-host --data <plugin_dir>/data`. Paths are shell-quoted."""
-    if not isinstance(plugin_dir, str) or not os.path.isabs(plugin_dir):
-        raise ValueError("the plugin folder must be absolute: %r" % (plugin_dir,))
+# The wrapper imports the script rather than running it, so Python reuses
+# its compiled bytecode (from pycache_prefix, outside the plugin folder)
+# instead of compiling the whole file at every browser start. Appended to
+# sys.path, never first: under -I nothing in the plugin folder shadows the
+# standard library.
+_HOST_BOOTSTRAP = ("import sys; sys.path.append(sys.argv.pop(1)); import " + PROG
+                   + "; sys.exit(" + PROG + ".main())")
+
+
+def host_wrapper_text(plugin_dir, pyc_dir):
+    """The /bin/sh wrapper the browser runs as the native host: it imports
+    this file from the absolute `plugin_dir`, its bytecode cached under the
+    absolute `pyc_dir` (pyc_cache_dir; ValueError when either is not
+    absolute), and runs main() with the browser's own arguments (manifest
+    path, add-on id) after `native-host --data <plugin_dir>/data`. Paths are
+    shell-quoted."""
+    for path in (plugin_dir, pyc_dir):
+        if not isinstance(path, str) or not os.path.isabs(path):
+            raise ValueError("the plugin and bytecode folders must be absolute: %r" % (path,))
     plugin_dir = os.path.normpath(plugin_dir)
-    script = os.path.join(plugin_dir, PROG + ".py")
     data = os.path.join(plugin_dir, "data")
     return ("#!/bin/sh\n"
             "# browserGlass: native messaging host of the companion add-on"
             " (generated, do not edit).\n"
-            "exec python3 -I -B %s native-host --data %s \"$@\"\n"
-            % (shlex.quote(script), shlex.quote(data)))
+            "exec python3 -I -X pycache_prefix=%s -c %s %s native-host --data %s \"$@\"\n"
+            % (shlex.quote(os.path.normpath(pyc_dir)), shlex.quote(_HOST_BOOTSTRAP),
+               shlex.quote(plugin_dir), shlex.quote(data)))
 
 
 # ============================================================================
@@ -4883,10 +4958,10 @@ def host_wrapper_text(plugin_dir):
 # (its pid, the host's parent):
 #   host-<pid>.sock    the host listens there: a sync (live_push) connects,
 #                      sends one line {"excluded": [domain...], "darken":
-#                      bool} and reads back {"acked": seq} once the add-on
+#                      bool, "lite": bool} and reads back {"acked": seq} once the add-on
 #                      has applied it
-#   active-<pid>.json  {"version": 1, "browser_pid", "host", "domain",
-#                      "title_hash", "ts"}: the site of the browser's focused
+#   active-<pid>.json  {"version": 1, "browser_pid", "host", "title_hash",
+#                      "ts"}: the site of the browser's focused
 #                      tab (read by active-site); {"version": 1,
 #                      "browser_pid", "outdated": true, "ts"} when the add-on
 #                      speaks another protocol (it was updated and only a
@@ -4895,7 +4970,7 @@ def host_wrapper_text(plugin_dir):
 # A host removes its own files when the browser closes (EOF on stdin), and
 # exits quietly when the folder disappears (uninstall).
 #
-# The add-on gets {"type": "excluded", "seq", "domains", "darken", "themes"}: the
+# The add-on gets {"type": "excluded", "seq", "domains", "darken", "lite", "themes"}: the
 # excluded sites and the darken flag of the last sync (live_darken():
 # darkPages, only when the style file holds the darkening colours; false
 # before any sync). darken is the one switch of the darkening: the colour
@@ -4906,6 +4981,8 @@ def host_wrapper_text(plugin_dir):
 # reads its absence as false. "themes" (themes_load(): the generic rule and
 # the per-site recipes of data/themes.json, {} without the file) was added
 # the same way: an add-on that does not know it ignores it.
+# "lite" (the lite setting as the daemon resolved it: skip the costliest
+# optional passes) too, false when absent or not a boolean.
 
 NM_PROTO = 1
 NM_MAX_MESSAGE = 1024 * 1024   # larger incoming frame: the host exits
@@ -5055,9 +5132,9 @@ class _NativeHost:
         self.applied = 0
         self.current = []
         self.darken = False
+        self.lite = False
         self.outdated = False
         self.done = False
-        self.psl = None
 
     # -- runtime folder ---------------------------------------------------
 
@@ -5167,42 +5244,34 @@ class _NativeHost:
     def send(self, doc):
         nm_write(self.stdout, doc)
 
-    def send_list(self, domains, darken):
-        """Send the exclusion list `domains` and the darkPages flag
-        `darken` (True only for True), with the site theme recipes
+    def send_list(self, domains, darken, lite=False):
+        """Send the exclusion list `domains`, the darkPages flag `darken`
+        and the lite flag `lite` (True only for True), with the site theme recipes
         (themes_load(), read again when data/themes.json changes); returns
         its seq."""
         self.current = domains
         self.darken = darken is True
+        self.lite = lite is True
         self.seq += 1
         self.send({"type": "excluded", "seq": self.seq, "domains": domains, "darken": self.darken,
+                   "lite": self.lite,
                    "themes": themes_load(self.data_dir) if self.data_dir else {}})
         return self.seq
 
     def startup_list(self):
-        """(exclusion list, darken flag) of the last full sync (state.json,
-        read without the lock: sync saves it before it pushes); ([], False)
-        before any sync."""
+        """(exclusion list, darken flag, lite flag) of the last full sync
+        (state.json, read without the lock: sync saves it before it
+        pushes); ([], False, False) before any sync."""
         try:
             state, _ = state_load(state_dir(self.env), [])
         except Exception:  # unreadable or newer: no list yet
-            return [], False
+            return [], False, False
         last = state.get("last_sync")
         if not last:
-            return [], False
-        return live_domains(last["settings"].get("excluded")), last.get("darken") is True
+            return [], False, False
+        return (live_domains(last["settings"].get("excluded")), last.get("darken") is True,
+                last["settings"].get("lite") is True)
 
-    def domain_of(self, host):
-        """registrable_domain() of `host`; the host itself when the public
-        suffix list is unavailable (never more than that host)."""
-        if self.psl is None:
-            try:
-                self.psl = psl_load(self.data_dir) if self.data_dir else False
-            except PslError:
-                self.psl = False
-        if self.psl is False:
-            return normalize_domain(host)
-        return registrable_domain(host, self.psl)
 
     def on_message(self, msg):
         if not isinstance(msg, dict):
@@ -5215,7 +5284,7 @@ class _NativeHost:
                 self.write_runtime("active", {"version": 1, "browser_pid": self.bpid,
                                               "outdated": True, "ts": time.time()})
             else:
-                self.send_list(self.current, self.darken)
+                self.send_list(self.current, self.darken, self.lite)
         elif self.outdated:
             return  # another protocol: nothing else is understood
         elif kind == "active":
@@ -5226,7 +5295,6 @@ class _NativeHost:
                 title_hash = ""
             self.write_runtime("active", {
                 "version": 1, "browser_pid": self.bpid, "host": host,
-                "domain": self.domain_of(host) if host else "",
                 "title_hash": title_hash, "ts": time.time()})
         elif kind == "applied":
             seq = msg.get("seq")
@@ -5271,9 +5339,10 @@ class _NativeHost:
                 return
             if not isinstance(doc, dict) or not isinstance(doc.get("excluded"), list):
                 return
-            # darken: a boolean only, anything else (or none, an older
-            # sync) is false
-            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True)
+            # darken, lite: booleans only, anything else (or none, an
+            # older sync) is false
+            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True,
+                                 doc.get("lite") is True)
             if not self.wait_applied(seq):
                 return
             self.write_runtime("ack", {"seq": seq, "ts": time.time()})
@@ -5295,7 +5364,7 @@ class _NativeHost:
         # Read after the socket is bound: a sync that pushes before the bind
         # saved its list to state.json first, one that pushes after it
         # reaches the socket.
-        self.current, self.darken = self.startup_list()
+        self.current, self.darken, self.lite = self.startup_list()
         self.send({"type": "hello", "proto": NM_PROTO})
         while not self.done:
             fds = [self.stdin] + ([self.listener] if self.listener is not None else [])
@@ -5421,6 +5490,12 @@ def native_host(env, data_dir, stdin, stdout, bpid):
 #   backup/<profile_id>/{userChrome.css,userContent.css,user.js}
 #                original files without any v0/v1 addition, taken once
 #                before the first write, never overwritten
+#   render/<key>.json
+#                {"content", "problems"}: a content stylesheet rendered by a
+#                sync with --plugin-dir and --data, keyed on everything it
+#                depends on (_render_cache_base, _render_content_cached),
+#                so a sync that changes nothing skips the gating of the site
+#                styles; the RENDER_KEEP newest are kept
 #   pending/<profile_id>.json
 #                written by uninstall for a profile whose prefs.js cleanup
 #                waits for the browser to close: {version, path, plan
@@ -5531,6 +5606,10 @@ def state_dir(env=None):
 
 def v0_cache_dir(env=None):
     return os.path.join(xdg_dir("XDG_CACHE_HOME", env), V0_CACHE_REL)
+
+
+def pyc_cache_dir(env=None):
+    return os.path.join(xdg_dir("XDG_CACHE_HOME", env), PYC_CACHE_REL)
 
 
 def niri_dir(env=None):
@@ -6574,8 +6653,9 @@ def _read_profile_texts(path):
 _INSTANCE_KEY = re.compile(r"([0-9]{1,10}):[0-9]+")
 
 
-def live_push(env, domains, darken=False):
-    """Send the exclusion list `domains` and the darkPages flag `darken` to
+def live_push(env, domains, darken=False, lite=False):
+    """Send the exclusion list `domains`, the darkPages flag `darken` and
+    the lite flag `lite` to
     the native hosts of the running browsers. Returns (delivered, acked):
     the number of hosts the list was sent to, and the frozenset of browser
     pids whose host acknowledged that the list is applied.
@@ -6603,7 +6683,8 @@ def live_push(env, domains, darken=False):
     if not pids:
         return 0, frozenset()
     import select
-    line = (json.dumps({"excluded": list(domains), "darken": darken is True}) + "\n").encode("ascii")
+    line = (json.dumps({"excluded": list(domains), "darken": darken is True, "lite": lite is True})
+            + "\n").encode("ascii")
     waiting = {}
     acked = set()
     try:
@@ -6656,12 +6737,12 @@ def live_push(env, domains, darken=False):
     return delivered, frozenset(acked)
 
 
-def _live_push_safe(env, domains, darken=False):
+def _live_push_safe(env, domains, darken=False, lite=False):
     """live_push() as (delivered, acked pids), where any failure or unusable
     result counts as nothing delivered: the push is best effort, and sync
     must still save its state after it."""
     try:
-        delivered, acked = live_push(env, list(domains), darken is True)
+        delivered, acked = live_push(env, list(domains), darken is True, lite is True)
         acked = frozenset(pid for pid in acked if isinstance(pid, int) and not isinstance(pid, bool))
         if not isinstance(delivered, int) or isinstance(delivered, bool):
             delivered = 0
@@ -6793,6 +6874,70 @@ def _render_content(settings, opacity, sites, off, surfaces, problems=None):
         sites_css = sites_build_css(sites, settings["excluded"], settings["disabledStyles"],
                                     settings["genericStyle"], problems, live_gate(settings))
     return content_css(settings, opacity, sites_css, off, surfaces, sites)
+
+
+def _render_cache_base(plugin_dir, data_dir):
+    """sha256 (an object) over what the content render depends on besides
+    its arguments: the version, the script's own bytes (a code change
+    without a version bump), and the site style files sites_load reads.
+    None when one of them cannot be read: no cache then."""
+    digest = hashlib.sha256(VERSION.encode("ascii") + b"\0")
+    try:
+        paths = [os.path.join(plugin_dir, PROG + ".py"),
+                 os.path.join(data_dir, SITES_STYLES_FILE), os.path.join(data_dir, SITES_MAPPING_FILE)]
+        own = os.path.join(data_dir, SITES_OWN_DIR)
+        names = sorted(n for n in os.listdir(own) if n.endswith(".css")) if os.path.isdir(own) else []
+        paths += [os.path.join(own, name) for name in names]
+        for path in paths:
+            try:
+                text = read_text(path, DATA_READ_LIMIT)
+            except FileNotFoundError:
+                if not path.endswith(SITES_MAPPING_FILE):  # the only optional one
+                    raise
+                text = "\0missing"
+            digest.update(("%s\0%d\0" % (os.path.basename(path), len(text))).encode("utf-8", "surrogateescape"))
+            digest.update(text.encode("utf-8", "surrogateescape"))
+    except (OSError, ValueError):
+        return None
+    return digest
+
+
+def _render_content_cached(cache, settings, opacity, sites, off, surfaces, problems=None):
+    """_render_content(), read back from RENDER_DIR when the same inputs
+    were rendered before (`cache`: None, or (folder, _render_cache_base));
+    a miss renders and saves it. A broken cache is a miss, and a failed
+    write is ignored: the cache never fails a sync."""
+    if cache is None:
+        return _render_content(settings, opacity, sites, off, surfaces, problems)
+    folder, base = cache
+    digest = base.copy()
+    digest.update(json.dumps([settings, opacity, off, surfaces, sites is not None],
+                             sort_keys=True).encode("utf-8"))
+    path = os.path.join(folder, digest.hexdigest() + ".json")
+    try:
+        doc = json.loads(read_text(path, DATA_READ_LIMIT))
+        content, found = doc["content"], doc["problems"]
+        if isinstance(content, str) and isinstance(found, list) and all(isinstance(p, str) for p in found):
+            if problems is not None:
+                problems.extend(found)
+            return content
+    except (OSError, ValueError, RecursionError, KeyError, TypeError):
+        pass
+    found = []
+    content = _render_content(settings, opacity, sites, off, surfaces, found)
+    if problems is not None:
+        problems.extend(found)
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        write_if_changed(path, json.dumps({"content": content, "problems": found}), mode=0o600,
+                         make_dirs=False)
+        names = sorted((e for e in os.scandir(folder) if e.name.endswith(".json") and e.is_file()),
+                       key=lambda e: e.stat().st_mtime, reverse=True)
+        for entry in names[RENDER_KEEP:]:
+            os.unlink(entry.path)
+    except OSError:
+        pass
+    return content
 
 
 def sync_base(settings, opacity, off, chrome, content, restart_content=None):
@@ -7370,7 +7515,8 @@ def _sync_native(ctx, plugin_dir):
     folder = os.path.dirname(manifest)
     changed = False
     try:
-        changed = write_if_changed(wrapper, host_wrapper_text(plugin_dir), warnings, mode=0o755)
+        changed = write_if_changed(wrapper, host_wrapper_text(plugin_dir, pyc_cache_dir(env)), warnings,
+                                   mode=0o755)
         _native_dirs_load(sdir, native)
         made = make_dirs_tracked(folder)
         if manifest not in native["manifests"] and not native["created_dirs"]:
@@ -7520,7 +7666,8 @@ def _sync_niri(ctx, rule_needed):
     config_path = os.path.join(folder, NIRI_CONFIG_NAME)
     ctx["folders"].update((folder, _target_dir(out_path), _target_dir(config_path)))
     try:
-        changed = write_if_changed(out_path, niri_kdl(rule_needed), warnings) or changed
+        changed = write_if_changed(out_path, niri_kdl(rule_needed, ctx["base"]["settings"]["lite"]),
+                                   warnings) or changed
     except OSError as exc:
         warnings.append(make_warning(WARN_WRITE_FAILED, "%s not written: %s"
                                      % (NIRI_OUT_NAME, _oserror_text(exc))))
@@ -7681,8 +7828,12 @@ def cmd_sync(args, env):
                                              % (getattr(exc, "strerror", None) or exc)))
         surfaces = dms_surfaces(env)
         chrome = chrome_css(settings, opacity, surfaces, args.off)
+        cache = None
+        if args.plugin_dir and args.data:
+            base = _render_cache_base(args.plugin_dir, args.data)
+            cache = (os.path.join(sdir, RENDER_DIR), base) if base is not None else None
         problems = []
-        content = _render_content(settings, opacity, sites, args.off, surfaces, problems)
+        content = _render_content_cached(cache, settings, opacity, sites, args.off, surfaces, problems)
         for problem in problems:
             warnings.append(make_warning(WARN_SITE_STYLE, "site style skipped: %s" % problem))
         # restart_hash: the content rendered for real with no exclusion
@@ -7694,7 +7845,7 @@ def cmd_sync(args, env):
             bare["excluded"] = []
 
             def restart_content():
-                return _render_content(bare, opacity, sites, args.off, surfaces)
+                return _render_content_cached(cache, bare, opacity, sites, args.off, surfaces)
 
         ctx = {
             "env": env, "sdir": sdir, "state": state, "warnings": warnings,
@@ -7747,7 +7898,7 @@ def cmd_sync(args, env):
             # first list from state.json once its socket is bound, so it
             # gets this list either way (a failure is reported below).
             state_save(sdir, state, [])
-            delivered, acked = _live_push_safe(env, settings["excluded"], darken)
+            delivered, acked = _live_push_safe(env, settings["excluded"], darken, settings["lite"])
         _live_update(ctx, acked)
         saved = state_save(sdir, state, warnings)
         if saved:
@@ -8407,6 +8558,9 @@ def cmd_uninstall(args, env):
             warnings.append(make_warning(WARN_WRITE_FAILED, "niri config not cleaned: %s"
                                          % _oserror_text(exc)))
         v0_cache_removed = _remove_v0_cache(env, warnings)
+        pyc = pyc_cache_dir(env)
+        if os.path.isdir(pyc) and not os.path.islink(pyc):
+            shutil.rmtree(pyc, ignore_errors=True)
         # The native host goes now, whatever the branch: no manifest is left
         # to start the wrapper (state.json lists every one we wrote).
         native_host_removed = native_remove(env, state, sdir, warnings)
@@ -8478,6 +8632,7 @@ def cmd_uninstall(args, env):
                 state["synced"] = False
                 state["signed_xpi"] = None
                 state_save(sdir, state, warnings)
+                shutil.rmtree(os.path.join(sdir, RENDER_DIR), ignore_errors=True)
             else:
                 try:
                     _clear_state_dir(sdir, keep_names)
@@ -8705,7 +8860,7 @@ def niri_status(env):
     except (OSError, ValueError):
         config = None
     try:
-        rule = read_optional(os.path.join(folder, NIRI_OUT_NAME)) == niri_kdl(True)
+        rule = read_optional(os.path.join(folder, NIRI_OUT_NAME)) in (niri_kdl(True), niri_kdl(True, True))
     except (OSError, ValueError):
         rule = False
     return {"config": config is not None,

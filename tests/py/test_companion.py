@@ -18,6 +18,8 @@ from fakehome import REPO, load_script
 
 bg = load_script()
 EXT = REPO / bg.EXTENSION_DIR
+# The bytecode folder of the native host wrapper in these tests
+PYC = "/var/cache/u/dms/browserGlass-pyc"
 
 
 def read(name):
@@ -740,7 +742,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const UNINVERT = "%s";' % bg.ATTR_UNINVERT, js)
         self.assertTrue(bg.ATTR_UNINVERT.startswith("data-browserglass-"))
         self.assertIn("[%s]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }"
-                      % bg.ATTR_UNINVERT, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
+                      % bg.ATTR_UNINVERT, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(UNINVERT);", ink)
         self.assertLess(ink.index("markTiles(near);"), ink.index("markUninverted(near);"))
@@ -766,7 +768,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const GLYPH = "%s";' % bg.ATTR_GLYPH, js)
         self.assertTrue(bg.ATTR_GLYPH.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
         for part, pseudo in (("self", ""), ("before", "::before"), ("after", "::after")):
             self.assertIn('[%s~="%s"]:not(#browserglass-a):not(#browserglass-b)%s'
                           % (bg.ATTR_GLYPH, part, pseudo), layers)
@@ -789,7 +791,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const RULE = "%s";' % bg.ATTR_RULE, js)
         self.assertTrue(bg.ATTR_RULE.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
         self.assertIn('[%s]:not(#browserglass-a):not(#browserglass-b) '
                       '{ background-color: rgba(255, 255, 255, %s) !important; }'
                       % (bg.ATTR_RULE, bg.RULE_OPACITY), layers)
@@ -819,7 +821,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         darken = js[js.index("function darken()"):js.index("function markBrands(")]
         self.assertLess(darken.index("markBrands();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
         self.assertLess(darken.index("DarkReader.disable();"), darken.index("unmarkBrands();"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
         self.assertIn('[%s~="before"]::before' % bg.ATTR_BRAND, layers)
         self.assertIn("{ background-color: var(%s) !important; }" % bg.BRAND_FILL, layers)
         inked = '[%s]:not([%s~="clear"])' % ((bg.ATTR_BRAND,) * 2)
@@ -860,7 +862,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const BLOCK = "%s";' % bg.ATTR_BLOCK, js)
         self.assertTrue(bg.ATTR_BLOCK.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
         self.assertLess(bg.BLOCK_VEIL_OPACITY, bg.NAV_BAR_OPACITY)
         self.assertIn('[%s~="veil"]:not(#browserglass-a):not(#browserglass-b) '
                       '{ background-color: var(%s) !important; }'
@@ -1092,12 +1094,12 @@ class ExtensionSourcesTest(unittest.TestCase):
                       '{ filter: invert(%s) hue-rotate(180deg) !important; mix-blend-mode: normal !important;'
                       ' background-color: transparent !important; }'
                       % (bg.ATTR_TILE, bg.TILE_INVERT),
-                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
+                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
         self.assertGreater(bg.TILE_INVERT, 0.5)
         # on a bar veiled light, white ink follows the labels' dark ink
         # (inverted), and a picture the site whitened loses its filter
         self.assertIn('[%s="plain"]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }'
-                      % bg.ATTR_TILE, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
+                      % bg.ATTR_TILE, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
         light = js[js.index("function inkedBar("):js.index("function round(")]
         # a header in the flow the glass cleared, once its labels are inked
         self.assertIn('const HEADS = "header, [role=banner]";', js)
@@ -1654,23 +1656,26 @@ class HostWrapperTest(unittest.TestCase):
     def run_wrapper(self, plugin_dir):
         wrapper = os.path.join(self.tmp, bg.HOST_WRAPPER)
         with open(wrapper, "w", encoding="utf-8") as f:
-            f.write(bg.host_wrapper_text(plugin_dir))
+            f.write(bg.host_wrapper_text(plugin_dir, PYC))
         os.chmod(wrapper, 0o755)
         env = {"PATH": self.bin + os.pathsep + "/usr/bin:/bin"}
         out = subprocess.run([wrapper, "/m/" + bg.NATIVE_MANIFEST_NAME, bg.COMPANION_ID],
                              env=env, stdout=subprocess.PIPE, check=True).stdout
         return out.decode("utf-8").split("\0")[:-1]
 
-    def expected(self, plugin_dir):
-        return ["-I", "-B", plugin_dir + "/browserglass.py", "native-host",
+    def expected(self, plugin_dir, pyc=PYC):
+        return ["-I", "-X", "pycache_prefix=" + pyc, "-c", bg._HOST_BOOTSTRAP, plugin_dir, "native-host",
                 "--data", plugin_dir + "/data",
                 "/m/" + bg.NATIVE_MANIFEST_NAME, bg.COMPANION_ID]
 
     def test_shape(self):
-        text = bg.host_wrapper_text("/opt/plugins/browserGlass")
+        text = bg.host_wrapper_text("/opt/plugins/browserGlass", PYC)
         self.assertTrue(text.startswith("#!/bin/sh\n"))
         self.assertTrue(text.endswith("\n"))
-        self.assertIn("exec python3 -I -B ", text)
+        # no -B: the bytecode is cached; appended to sys.path, never first
+        self.assertIn("exec python3 -I -X pycache_prefix=", text)
+        self.assertNotIn(" -B ", text)
+        self.assertIn("sys.path.append(sys.argv.pop(1))", text)
         self.assertIn('"$@"', text)
 
     def test_quotes_and_spaces(self):
@@ -1683,13 +1688,15 @@ class HostWrapperTest(unittest.TestCase):
         self.assertEqual(self.run_wrapper("/tmp/p q/"), self.expected("/tmp/p q"))
 
     def test_sh_syntax(self):
-        text = bg.host_wrapper_text("/tmp/it's here/browserGlass")
+        text = bg.host_wrapper_text("/tmp/it's here/browserGlass", "/tmp/it's pyc")
         subprocess.run(["sh", "-n"], input=text.encode("utf-8"), check=True)
 
     def test_relative_refused(self):
         for bad in ("browserGlass", "", None):
             with self.assertRaises(ValueError):
-                bg.host_wrapper_text(bad)
+                bg.host_wrapper_text(bad, PYC)
+            with self.assertRaises(ValueError):
+                bg.host_wrapper_text("/opt/bg", bad)
 
 
 class ConstsTest(unittest.TestCase):

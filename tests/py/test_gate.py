@@ -36,11 +36,12 @@ EXCLUDED_HEAVY = ("google.com", "chatgpt.com", "youtube.com", "github.com", "red
 # Size growth allowed by the gating (gated / ungated - 1) on data/.
 MAX_GROWTH = 0.45
 # The same for the live section (see test_growth).
-MAX_GROWTH_LIVE = 0.60
+MAX_GROWTH_LIVE = 0.65
 # The content file with each site style once per colour scheme, against
 # one copy (see test_scheme_size).
-MAX_SCHEME_RATIO = 2.75
-BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document regexp\("(?P<rx>[^"]*)"\) \{\n')
+MAX_SCHEME_RATIO = 2.95
+BLOCK = re.compile(r'/\* (?P<comment>.*?) \*/\n@-moz-document (?:regexp\("(?P<rx>[^"]*)"\)'
+                   r'|domain\("(?P<dom>[^"]*)"\), domain\("(?P=dom)\."\)) \{\n')
 
 # Selector list -> the list gated with G. 19 cases: lists, :root/html,
 # pseudo-elements (legacy ones included), combinators, :has/:is/:not,
@@ -119,8 +120,11 @@ def braces(text):
 
 
 def blocks(css):
-    """[(comment, compiled pattern, start)] of the regexp() blocks of `css`."""
-    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx"))), m.start())
+    """[(comment, compiled pattern, start)] of the regexp() and domain()
+    blocks of `css` (a domain() block as the regexp it stands for)."""
+    return [(m.group("comment"), re.compile(bg.css_unescape(m.group("rx")) if m.group("rx") is not None
+                                            else r"[a-z][a-z0-9+.-]*://(?:[^/]*\.)?%s\.?(?:[:/].*)?"
+                                            % m.group("dom").replace(".", "\\.")), m.start())
             for m in BLOCK.finditer(css)]
 
 
@@ -482,11 +486,11 @@ class SchemeTest(unittest.TestCase):
             css = bg.sites_build_css(sites, gate=gate)
             found = blocks(css)
             self.assertGreater(len(found), 3)
-            rows = bg._sites_blocks(sites)
+            rows = bg._sites_block_rows(sites)
             self.assertEqual(len(rows), len(found))
-            for comment, tail, body in rows:
+            for comment, tail, body, _, cond in rows:
                 with self.subTest(gate=gate, block=comment):
-                    want = bg._sites_block_text(comment, "https?://" + tail, body, gate)
+                    want = bg._sites_block_text(comment, cond or 'regexp("https?://%s")' % tail, body, gate)
                     self.assertIn(want, css)
                     self.assertIn('") {\n@media not (prefers-color-scheme: dark) {\n', want)
                     shadow = comment != bg.SITES_GENERIC_COMMENT
@@ -553,6 +557,7 @@ class ToneTest(unittest.TestCase):
         self.assertLess(css.index(tint), css.index(bg._CONTENT_LIVE_COMMENT))
         self.assertIn(normal.open + 'html:root[%s="light"]:not(%s):where(&,& *) {\n'
                       "      background: rgba(244, 240, 232, 0.88) !important;\n"
+                      "      transition: none !important;\n"
                       "      --browserglass-bar: rgba(244, 240, 232, 0.8);"
                       % (bg.ATTR_TONE, bg._DARK_PAGE_WHERE), css)
         self.assertIn(normal.open + 'html:root[%s="dark"]:where(&,& *) {\n'
@@ -577,6 +582,8 @@ class ToneTest(unittest.TestCase):
         self.assertIn('    html:root[%s="light"]:not(%s) {' % (bg.ATTR_TONE, bg._DARK_PAGE_WHERE), tone)
         self.assertTrue(bg._DARK_PAGE_WHERE.startswith(":where("))
         self.assertIn('    html:root[%s="dark"] {' % bg.ATTR_TONE, tone)
+        # the tint snaps in with the chrome's, never through a site fade
+        self.assertEqual(tone.count("transition: none !important;"), 2)
 
 
 class DarkPagesTest(unittest.TestCase):
@@ -613,11 +620,31 @@ class LayersTest(unittest.TestCase):
     NAV_BAR_OPACITY, blurred (by the page's tone, else the theme), over the
     generic style's transparency (which reaches (1,1,2) with ids)."""
 
+    def test_lite(self):
+        # lite: no blur and no veil on the bars (their ::before, a tucked
+        # bar), a denser bar instead; everything else as without lite
+        sites = bg.Sites({"a.test.css": {"glass": "body { color: red; }"}}, {})
+        css = bg._render_content(settings(liveControl=True, lite=True), 0.8, sites, False, None)
+        full = bg._render_content(settings(liveControl=True), 0.8, sites, False, None)
+        bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
+        tuck = "[%s][%s]:not(#browserglass-a):not(#browserglass-b)" % (bg.ATTR_BAR, bg.ATTR_TUCK)
+        self.assertNotIn('url("#browserglass-veil")', css)
+        self.assertNotIn("backdrop-filter: blur(", css)
+        self.assertIn("backdrop-filter: none !important; }", css[css.index(bar + ":where(&,& *)::before"):])
+        self.assertIn("%s:where(&,& *) { backdrop-filter: none !important; }" % tuck, css)
+        self.assertIn("isolation: isolate !important;", css)
+        dark = "%d, %d, %d" % bg.surface_rgb(None, "dark")
+        self.assertIn("--browserglass-nav: rgba(%s, 0.9);" % dark, css)
+        self.assertNotIn(", 0.65);", css)
+        self.assertEqual(css.replace(", 0.9);", ", 0.65);").replace("none !important; }", "X"),
+                         full.replace("%s !important; }" % bg.NAV_BAR_BLUR, "X").replace(
+                             "none !important; }", "X"))
+
     def test_block(self):
         css = bg._render_content(settings(liveControl=True, darkPages=False), 0.8, None, False, None)
         rgb = {mode: "%d, %d, %d" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         block = bg._content_block("https?://.*", bg._CONTENT_LAYERS.format(
-            nav="0.65", **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
+            nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
         self.assertEqual(css.count(block), 1)
         bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
         self.assertIn("[%s]:where(&,& *) { background-color: transparent !important; }"
@@ -672,7 +699,7 @@ class ContentTest(unittest.TestCase):
         tint = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                 % bg._CONTENT_TONE.format(a="0.88", bar="0.8", **rgb))
         bars = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
-                % (bg._CONTENT_LAYERS.format(nav="0.65", **rgb) + bg._CONTENT_TINT.format(a="0.8")))
+                % (bg._CONTENT_LAYERS.format(nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8")))
         hexes = {mode + "_hex": "#%02x%02x%02x" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         darken = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                   % bg._CONTENT_DARKEN.format(**hexes))
@@ -719,7 +746,7 @@ class ContentTest(unittest.TestCase):
         section against its ungated text, by at most MAX_GROWTH_LIVE (its
         dark branch has the longer GATE_DARK[GATE_LIVE_ROOT] in each
         wrapper, and the generic style it repeats the exemption of
-        ATTR_OWN on each selector: about +56 % with google.com alone, the
+        ATTR_OWN on each selector: about +62 % with google.com alone, the
         style with the most runs). The live section itself repeats the blocks of the excluded
         domains (EXCLUDED_HEAVY: the largest), so it is not counted in the
         first ratio; the whole file is held to MAX_GROWTH for typical
@@ -747,7 +774,8 @@ class ContentTest(unittest.TestCase):
         """The scheme gating (_scheme_gated) writes each site style twice,
         once per colour scheme, the dark copy gated: the file is at most
         MAX_SCHEME_RATIO times the one with a single copy (the live gating
-        alone; measured: x2.51 with liveControl off, x2.13 on)."""
+        alone; measured: x2.90 with liveControl off, x2.25 on: the domain()
+        blocks shrank the single copy most)."""
         sites = real_sites()
         single = bg._scheme_gated
 
@@ -841,7 +869,7 @@ class LiveSectionTest(unittest.TestCase):
             known = sorted(set(index.suffix) | {h for _, hosts in index.mapped for h in hosts}
                            | {b + ".test" for b in index.dash})
             hosts = bg._live_hosts(index, known + ["nothing.test"])
-            for comment, tail, _, may_match in bg._sites_block_rows(sites):
+            for comment, tail, _, may_match, _ in bg._sites_block_rows(sites):
                 rx = re.compile(bg.css_unescape("https?://" + tail))
                 for host in hosts:
                     if rx.fullmatch("https://%s/" % host):

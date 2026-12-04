@@ -444,6 +444,9 @@ class RestartTest(StatusCase):
         self.assertEqual(self.status()["niri"], {"config": True, "include": True, "rule": False})
         self.fh.write(NIRI_OUT, bg.niri_kdl(True) + "// edited\n")
         self.assertFalse(self.status()["niri"]["rule"], "a stale rule file is not current")
+        for xray in (False, True):  # the lite rule (xray) is the rule too
+            self.fh.write(NIRI_OUT, bg.niri_kdl(True, xray))
+            self.assertTrue(self.status()["niri"]["rule"], xray)
 
 
 class HelpersTest(unittest.TestCase):

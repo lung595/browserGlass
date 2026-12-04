@@ -13,5 +13,6 @@
   "readerOpaque": true,
   "privateGlass": true,
   "liveControl": false,
-  "darkPages": true
+  "darkPages": true,
+  "lite": false
 }

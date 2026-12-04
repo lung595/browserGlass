@@ -2249,6 +2249,24 @@ class LayersE2E(unittest.TestCase):
                 self.assertFalse(self.marked(b, name, CANVAS), name + ": a field in the bar's row filled")
                 self.assertEqual(self.bg_of(b, name), "rgb(27, 30, 33)", name)
 
+    def test_lite(self):
+        """lite (weak hardware): a marked bar has no blur and no veil, a
+        denser colour instead."""
+        values = bg.settings_from_json("{}")
+        values.update(liveControl=True, darkPages=False, lite=True)
+        css = bg._render_content(values, 0.8, bg.Sites({}, {}), False, None, [])
+        routes = {"/a.html": ("text/html; charset=utf-8", APP_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=css, prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/a.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
+                self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE.replace("0.65)", "0.9)"))
+                self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before')"
+                                      ".backdropFilter;"), "none")
+
     def test_risen_header(self):
         for name, binary in tone.browsers():
             with self.subTest(browser=name):

@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - **Set up by itself on first install**: DMS blur on, Live control on, lite mode on older computers, one ready notification (*Browser Glass ready: restart your browser*), and a getting-started guide in the settings (Help). The README has a one-line install that turns the plugin on. An existing install keeps its settings.
-- **Lite mode**: automatic on older computers, or on and off by hand (Settings → Pages). Page bars get a plain see-through tint instead of a live blur, and the companion add-on does less work.
+- **Lite mode**, for older computers: automatic on a computer with 4 CPUs or fewer or without graphics acceleration, or on and off by hand (Settings → Pages). The bars Browser Glass veils (with Live control) are a denser colour of the DMS surface, without the blur and the veil drawn under them, which cost the most to draw on a computer without a fast graphics card. The mode is also sent to the companion add-on with the excluded sites, so it can skip its costliest work.
+- **Lite mode also makes niri reuse its wallpaper blur for the browser** (its `xray` effect) instead of blurring again what lies under the browser's window each time it changes. The blur, noise and saturation stay those of DMS's rule.
 
 ### Changed
 
@@ -17,6 +18,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Lighter while a browser waits for a restart**: Browser Glass checks when browser windows open or close, and otherwise only once a minute (it was every 10 s).
 - **Faster and lighter backend calls**: Python keeps the helper script compiled in `$XDG_RUNTIME_DIR/browserGlass-pyc/` (memory only, cleared at logout), which halves the time and memory of each status check and sync start.
 - **One sync for a light/dark switch**: the switch waits 2.5 s, so the DMS colours rewritten after it go into the same sync.
+- **Pages and frames load faster: most site styles are matched by domain.** A site style for one domain and its subdomains is now picked by the browser's `domain()` test instead of a pattern it had to run on the address of every page and frame. The styles for a domain with a more specific style under it, or next to an excluded site, and those for a name under any ending (`-google.com`) keep their pattern.
+- **The browser helper starts faster and uses about half the memory.** The companion's native host runs from Python's cached bytecode (in `~/.cache/dms/browserGlass-pyc/`, removed by the uninstall) instead of compiling Browser Glass's script at each browser start, and no longer loads the public suffix list it did not need. Existing installs get the new helper at their next sync; a browser already running keeps the old one until it restarts.
+- **Syncs that change nothing are much faster.** The page stylesheet of the last syncs is kept in Browser Glass's state folder and read back when nothing it depends on changed (about 0.25 s instead of 0.8 s with Live control).
+- **In lite mode, fullscreen video is opaque behind the player**: in a page's fullscreen (a video, not F11) the window is black instead of glass. Without lite mode it keeps the glass.
+
+### Fixed
+
+- **No more white flash when a page loads or the theme switches.** The site styles faded the page's background, borders and shadows over half a second each time the add-on set a page's tone, marked a bar or the theme changed, so a light page under a dark theme showed white before the glass. These background-only fades are left out of the stylesheet (the site styles' other transitions, hover effects and the like, stay), and the light or dark tint of a page now appears at once, with the browser's own.
 
 ## [1.5.3] - 2026-12-02
 

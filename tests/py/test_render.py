@@ -314,6 +314,22 @@ class RulesTest(unittest.TestCase):
         none = bg.niri_kdl(False)
         self.assertTrue(none.startswith(bg.V1_NIRI_HEADER + "\n"))
         self.assertNotIn("window-rule", none)
+        self.assertNotIn("xray", text)
+
+    def test_niri_xray_in_lite(self):
+        # lite: the same rule with niri's xray effect inside it
+        text = bg.niri_kdl(True, True)
+        rule = text[text.index("window-rule {"):]
+        self.assertIn("    opacity 1.0\n    background-effect {\n        xray true\n    }\n}\n", rule)
+        self.assertEqual(text.replace(bg._NIRI_XRAY, ""), bg.niri_kdl(True))
+        self.assertNotIn("window-rule", bg.niri_kdl(False, True))
+
+    def test_chrome_fullscreen_opaque_last(self):
+        rule = ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n  background: #000 !important;\n}\n"
+        for private in (True, False):
+            self.assertTrue(bg.chrome_css(settings(privateGlass=private, lite=True), 0.85, SURFACES).endswith(rule), private)
+        # without lite a fullscreen video keeps the glass behind it
+        self.assertNotIn("inDOMFullscreen", bg.chrome_css(settings(), 0.85, SURFACES))
 
     def test_outputs_are_ascii(self):
         for label, combo in matrix(CONTENT_DIMS)[:8]:

@@ -161,7 +161,7 @@ class LiveE2E(unittest.TestCase):
         self.wrapper = os.path.join(b.root, "bin", "native-host")
         os.makedirs(os.path.dirname(self.wrapper))
         with open(self.wrapper, "w", encoding="utf-8") as f:
-            f.write(bg.host_wrapper_text(ch.REPO))
+            f.write(bg.host_wrapper_text(ch.REPO, os.path.join(b.root, "pyc")))
         os.chmod(self.wrapper, 0o755)
 
     def tearDown(self):
@@ -275,7 +275,8 @@ class LiveE2E(unittest.TestCase):
         b.navigate(self.url("other.test"))
         act = self.wait_active("other.test")
         self.check("1 active on navigation (other.test)",
-                   act and act["domain"] == "other.test" and act["title_hash"] == title_hash(TITLE)
+                   act and act["host"] == "other.test" and "domain" not in act
+                   and act["title_hash"] == title_hash(TITLE)
                    and act["browser_pid"] == pid and not act.get("outdated"), act)
         s = h.wait(lambda: (lambda s: s if s["live"] else None)(self.page()), 10) or self.page()
         self.check("1 hello answered: the list arrived, LIVE set, glass on",
@@ -283,7 +284,7 @@ class LiveE2E(unittest.TestCase):
         b.navigate(self.url("account.proton.test"))
         act = self.wait_active("account.proton.test")
         self.check("1 active on navigation (account.proton.test -> proton.test)",
-                   act and act["domain"] == "proton.test", act)
+                   act and act["host"] == "account.proton.test", act)
         tab = b.send("WebDriver:NewWindow", {"type": "tab"})["handle"]
         b.switch_to(tab)
         b.navigate(self.url("other.test", "?tab"))
