@@ -316,12 +316,10 @@ class RulesTest(unittest.TestCase):
         self.assertNotIn("window-rule", none)
         self.assertNotIn("xray", text)
 
-    def test_chrome_fullscreen_opaque_last(self):
-        rule = ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n  background: #000 !important;\n}\n"
+    def test_chrome_fullscreen_keeps_the_glass(self):
+        # a fullscreen video keeps the glass behind it
         for private in (True, False):
-            self.assertTrue(bg.chrome_css(settings(privateGlass=private, lite=True), 0.85, SURFACES).endswith(rule), private)
-        # without lite a fullscreen video keeps the glass behind it
-        self.assertNotIn("inDOMFullscreen", bg.chrome_css(settings(), 0.85, SURFACES))
+            self.assertNotIn("inDOMFullscreen", bg.chrome_css(settings(privateGlass=private), 0.85, SURFACES))
 
     def test_outputs_are_ascii(self):
         for label, combo in matrix(CONTENT_DIMS)[:8]:

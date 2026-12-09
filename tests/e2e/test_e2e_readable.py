@@ -16,8 +16,8 @@ glass at 0.7 under it):
   though on the far side of it, gets INK "soft", the fill kept.
 - /menu.html, dark theme: a page in its own dark colours, a white menu in
   its sticky header (a floating layer, veiled dark) over a white section,
-  its links a light grey: the dark veil over that white shows mid grey,
-  the links (3.7:1 there) are lifted (INK "soft").
+  its links a light grey: the dark veil, nearly opaque, hides that white,
+  the links read 4.5:1 there and keep their colour (no INK).
 - /faded.html, dark theme: a text at opacity 0.6 on the dark glass: even
   white does not read 4.5:1 there, its opacity is raised (ATTR_UNFADE) just
   enough; a line at 0.9 keeps its opacity.
@@ -137,7 +137,7 @@ class ReadableE2E(unittest.TestCase):
             with self.subTest(page="/menu.html"):
                 self.open(b, url("/menu.html"), True)
                 self.assertIsNotNone(b.js(INK_OF, "menu", bg.ATTR_BAR), "the menu is not veiled")
-                self.assertEqual(b.js(INK_OF, "item", bg.ATTR_INK), "soft")
+                self.assertIsNone(b.js(INK_OF, "item", bg.ATTR_INK))
             with self.subTest(page="/faded.html"):
                 self.open(b, url("/faded.html"), True)
                 self.assertIsNotNone(b.js(INK_OF, "op6", bg.ATTR_UNFADE))

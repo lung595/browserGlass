@@ -35,7 +35,6 @@ Item {
     readonly property string reportId: "browserGlass.report"
     readonly property string pasteId: "browserGlass.paste"
     readonly property string siteId: "browserGlass.site"
-    readonly property string hwId: "browserGlass.hw"
     readonly property string busyText: "another browserGlass command holds the state lock; try again"
 
     property string script: ""
@@ -75,10 +74,9 @@ Item {
     // A clean shell, then a daemon. manual: nothing launches until
     // Proc.flush() (otherwise Proc's debounce timers run, as in DMS)
     // `extra`: more saved settings of the plugin (liveControl, on by default)
-    // (noTrigger: undefined makes it a first install); blur false: DMS blur off;
-    // probeLater: with manual, the hardware probe stays pending (otherwise it
-    // answers at once, "16 CPUs, 1 GPU", and the start sync is pending)
-    function fresh(manual, extra, blur, probeLater) {
+    // (noTrigger: undefined makes it a first install); blur false: DMS blur off.
+    // The start sync is pending once it returns
+    function fresh(manual, extra, blur) {
         Proc.reset();
         Proc.autoRun = !manual;
         ProcessLog.reset();
@@ -117,10 +115,7 @@ Item {
         Proc.setResult(root.syncId, root.fx.sync, 0);
         Proc.setResult(root.statusId, root.fx.status, 0);
         Proc.setResult(root.sitesId, root.fx.sites, 0);
-        Proc.setResult(root.hwId, "16\n1\n", 0);
         root.d = daemonComponent.createObject(root);
-        if (manual && !probeLater)
-            Proc.launchNow(root.hwId);
         return root.d;
     }
 
@@ -152,12 +147,9 @@ Item {
         const vars = PluginService.globalVars.browserGlass || {};
         return vars[name];
     }
-    // The contract defaults, with "lite" last (the fixture gains it with the
-    // backend)
+    // The contract defaults
     function defaults(changes) {
-        const d = JSON.parse(root.fx.settings);
-        d.lite = d.lite === true;
-        return Object.assign(d, changes || {});
+        return Object.assign(JSON.parse(root.fx.settings), changes || {});
     }
     // The status fixture with other warnings and restart_needed
     function statusWith(restartNeeded, warnings) {
@@ -239,8 +231,6 @@ Item {
                 "run": () => {
                     t.ok("fixtures read", root.script.length > 0 && root.fx.sync && root.fx.status && root.fx.settings);
                     root.fresh(false);
-                    // The probe answers (its timer would in the next turn): the start sync follows
-                    Proc.launchNow(root.hwId);
                     t.check("the plugin folder comes from PluginService", root.d.pluginDir, root.dir);
                     t.check("a start sync is asked for with the 800 ms debounce", root.syncCalls().map(c => [c.debounceMs, c.timeoutMs]), [[800, 60000]]);
                     t.check("syncing is shared", root.gv("syncing"), true);
@@ -550,59 +540,6 @@ Item {
                     root.d.destroy();
                 }
             },
-            // --- Lite mode: the hardware probe -----------------------------------
-            {
-                "run": () => {
-                    root.fresh(true, undefined, undefined, true);
-                    t.check("one hardware probe at start", Proc.calls.filter(c => c.id === root.hwId).map(c => c.command[0]), ["sh"]);
-                    t.check("liteActive is off before the probe", root.gv("liteActive") === true, false);
-                    t.check("the start sync waits for the probe", Proc.isPending(root.syncId), false);
-                    // Changes before the probe answered: carried by the start sync
-                    root.save("opacity", 70);
-                    root.d.requestSync("ipc");
-                    root.d.syncNow("launcher");
-                    t.check("nothing syncs before the probe", Proc.isPending(root.syncId), false);
-                    Proc.flush();
-                    t.check("then the start sync is asked for", Proc.isPending(root.syncId), true);
-                    Proc.flush();
-                    t.check("a strong computer: lite off, one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.settingsOf(root.syncs()[0]).opacity, root.gv("liteActive") === true], [1, false, 0.7, false]);
-                    Proc.flush();
-                    t.check("and no other", root.syncs().length, 1);
-                    root.d.destroy();
-
-                    root.fresh(true, undefined, undefined, true);
-                    Proc.setResult(root.hwId, "2\n1\n", 0);
-                    Proc.flush();
-                    Proc.flush();
-                    t.check("2 CPUs: lite on in the first sync, still one sync", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite], [1, true]);
-                    t.check("liteActive is shared", root.gv("liteActive"), true);
-                    Proc.flush();
-                    root.save("lite", "off");
-                    t.check("lite off by hand: shared at once", root.gv("liteActive"), false);
-                    Proc.flush();
-                    t.check("and synced", root.settingsOf(Proc.lastCommand(root.syncId)).lite, false);
-                    Proc.flush();
-                    root.d.destroy();
-
-                    root.fresh(true, {
-                        "lite": "off"
-                    }, undefined, true);
-                    Proc.setResult(root.hwId, "2\n0\n", 1);
-                    Proc.flush();
-                    Proc.flush();
-                    t.check("lite off on a weak computer", [root.syncs().length, root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive") === true], [1, false, false]);
-                    Proc.flush();
-                    root.d.destroy();
-
-                    root.fresh(true, {
-                        "lite": "on"
-                    });
-                    Proc.flush();
-                    t.check("lite on on a strong computer", [root.settingsOf(root.syncs()[0]).lite, root.gv("liteActive")], [true, true]);
-                    Proc.flush();
-                    root.d.destroy();
-                }
-            },
             // --- Restart check on window events ---------------------------------
             {
                 "run": () => {
@@ -828,7 +765,7 @@ Item {
                     IpcRegistry.call("browserGlass", "report");
                     Proc.flush();
                     t.check("a failed report: an error toast, nothing copied", [ToastService.log.slice(-1).map(x => [x.level, x.details]), Quickshell.detached.length], [[["error", "boom"]], 1]);
-                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || (l.id === root.hwId && l.command[0] === "sh") || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
+                    t.check("no call ever leaves the plugin folder or dms", Proc.launched.every(l => l.command[0] === "dms" || l.command.indexOf(root.scriptPath) === l.command.indexOf("-c") + 2), true);
                     root.d.destroy();
                 }
             },
@@ -1558,7 +1495,7 @@ Item {
             },
             {
                 "run": () => {
-                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId, root.hwId].sort());
+                    t.check("every command id is released", Proc.released.slice().sort(), [root.pasteId, root.reportId, root.siteId, root.sitesId, root.statusId, root.syncId].sort());
                     t.check("a pending sync never runs after unload", [Proc.flush(), Proc.isPending(root.syncId)], [0, false]);
                     t.check("reload/quit: no uninstall", Quickshell.detached, []);
                     t.check("no sweep either", ProcessLog.runs.length, 0);

@@ -148,17 +148,16 @@ class Pusher(threading.Thread):
     """live_push(env, domains, darken) in a thread: the test answers as the
     add-on."""
 
-    def __init__(self, env, domains, darken=False, lite=False):
+    def __init__(self, env, domains, darken=False):
         super().__init__(daemon=True)
         self.env = env
         self.domains = domains
         self.darken = darken
-        self.lite = lite
         self.result = None
         self.start()
 
     def run(self):
-        self.result = bg.live_push(self.env, self.domains, self.darken, self.lite)
+        self.result = bg.live_push(self.env, self.domains, self.darken)
 
     def get(self):
         self.join(TIMEOUT)
@@ -185,7 +184,7 @@ class HostCase(unittest.TestCase):
 
     def host(self, wrap=True):
         host = Host(self, wrap)
-        self.assertEqual(host.start(), {"type": "excluded", "seq": 1, "domains": [], "darken": False, "lite": False, "themes": THEMES})
+        self.assertEqual(host.start(), {"type": "excluded", "seq": 1, "domains": [], "darken": False, "themes": THEMES})
         self.assertEqual(host.hello, {"type": "hello", "proto": bg.NM_PROTO})
         return host
 
@@ -277,7 +276,7 @@ class NativeHostTest(HostCase):
         host = self.host()
         push = Pusher(self.env(), ["example.org", "news.example.net"])
         self.assertEqual(host.recv(), {"type": "excluded", "seq": 2,
-                                       "domains": ["example.org", "news.example.net"], "darken": False, "lite": False, "themes": THEMES})
+                                       "domains": ["example.org", "news.example.net"], "darken": False, "themes": THEMES})
         host.send({"type": "applied", "seq": 2})
         self.assertEqual(push.get(), (1, frozenset({host.bpid})))
         ack = self.read_json(host.path("ack"))
@@ -285,25 +284,25 @@ class NativeHostTest(HostCase):
         self.assertEqual(stat.S_IMODE(os.stat(host.path("ack")).st_mode), 0o600)
         # A list the add-on does not apply in time: delivered, not acked.
         push = Pusher(self.env(), [])
-        self.assertEqual(host.recv(), {"type": "excluded", "seq": 3, "domains": [], "darken": False, "lite": False, "themes": THEMES})
+        self.assertEqual(host.recv(), {"type": "excluded", "seq": 3, "domains": [], "darken": False, "themes": THEMES})
         host.send({"type": "applied", "seq": 9})  # not a list it was sent
         self.assertEqual(push.get(), (1, frozenset()))
         self.assertEqual(self.read_json(host.path("ack"))["seq"], 2)
         # The add-on reconnects (hello again): it gets the current list.
         host.send({"type": "hello", "proto": bg.NM_PROTO, "version": "1.1.0"})
-        self.assertEqual(host.recv(), {"type": "excluded", "seq": 4, "domains": [], "darken": False, "lite": False, "themes": THEMES})
+        self.assertEqual(host.recv(), {"type": "excluded", "seq": 4, "domains": [], "darken": False, "themes": THEMES})
 
     def test_push_darken(self):
         host = self.host()
         push = Pusher(self.env(), ["example.org"], True)
         self.assertEqual(host.recv(), {"type": "excluded", "seq": 2, "domains": ["example.org"],
-                                       "darken": True, "lite": False, "themes": THEMES})
+                                       "darken": True, "themes": THEMES})
         host.send({"type": "applied", "seq": 2})
         self.assertEqual(push.get(), (1, frozenset({host.bpid})))
         # A reconnecting add-on gets the flag back with the list.
         host.send({"type": "hello", "proto": bg.NM_PROTO, "version": "1.1.0"})
         self.assertEqual(host.recv(), {"type": "excluded", "seq": 3, "domains": ["example.org"],
-                                       "darken": True, "lite": False, "themes": THEMES})
+                                       "darken": True, "themes": THEMES})
         # Turned off live: the next push carries false.
         push = Pusher(self.env(), ["example.org"], False)
         self.assertEqual(host.recv()["darken"], False)
@@ -330,35 +329,11 @@ class NativeHostTest(HostCase):
                 sock.sendall((json.dumps(doc) + "\n").encode("ascii"))
                 self.assertEqual(host.recv(), {"type": "excluded", "seq": seq,
                                                "domains": ["example.org"], "darken": darken,
-                                               "lite": False, "themes": THEMES})
+                                               "themes": THEMES})
                 host.send({"type": "applied", "seq": seq})
                 self.assertEqual(json.loads(sock.recv(100).decode("ascii")), {"acked": seq})
         self.assertEqual(host.finish(), (0, b""))
         self.assertEqual(host.stderr, "")
-
-    def test_socket_lite_only_true(self):
-        # lite as darken: the boolean true only; a reconnecting add-on gets
-        # it back, and live_push sends it.
-        host = self.host()
-        lines = [({"excluded": [], "lite": True}, True), ({"excluded": []}, False),
-                 ({"excluded": [], "lite": "true"}, False), ({"excluded": [], "lite": 1}, False),
-                 ({"excluded": [], "lite": None}, False)]
-        for seq, (doc, lite) in enumerate(lines, 2):
-            with self.subTest(doc=doc), \
-                    socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-                sock.settimeout(TIMEOUT)
-                sock.connect(host.path("host"))
-                sock.sendall((json.dumps(doc) + "\n").encode("ascii"))
-                self.assertIs(host.recv()["lite"], lite)
-                host.send({"type": "applied", "seq": seq})
-                self.assertEqual(json.loads(sock.recv(100).decode("ascii")), {"acked": seq})
-        push = Pusher(self.env(), [], False, True)
-        self.assertIs(host.recv()["lite"], True)
-        host.send({"type": "applied", "seq": 7})
-        self.assertEqual(push.get(), (1, frozenset({host.bpid})))
-        host.send({"type": "hello", "proto": bg.NM_PROTO})
-        self.assertIs(host.recv()["lite"], True)
-        self.assertEqual(host.finish(), (0, b""))
 
     def test_push_reaches_every_host(self):
         first, second = self.host(), self.host()
@@ -528,7 +503,7 @@ class NativeHostTest(HostCase):
                                      stderr=subprocess.PIPE, env=env)
         host.buf = b""
         self.addCleanup(host.stop)
-        self.assertEqual(host.start(), {"type": "excluded", "seq": 1, "domains": [], "darken": False, "lite": False, "themes": THEMES})
+        self.assertEqual(host.start(), {"type": "excluded", "seq": 1, "domains": [], "darken": False, "themes": THEMES})
         self.assertEqual(host.finish(), (0, b""))
         self.assertIn("no live control", host.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.run_base, "missing")))
@@ -595,7 +570,7 @@ class SyncPushTest(HostCase):
         # A browser started later gets the list of the last sync at once.
         later = Host(self)
         self.assertEqual(later.start(), {"type": "excluded", "seq": 1, "domains": ["example.org"],
-                                         "darken": True, "lite": False, "themes": THEMES})
+                                         "darken": True, "themes": THEMES})
 
     def test_sync_pushes_when_only_dark_pages_changes(self):
         self.result(self.sync(excluded=["example.org"], darkPages=True))
@@ -605,7 +580,7 @@ class SyncPushTest(HostCase):
         proc = self.sync(excluded=["example.org"], darkPages=False)
         msg = host.recv(60)
         self.assertEqual(msg, {"type": "excluded", "seq": 2, "domains": ["example.org"],
-                               "darken": False, "lite": False, "themes": THEMES})
+                               "darken": False, "themes": THEMES})
         host.send({"type": "applied", "seq": msg["seq"]})
         self.assertEqual(self.result(proc)["live"], {"hosts": 1, "acked": 1})
         # And back on.
@@ -628,7 +603,7 @@ class SyncPushTest(HostCase):
     def host_started_with(self, domains, darken):
         host = Host(self)
         self.assertEqual(host.start(), {"type": "excluded", "seq": 1, "domains": domains,
-                                        "darken": darken, "lite": False, "themes": THEMES})
+                                        "darken": darken, "themes": THEMES})
         return host
 
     def test_startup_dark_pages(self):
@@ -647,14 +622,6 @@ class SyncPushTest(HostCase):
         with open(state, "w", encoding="utf-8") as f:
             f.write("{nope\n")
         self.host_started_with([], False)
-
-    def test_startup_lite(self):
-        # A starting host reads lite from the last full sync's settings.
-        self.result(self.sync(lite=True))
-        start = Host(self).start()
-        self.assertIs(start["lite"], True)
-        self.result(self.sync(lite=False))
-        self.assertIs(Host(self).start()["lite"], False)
 
     def test_darken_only_with_the_darkening_colours(self):
         # darken is darkPages only when the style file holds the darkening

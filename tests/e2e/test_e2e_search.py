@@ -21,7 +21,7 @@ theme, and a light page Dark Reader darkens:
     surface, not the veil over the site's slab;
   - search suggestions dropping from a header in the flow at a z-index of
     their own (ikea.com) stay over the page's positioned row after the
-    header, the header's veil (a stacking context) lifted over it.
+    header, the veiled header no stacking context of its own.
 """
 
 import os
@@ -121,12 +121,12 @@ class SearchE2E(unittest.TestCase):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "nav", BAR), "the nav not veiled")
         b.js(OPEN, ["locale"], "block")
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "locale", BAR), "the locale banner not a bar")
-        # the flyout hanging out of the nav: its own veil and blur
+        # the flyout hanging out of the nav: its own veil, no blur
         b.js(OPEN, ["flyout", "inbar"], "block")
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "flyout", BAR), "the search flyout not veiled")
         self.assertTrue(b.wait_for(fl.HAS_BG, mn.WAIT_TIMEOUT, "flyout", veil),
                         "the flyout's veil: %r" % b.js(fl.BG, "flyout"))
-        self.assertIn("blur(20px)", b.js(fl.BACKDROP, "flyout"))
+        self.assertNotIn("blur(", b.js(fl.BACKDROP, "flyout"))
         self.assertFalse(b.js(dk.MARKED, "flyout", CANVAS), "the flyout left a see-through row of the nav")
         self.assertTrue(b.js(dk.MARKED, "nav", BAR), "the nav lost its veil")
         self.assertEqual(b.js(fl.BG, "nav"), veil)

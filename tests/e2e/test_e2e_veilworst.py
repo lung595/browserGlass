@@ -8,8 +8,9 @@ BG_LIBREWOLF).
 A bar's light veil (the surface at NAV_BAR_OPACITY) is see-through: under
 it scroll a red thumbnail, a site's dark code window, a playing video, a
 site's scrim, the glass over a dark wallpaper. The worst of these is
-black: the veil over black is a mid grey, where a secondary grey or a
-site's blue link reading 4.5:1 on the bare veil reads about 2.5:1. A
+black: the veil over black is a little darker than the bare surface, where
+a secondary grey or a site's blue link reading 4.5:1 on the bare veil
+reads a little less. A
 see-through backing laid on the glass (a description box in
 rgba(0, 0, 0, 0.05), a card in rgba(255, 255, 255, 0.6)) shows over the
 glass over the worst wallpaper too. Checked under the light theme, on a
@@ -79,7 +80,7 @@ def page(page, text, grey, link):
                    "many": "<i>w</i> " * MANY}
 
 
-# #5f6368 reads 6:1 on white, 2.4:1 on the light veil over black; the
+# #5f6368 reads 6:1 on white, less on the light veil over black; the
 # dark page's own greys and links, for the dark veil
 LIGHT_PAGE = page("rgb(255,255,255)", "rgb(20,20,20)", "rgb(95,99,104)", "rgb(6,95,212)")
 DARK_PAGE = page("rgb(16,20,24)", "rgb(235,235,235)", "rgb(150,150,150)", "rgb(110,160,240)")

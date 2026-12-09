@@ -74,7 +74,7 @@ import unicodedata
 # consts
 # ============================================================================
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 PLUGIN_ID = "browserGlass"
 PROG = "browserglass"
 # Runs this file's text read from stdin (`python3 -I -c STDIN_BOOTSTRAP
@@ -161,7 +161,8 @@ ATTR_TONE = "data-browserglass-tone"
 # background once it turned a light page dark (darkPages): they become glass.
 ATTR_CANVAS = "data-browserglass-canvas"
 # ... and BAR on a navigation bar along an edge of the window (a header, a
-# bottom bar, a sidebar; see _CONTENT_LAYERS): a light veil over a blur.
+# bottom bar, a sidebar; see _CONTENT_LAYERS): the DMS surface at
+# NAV_BAR_OPACITY, no blur.
 ATTR_BAR = "data-browserglass-bar"
 # ... and INK, "dark" or "light", on text left without contrast once the
 # background behind it went (see _CONTENT_LAYERS): a readable colour.
@@ -208,9 +209,6 @@ ATTR_SEAM = "data-browserglass-seam"
 # up under its masthead): the part covered clipped away, by the px cut
 # from its top and its bottom in TUCK_SIDES, inline.
 ATTR_TUCK = "data-browserglass-tuck"
-# ... and FLAT on a static bar left static (an absolute part of it placed
-# by an element outside it): the veil's colour, no blur on its ::before.
-ATTR_FLAT = "data-browserglass-flat"
 TUCK_SIDES = ("--browserglass-tuck-top", "--browserglass-tuck-bottom")
 # ... and OWN on a surface the generic style cleared though its text was
 # drawn for it (a dark section holding light text on a light page): the
@@ -498,7 +496,6 @@ SETTINGS_DEFAULTS = collections.OrderedDict([
     ("privateGlass", True),
     ("liveControl", True),
     ("darkPages", True),
-    ("lite", False),
     ("rfpOffProfiles", []),
 ])
 # The largest `sync --settings-file` the script reads (bytes)
@@ -1875,14 +1872,6 @@ _CHROME_SPLIT = (
 # privateGlass=false: private windows get an opaque tint. "temporary" only:
 # "permanent" is the always-private mode, which must stay like normal windows.
 _CHROME_PRIVATE_SELECTOR = ':root[privatebrowsingmode="temporary"] body'
-# lite only, last (it beats the private selector by source order): in DOM
-# fullscreen (a video) the window is a plain black, nothing to blend behind
-# the player; F11 is sizemode, not inDOMFullscreen, and keeps the glass.
-_CHROME_FULLSCREEN = (
-    ":root[inDOMFullscreen], :root[inDOMFullscreen] body {\n"
-    "  background: #000 !important;\n"
-    "}\n"
-)
 # Generic page rule: web pages get transparent html and body. Under a light
 # browser theme every page does (the tint is light, like most pages). Under a
 # dark one only pages that say they have a dark mode do: a light-only page
@@ -1994,12 +1983,10 @@ _CONTENT_DARKEN = (
 #   foot);
 # - a navigation bar (ATTR_BAR): fixed or sticky along an edge of the
 #   window (a header, a bottom bar, a sidebar), with a background of its
-#   own, whatever its colours. Every site gets the same: the DMS surface at NAV_BAR_OPACITY over a
-#   strong blur, the dark one on a dark (or darkened) page, the light one
-#   on a light page, by the theme otherwise. The blur ends with the
-#   add-on's filter (#browserglass-veil, see extension/content.js), which
-#   lays the blurred backdrop on the glass's colour so the sharp text
-#   under it no longer shows through: text is blurred like pictures. A
+#   own, whatever its colours. Every site gets the same: the DMS surface at
+#   NAV_BAR_OPACITY, nearly opaque and without blur (a blur under text
+#   looked smudged), the dark one on a dark (or darkened) page, the light
+#   one on a light page, by the theme otherwise. A
 #   bar tucked under a higher one (ATTR_TUCK: a row of sections slid up
 #   under its masthead, hidden there by the masthead's opaque fill) is
 #   clipped to its part outside that bar (TUCK_SIDES), what hangs out of
@@ -2096,17 +2083,12 @@ _CONTENT_DARKEN = (
 # page): no rule here, the generic style skips it (_GATE_KEEP).
 # Two ids in :not() outweigh the selectors of the generic and site styles
 # (user !important rules too, so specificity decides).
-NAV_BAR_OPACITY = 0.65
-# lite: no blur and no veil, so a denser bar keeps the text behind it unreadable
-NAV_BAR_LITE_OPACITY = 0.9
+NAV_BAR_OPACITY = 0.95
 SCROLL_THUMB_OPACITY = 0.4
 BLOCK_VEIL_OPACITY = 0.35
 RULE_OPACITY = 0.25
-NAV_BAR_BLUR = "blur(20px) saturate(1.5) url(\"#browserglass-veil\")"
 _BAR_SELECTOR = "[" + ATTR_BAR + "]:not(#browserglass-a):not(#browserglass-b)"
 _TUCK_SELECTOR = "[" + ATTR_TUCK + "]:not(#browserglass-a):not(#browserglass-b)"
-_TUCK_BAR_SELECTOR = "[" + ATTR_BAR + "][" + ATTR_TUCK + "]:not(#browserglass-a):not(#browserglass-b)"
-_FLAT_SELECTOR = "[" + ATTR_FLAT + "]:not(#browserglass-a):not(#browserglass-b)"
 # The bar's colour for the page's tone, set on the root: a custom property
 # reaches the bars of shadow trees, where html:root[tone] cannot match.
 NAV_BAR_VAR = "--browserglass-nav"
@@ -2201,37 +2183,17 @@ _CONTENT_LAYERS = (
     + "  " + _BLOCK_SELECTOR % "glass" + " {{ background-color: transparent !important; }}\n"
     + "  " + _BLOCK_SELECTOR % "before" + "::before, " + _BLOCK_SELECTOR % "after" + "::after"
     " {{ background-color: transparent !important; }}\n"
-    # the blur on a ::before under the bar's content, never on the bar: a
-    # backdrop-filter there would make the bar the containing block of its
-    # fixed parts (a drawer's scrim shrunk to the header) and the Backdrop
-    # Root of a floating layer in it (a drawer's blur over nothing but the
-    # header). Static, the bar is made relative (content.js, liftBars).
+    # no backdrop-filter: it would make the bar the containing block of its
+    # fixed parts (a drawer's scrim shrunk to the header)
     + "  " + _BAR_SELECTOR + " {{\n"
     "    background: var(" + NAV_BAR_VAR + ") !important;\n"
     "    backdrop-filter: none !important;\n"
-    "    isolation: isolate !important;\n"
     "  }}\n"
-    # the site's own size, margins or transform on that ::before (a 40px
-    # rule on a 72px header) never shrink the blur
-    + "  " + _BAR_SELECTOR + "::before {{ content: \"\" !important; position: absolute !important;"
-    " inset: 0 !important; z-index: -1 !important; pointer-events: none !important;"
-    " width: auto !important; height: auto !important; margin: 0 !important;"
-    " min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important;"
-    " transform: none !important; opacity: 1 !important;"
-    " border-radius: inherit !important; background: none !important;"
-    " backdrop-filter: {blur} !important; }}\n"
-    + "  " + _FLAT_SELECTOR + "::before {{ content: none !important; }}\n"
-    # a flat bar has no ::before to hold: no stacking context of its own,
-    # or its fixed sheets and menus (IKEA's, at 400) would paint under the
-    # page's content after it (its hero cards, at 98)
-    + "  " + _FLAT_SELECTOR + " {{ isolation: auto !important; }}\n"
+    # the site's own fill on the bar's ::before (at z-index -1 in the bar's
+    # stacking context) would cover the veil
+    + "  " + _BAR_SELECTOR + "::before {{ background: none !important; }}\n"
     + "  " + _TUCK_SELECTOR + " {{ clip-path: inset(var(" + TUCK_SIDES[0] + ", -100vmax) -100vmax var("
     + TUCK_SIDES[1] + ", -100vmax) -100vmax) !important; }}\n"
-    # a tucked bar's clip-path would make it the Backdrop Root of its
-    # ::before: its blur on the bar itself
-    # (bars only: a row tucked under a bar, such as a full-window scrim, no blur)
-    + "  " + _TUCK_BAR_SELECTOR + " {{ backdrop-filter: {blur} !important; }}\n"
-    + "  " + _TUCK_BAR_SELECTOR + "::before {{ backdrop-filter: none !important; }}\n"
     "  :root {{ " + NAV_BAR_VAR + ": rgba({dark}, {nav}); }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
     "    :root {{ " + NAV_BAR_VAR + ": rgba({light}, {nav}); }}\n"
@@ -2840,7 +2802,7 @@ def chrome_css(settings, opacity, surfaces, off=False):
     if not settings["privateGlass"]:
         text += _CHROME_TINT.format(selector=_CHROME_PRIVATE_SELECTOR, a="1", **rgb_text)
         text += _chrome_split(_CHROME_PRIVATE_SELECTOR[:-len("body")], "1", rgb_text)
-    return text + (_CHROME_FULLSCREEN if settings["lite"] else "")
+    return text
 
 
 def _chrome_split(root, a, rgb_text):
@@ -2891,8 +2853,7 @@ def content_css(settings, opacity, sites_css="", off=False, surfaces=None, sites
     surfaces = surfaces if isinstance(surfaces, dict) else {}
     rgb = {mode: "%d, %d, %d" % surface_rgb(surfaces.get(mode), mode) for mode in MODES}
     bar = format_number(SITES_BAR_OPACITY)
-    lite = settings["lite"]
-    nav = format_number(NAV_BAR_LITE_OPACITY if lite else NAV_BAR_OPACITY)
+    nav = format_number(NAV_BAR_OPACITY)
     if sites_css and sites_css.strip():
         parts.append(_content_block("https?://.*", _CONTENT_BAR_VAR.format(a=bar, nav=nav, **rgb), gate))
         parts.append(sites_css if sites_css.endswith("\n") else sites_css + "\n")
@@ -2902,7 +2863,7 @@ def content_css(settings, opacity, sites_css="", off=False, surfaces=None, sites
         parts.append(_content_block("https?://.*", _CONTENT_TONE.format(
             a=format_number(SITES_TONE_OPACITY), bar=bar, **rgb), gate))
         parts.append(_content_block("https?://.*", _CONTENT_LAYERS.format(
-            nav=nav, blur="none" if lite else NAV_BAR_BLUR, **rgb)
+            nav=nav, **rgb)
                                     + _CONTENT_TINT.format(a=format_number(_clamp01(opacity))), gate))
         if settings["darkPages"]:
             hexes = {mode + "_hex": "#%02x%02x%02x" % surface_rgb(surfaces.get(mode), mode)
@@ -4991,7 +4952,7 @@ def host_wrapper_text(plugin_dir, pyc_dir):
 # (its pid, the host's parent):
 #   host-<pid>.sock    the host listens there: a sync (live_push) connects,
 #                      sends one line {"excluded": [domain...], "darken":
-#                      bool, "lite": bool} and reads back {"acked": seq} once the add-on
+#                      bool} and reads back {"acked": seq} once the add-on
 #                      has applied it
 #   active-<pid>.json  {"version": 1, "browser_pid", "host", "title_hash",
 #                      "ts"}: the site of the browser's focused
@@ -5003,7 +4964,7 @@ def host_wrapper_text(plugin_dir, pyc_dir):
 # A host removes its own files when the browser closes (EOF on stdin), and
 # exits quietly when the folder disappears (uninstall).
 #
-# The add-on gets {"type": "excluded", "seq", "domains", "darken", "lite", "themes"}: the
+# The add-on gets {"type": "excluded", "seq", "domains", "darken", "themes"}: the
 # excluded sites and the darken flag of the last sync (live_darken():
 # darkPages, only when the style file holds the darkening colours; false
 # before any sync). darken is the one switch of the darkening: the colour
@@ -5014,8 +4975,6 @@ def host_wrapper_text(plugin_dir, pyc_dir):
 # reads its absence as false. "themes" (themes_load(): the generic rule and
 # the per-site recipes of data/themes.json, {} without the file) was added
 # the same way: an add-on that does not know it ignores it.
-# "lite" (the lite setting as the daemon resolved it: skip the costliest
-# optional passes) too, false when absent or not a boolean.
 
 NM_PROTO = 1
 NM_MAX_MESSAGE = 1024 * 1024   # larger incoming frame: the host exits
@@ -5165,7 +5124,6 @@ class _NativeHost:
         self.applied = 0
         self.current = []
         self.darken = False
-        self.lite = False
         self.outdated = False
         self.done = False
 
@@ -5277,33 +5235,29 @@ class _NativeHost:
     def send(self, doc):
         nm_write(self.stdout, doc)
 
-    def send_list(self, domains, darken, lite=False):
-        """Send the exclusion list `domains`, the darkPages flag `darken`
-        and the lite flag `lite` (True only for True), with the site theme recipes
-        (themes_load(), read again when data/themes.json changes); returns
-        its seq."""
+    def send_list(self, domains, darken):
+        """Send the exclusion list `domains` and the darkPages flag `darken`
+        (True only for True), with the site theme recipes (themes_load(),
+        read again when data/themes.json changes); returns its seq."""
         self.current = domains
         self.darken = darken is True
-        self.lite = lite is True
         self.seq += 1
         self.send({"type": "excluded", "seq": self.seq, "domains": domains, "darken": self.darken,
-                   "lite": self.lite,
                    "themes": themes_load(self.data_dir) if self.data_dir else {}})
         return self.seq
 
     def startup_list(self):
-        """(exclusion list, darken flag, lite flag) of the last full sync
-        (state.json, read without the lock: sync saves it before it
-        pushes); ([], False, False) before any sync."""
+        """(exclusion list, darken flag) of the last full sync (state.json,
+        read without the lock: sync saves it before it pushes); ([], False)
+        before any sync."""
         try:
             state, _ = state_load(state_dir(self.env), [])
         except Exception:  # unreadable or newer: no list yet
-            return [], False, False
+            return [], False
         last = state.get("last_sync")
         if not last:
-            return [], False, False
-        return (live_domains(last["settings"].get("excluded")), last.get("darken") is True,
-                last["settings"].get("lite") is True)
+            return [], False
+        return live_domains(last["settings"].get("excluded")), last.get("darken") is True
 
 
     def on_message(self, msg):
@@ -5317,7 +5271,7 @@ class _NativeHost:
                 self.write_runtime("active", {"version": 1, "browser_pid": self.bpid,
                                               "outdated": True, "ts": time.time()})
             else:
-                self.send_list(self.current, self.darken, self.lite)
+                self.send_list(self.current, self.darken)
         elif self.outdated:
             return  # another protocol: nothing else is understood
         elif kind == "active":
@@ -5372,10 +5326,9 @@ class _NativeHost:
                 return
             if not isinstance(doc, dict) or not isinstance(doc.get("excluded"), list):
                 return
-            # darken, lite: booleans only, anything else (or none, an
-            # older sync) is false
-            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True,
-                                 doc.get("lite") is True)
+            # darken: a boolean only, anything else (or none, an older
+            # sync) is false
+            seq = self.send_list(live_domains(doc["excluded"]), doc.get("darken") is True)
             if not self.wait_applied(seq):
                 return
             self.write_runtime("ack", {"seq": seq, "ts": time.time()})
@@ -5397,7 +5350,7 @@ class _NativeHost:
         # Read after the socket is bound: a sync that pushes before the bind
         # saved its list to state.json first, one that pushes after it
         # reaches the socket.
-        self.current, self.darken, self.lite = self.startup_list()
+        self.current, self.darken = self.startup_list()
         self.send({"type": "hello", "proto": NM_PROTO})
         while not self.done:
             fds = [self.stdin] + ([self.listener] if self.listener is not None else [])
@@ -6686,9 +6639,8 @@ def _read_profile_texts(path):
 _INSTANCE_KEY = re.compile(r"([0-9]{1,10}):[0-9]+")
 
 
-def live_push(env, domains, darken=False, lite=False):
-    """Send the exclusion list `domains`, the darkPages flag `darken` and
-    the lite flag `lite` to
+def live_push(env, domains, darken=False):
+    """Send the exclusion list `domains` and the darkPages flag `darken` to
     the native hosts of the running browsers. Returns (delivered, acked):
     the number of hosts the list was sent to, and the frozenset of browser
     pids whose host acknowledged that the list is applied.
@@ -6716,8 +6668,7 @@ def live_push(env, domains, darken=False, lite=False):
     if not pids:
         return 0, frozenset()
     import select
-    line = (json.dumps({"excluded": list(domains), "darken": darken is True, "lite": lite is True})
-            + "\n").encode("ascii")
+    line = (json.dumps({"excluded": list(domains), "darken": darken is True}) + "\n").encode("ascii")
     waiting = {}
     acked = set()
     try:
@@ -6770,12 +6721,12 @@ def live_push(env, domains, darken=False, lite=False):
     return delivered, frozenset(acked)
 
 
-def _live_push_safe(env, domains, darken=False, lite=False):
+def _live_push_safe(env, domains, darken=False):
     """live_push() as (delivered, acked pids), where any failure or unusable
     result counts as nothing delivered: the push is best effort, and sync
     must still save its state after it."""
     try:
-        delivered, acked = live_push(env, list(domains), darken is True, lite is True)
+        delivered, acked = live_push(env, list(domains), darken is True)
         acked = frozenset(pid for pid in acked if isinstance(pid, int) and not isinstance(pid, bool))
         if not isinstance(delivered, int) or isinstance(delivered, bool):
             delivered = 0
@@ -7951,7 +7902,7 @@ def cmd_sync(args, env):
             # first list from state.json once its socket is bound, so it
             # gets this list either way (a failure is reported below).
             state_save(sdir, state, [])
-            delivered, acked = _live_push_safe(env, settings["excluded"], darken, settings["lite"])
+            delivered, acked = _live_push_safe(env, settings["excluded"], darken)
         _live_update(ctx, acked)
         saved = state_save(sdir, state, warnings)
         if saved:

@@ -38,8 +38,7 @@ PluginComponent {
     readonly property string reportId: "browserGlass.report"
     readonly property string pasteId: "browserGlass.paste"
     readonly property string siteId: "browserGlass.site"
-    readonly property string hwId: "browserGlass.hw"
-    readonly property var procIds: [syncId, statusId, sitesId, reportId, pasteId, siteId, hwId]
+    readonly property var procIds: [syncId, statusId, sitesId, reportId, pasteId, siteId]
 
     // Captured at load: DMS forgets a plugin's path once it is unloaded
     property string pluginDir: ""
@@ -52,10 +51,6 @@ PluginComponent {
     // python3's bytecode of the script, the native host's folder too ("":
     // the script is compiled on each call then)
     readonly property string pycacheDir: Logic.pycachePath(Quickshell.env("XDG_CACHE_HOME"), home)
-    // The hardware probe's answer (probeHardware()), for the "auto" lite
-    // mode, and software rendering asked for in the shell's environment
-    property bool hardwareWeak: false
-    readonly property bool softwareEnv: /^(1|true|yes)$/i.test(Quickshell.env("LIBGL_ALWAYS_SOFTWARE") || "") || Quickshell.env("QT_QUICK_BACKEND") === "software"
     // Set by the settings file's saveFailed (synchronous, blockWrites)
     property bool settingsWriteFailed: false
 
@@ -69,8 +64,8 @@ PluginComponent {
     // Failed status reads in a row (the restart poll stops at
     // Logic.MAX_STATUS_FAILURES)
     property int statusFailures: 0
-    // True once the hardware probe answered: the start sync waits for it, so
-    // it already carries the "auto" lite mode (one sync, never two)
+    // True once the daemon is set up: the start sync carries what it saved
+    // (one sync, never two)
     property bool started: false
     // Logic.colorsKey() of dms-colors.json as last read: a rewrite that
     // keeps it (the "mode" key of a light/dark switch) syncs nothing
@@ -138,11 +133,6 @@ PluginComponent {
         defaultValue: ""
     }
     PluginGlobalVar {
-        id: liteActiveVar
-        varName: "liteActive"
-        defaultValue: false
-    }
-    PluginGlobalVar {
         id: syncingVar
         varName: "syncing"
         defaultValue: false
@@ -156,7 +146,7 @@ PluginComponent {
     // --- Sync ----------------------------------------------------------------
 
     function currentSettingsText() {
-        return Logic.settingsJson(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak);
+        return Logic.settingsJson(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode);
     }
 
     // A shared variable is written only when its value changes: every write
@@ -171,7 +161,7 @@ PluginComponent {
     function requestSync(reason, debounceMs) {
         if (!root.pluginDir)
             return false;
-        // Before the probe answered: the start sync that follows carries it
+        // Before the start: the start sync carries it
         if (!root.started)
             return true;
         const wait = typeof debounceMs === "number" ? debounceMs : Logic.SYNC_DEBOUNCE_MS;
@@ -294,7 +284,7 @@ PluginComponent {
                     "details": outcome.error
                 }]);
         }
-        const live = Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak).liveControl;
+        const live = Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode).liveControl;
         let list = toasts;
         const resolved = [];
         for (let i = 0; i < pending.length; i++) {
@@ -367,36 +357,12 @@ PluginComponent {
         return true;
     }
 
-    // One probe per shell start for the "auto" lite mode: the logical CPUs
-    // and the GPU render nodes. The start sync is asked for with its answer
-    // (Proc answers a probe that timed out too), so it carries the lite mode
-    // and none follows it for the probe alone
-    function probeHardware() {
-        Proc.runCommand(root.hwId, ["sh", "-c", "getconf _NPROCESSORS_ONLN; ls /dev/dri 2>/dev/null | grep -c '^renderD'"], (out, code) => {
-            try {
-                root.hardwareWeak = Logic.weakHardware(Logic.parseHardware(out), root.softwareEnv);
-                root.publishLite();
-            } finally {
-                const first = !root.started;
-                root.started = true;
-                if (first)
-                    root.requestSync("start");
-                else
-                    root.settingsChanged("hardware");
-            }
-        }, 0, 5000, root);
-    }
-
     function colorsRead(text) {
         const key = Logic.colorsKey(text);
         if (key === root.colorsKey)
             return;
         root.colorsKey = key;
         root.requestSync("colors");
-    }
-
-    function publishLite() {
-        root.publish(liteActiveVar, Logic.liteActive(root.pluginData.lite, root.hardwareWeak));
     }
 
     function publishError() {
@@ -412,7 +378,7 @@ PluginComponent {
 
     // Turns glass on or off (not an uninstall); returns the new state
     function toggleGlass() {
-        const next = !Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak).glassEnabled;
+        const next = !Logic.buildSettings(root.pluginData, SettingsData.blurEnabled, SessionData.isLightMode).glassEnabled;
         root.savePluginData("glassEnabled", next);
         return next;
     }
@@ -669,7 +635,7 @@ PluginComponent {
     // The stored settings, read now: root.pluginData lags a save made
     // without the signal and is {} before PluginService hands it over
     function checkCurrent() {
-        return Logic.buildSettings(SettingsData.getPluginSettingsForPlugin(Logic.PLUGIN_ID), SettingsData.blurEnabled, SessionData.isLightMode, root.hardwareWeak);
+        return Logic.buildSettings(SettingsData.getPluginSettingsForPlugin(Logic.PLUGIN_ID), SettingsData.blurEnabled, SessionData.isLightMode);
     }
 
     function loadReverts() {
@@ -776,7 +742,6 @@ PluginComponent {
     // --- Triggers ------------------------------------------------------------
 
     onPluginDataChanged: {
-        root.publishLite();
         root.pruneReverts();
         root.settingsChanged("settings");
     }
@@ -912,8 +877,8 @@ PluginComponent {
         // which sets itself up so the glass works without a visit to the
         // settings: DMS background blur on (Live control is on by default).
         // An existing install keeps its settings.
-        // Before `started` (the hardware probe's answer): these saves sync
-        // nothing, the start sync carries them.
+        // Before `started`: these saves sync nothing, the start sync carries
+        // them.
         const service = root.pluginService || PluginService;
         if (service.loadPluginData(Logic.PLUGIN_ID, "noTrigger", null) === null) {
             service.savePluginData(Logic.PLUGIN_ID, "noTrigger", true);
@@ -936,8 +901,8 @@ PluginComponent {
         root.unparkBlur();
         root.pruneReverts();
         root.colorsKey = Logic.colorsKey(colors.text());
-        root.publishLite();
-        root.probeHardware();
+        root.started = true;
+        root.requestSync("start");
     }
 
     Component.onDestruction: {

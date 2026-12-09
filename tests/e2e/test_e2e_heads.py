@@ -1,6 +1,6 @@
 """End-to-end: the site's header at the top of the page (in the flow, or
 sticky before anything scrolls under it) gets the bar's veil
-(liveControl): the DMS surface at NAV_BAR_OPACITY over the bar's blur,
+(liveControl): the DMS surface at NAV_BAR_OPACITY with no blur,
 before any scroll, see-through or brand-coloured, its rows across it one
 veil with it. In a real headless Firefox (and LibreWolf with
 BG_LIBREWOLF).
@@ -15,7 +15,7 @@ test_e2e_darken.py. Checked, on a dark page under a dark theme, a light
 page under a light theme, and a light page Dark Reader darkens:
   - a brand header in the flow (NZZ, Spiegel, Decathlon): a red header
     holding a black promo strip and a white row of links gets the veil
-    and the blur at the top, both rows see-through, its yellow button
+    and no blur at the top, both rows see-through, its yellow button
     keeping its fill; still marked once scrolled;
   - a see-through sticky header at the top (Vercel, KDE): the veil before
     any scroll;
@@ -115,7 +115,7 @@ def page_of(tone_, kind):
     return heads_page("transparent", text, card, TALL + '<div id="content" style="height:150vh; background:%s '
                       'linear-gradient(%s 10%%, %s 90%%)"><p>%s</p></div>' % (base, base, edge, dk.TEXT))
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
-# the blur, on the bar's ::before
+# a blur on the bar's ::before (there is none)
 BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), '::before').backdropFilter;"
 HAS_BG = BG[:-1] + " === arguments[1];"
 
@@ -158,10 +158,10 @@ class HeadsE2E(unittest.TestCase):
     def check(self, b, head, veil, brand):
         self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
                                    mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
-        # at the top, before any scroll: the veil and the blur
+        # at the top, before any scroll: the veil, no blur
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, head, BAR), "the header at the top not veiled")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, head, veil), "the header's veil: %r" % b.js(BG, head))
-        self.assertIn("blur(20px)", b.js(BACKDROP, head))
+        self.assertNotIn("blur(", b.js(BACKDROP, head))
         for name in ("hero", "card"):
             self.assertFalse(b.js(dk.MARKED, name, BAR), name + " veiled")
         if not brand:

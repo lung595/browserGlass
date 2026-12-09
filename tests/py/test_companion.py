@@ -242,7 +242,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         # read again once BOARD_MS old, near mid-grey kept on its side
         self.assertIn(": y > 0.179 ? \"light\" : \"dark\";", board)
         self.assertIn("(was.tone === \"dark\" ? (y > BOARD_LIGHT ? \"light\" : \"dark\") : (y < BOARD_DARK ? \"dark\" : \"light\"))", board)
-        self.assertIn("performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS)", board)
+        self.assertIn("performance.now() - was.at < BOARD_MS", board)
         self.assertIn("&& !unseen(p)", measure)
         hidden = js[js.index("function unseen("):js.index("function measure()")]
         self.assertIn("style.overflow !== \"visible\"", hidden)
@@ -340,12 +340,11 @@ class ExtensionSourcesTest(unittest.TestCase):
             body = body[:body.index("\n}\n")]
             self.assertIn("stackAt(", body, name)
             self.assertNotIn("document.elementsFromPoint", body, name)
-        # their bars are found again, filled, veiled in their own tree;
+        # their bars are found again and filled in their own tree;
         # the passes over icons, pictures and glyphs read the trees met
         bars = js[js.index("function markBars()"):js.index("function markFills()")]
         self.assertIn('marked("[" + BAR + "]")', bars)
-        self.assertIn("veil(el.getRootNode());", bars)
-        self.assertIn("(root instanceof ShadowRoot ? root : document).getElementById(VEIL)", js)
+        self.assertNotIn("VEIL", js.replace("VEILED", ""))
         self.assertIn("const kids = inside(bar);", js)
         self.assertIn("const kids = inside(holder);", js)
         for part in ('everywhere("svg:not([" + DR_INVERT + "])")', 'everywhere("img, svg, canvas")',
@@ -800,7 +799,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const UNINVERT = "%s";' % bg.ATTR_UNINVERT, js)
         self.assertTrue(bg.ATTR_UNINVERT.startswith("data-browserglass-"))
         self.assertIn("[%s]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }"
-                      % bg.ATTR_UNINVERT, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
+                      % bg.ATTR_UNINVERT, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(UNINVERT);", ink)
         self.assertLess(ink.index("markTiles(near);"), ink.index("markUninverted(near);"))
@@ -826,7 +825,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const GLYPH = "%s";' % bg.ATTR_GLYPH, js)
         self.assertTrue(bg.ATTR_GLYPH.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         for part, pseudo in (("self", ""), ("before", "::before"), ("after", "::after")):
             self.assertIn('[%s~="%s"]:not(#browserglass-a):not(#browserglass-b)%s'
                           % (bg.ATTR_GLYPH, part, pseudo), layers)
@@ -851,7 +850,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const RULE = "%s";' % bg.ATTR_RULE, js)
         self.assertTrue(bg.ATTR_RULE.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         self.assertIn('[%s]:not(#browserglass-a):not(#browserglass-b) '
                       '{ background-color: rgba(255, 255, 255, %s) !important; }'
                       % (bg.ATTR_RULE, bg.RULE_OPACITY), layers)
@@ -881,7 +880,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         darken = js[js.index("function darken()"):js.index("function markBrands(")]
         self.assertLess(darken.index("markBrands();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
         self.assertLess(darken.index("DarkReader.disable();"), darken.index("unmarkBrands();"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         self.assertIn('[%s~="before"]::before' % bg.ATTR_BRAND, layers)
         self.assertIn("{ background-color: var(%s) !important; }" % bg.BRAND_FILL, layers)
         inked = '[%s]:not([%s~="clear"])' % ((bg.ATTR_BRAND,) * 2)
@@ -922,7 +921,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         js = strip_comments(read("content.js"))
         self.assertIn('const BLOCK = "%s";' % bg.ATTR_BLOCK, js)
         self.assertTrue(bg.ATTR_BLOCK.startswith("data-browserglass-"))
-        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR)
+        layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         self.assertLess(bg.BLOCK_VEIL_OPACITY, bg.NAV_BAR_OPACITY)
         self.assertIn('[%s~="veil"]:not(#browserglass-a):not(#browserglass-b) '
                       '{ background-color: var(%s) !important; }'
@@ -1156,12 +1155,12 @@ class ExtensionSourcesTest(unittest.TestCase):
                       '{ filter: invert(%s) hue-rotate(180deg) !important; mix-blend-mode: normal !important;'
                       ' background-color: transparent !important; }'
                       % (bg.ATTR_TILE, bg.TILE_INVERT),
-                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
+                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         self.assertGreater(bg.TILE_INVERT, 0.5)
         # on a bar veiled light, white ink follows the labels' dark ink
         # (inverted), and a picture the site whitened loses its filter
         self.assertIn('[%s="plain"]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }'
-                      % bg.ATTR_TILE, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1, blur=bg.NAV_BAR_BLUR))
+                      % bg.ATTR_TILE, bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         light = js[js.index("function inkedBar("):js.index("function round(")]
         # a header in the flow the glass cleared, once its labels are inked
         self.assertIn('const HEADS = "header, [role=banner]";', js)
@@ -1251,8 +1250,6 @@ class ExtensionSourcesTest(unittest.TestCase):
                      # a tainted shared canvas is dropped, never kept
                      "} catch (e) {\n    scratch = null;\n    throw e;\n  }"):
             self.assertIn(part, pixels)
-        # lite copies pictures too (a CDN logo is still inked)
-        self.assertNotIn("if (lite)", pixels)
         board = js[js.index("function boardTone("):js.index("function paintTone(")]
         self.assertIn("try {\n      s = pixels(c, r);\n    } catch (e) {\n      continue;", board)
         # an inline icon in its text colour is read as text is
@@ -1317,11 +1314,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         throttle = throttle[:throttle.index("\n}")]
         self.assertIn("throttled(inkState, markInk);", throttle)
         # the gap: a timer to its end, then a frame (no frame polling); it
-        # grows with the pass's cost, twice as wide with lite
+        # grows with the pass's cost
         gap = js[js.index("function throttled("):js.index("const FLOAT_LATE_MS")]
         self.assertIn("state.frame = requestAnimationFrame(() => timed(state, run));", gap)
         self.assertIn("}, wait);", gap)
-        self.assertIn("Math.max(lite ? 2 * INK_MS : INK_MS, (lite ? 2 * GAP_COST : GAP_COST) * (end - start))", gap)
+        self.assertIn("Math.max(INK_MS, GAP_COST * (end - start))", gap)
 
     def test_theme_writer_static(self):
         # theme.js: synchronous, guarded, loadable twice; the record goes
@@ -1418,9 +1415,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("helperDark = dark === true;", apply_)
         self.assertLess(apply_.index("helperDark ="), apply_.index("darken()"))
         load = js[js.index("function load()"):js.index("let watched")]
-        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite", "verdicts"])', load)
-        self.assertIn("apply(s.excluded, s.darken, s.themes, s.lite)", load)
-        self.assertIn("apply(msg.domains, msg.darken, msg.themes, msg.lite)", js)
+        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "verdicts"])', load)
+        self.assertIn("apply(s.excluded, s.darken, s.themes)", load)
+        self.assertIn("apply(msg.domains, msg.darken, msg.themes)", js)
         # the site's own stored theme: run again once the list is known
         # (a restore, a late write), before the marks and Dark Reader
         self.assertIn("themeRun(themeCfg, false);", apply_)
@@ -1592,7 +1589,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         wait = int(re.search(r"const TAB_WAIT_MS = (\d+);", js).group(1))
         self.assertLess(wait / 1000.0, bg.LIVE_ACK_TIMEOUT / 2)
         self.assertRegex(js, r"Promise\.race\(\[\s*browser\.tabs\.sendMessage\(tab\.id, "
-                             r"\{type: \"excluded\", domains, darken: dark, themes: theme, lite\}\)\.catch\(\(\) => \{\}\),\s*"
+                             r"\{type: \"excluded\", domains, darken: dark, themes: theme\}\)\.catch\(\(\) => \{\}\),\s*"
                              r"new Promise\(\(resolve\) => setTimeout\(resolve, TAB_WAIT_MS\)\)")
         # Fix B: lists are applied one at a time.
         self.assertIn("queue = queue.then(job)", js)
@@ -1602,13 +1599,12 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertEqual(js.count("++reportGen"), 1)
         # "applied" goes back only on the port the list came on.
         self.assertIn("applyList(cleanList(msg.domains), msg.darken === true, "
-                      "cleanThemes(msg.themes), msg.lite === true, msg.seq, self)", js)
+                      "cleanThemes(msg.themes), msg.seq, self)", js)
         self.assertIn("&& from === port)", js)
         # darken (the darkPages setting) is stored with the list and read
         # back at startup: only true counts.
-        self.assertIn("browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})", js)
-        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes", "lite"])', js)
-        self.assertIn("lite = s.lite === true;", js)
+        self.assertIn("browser.storage.local.set({excluded: domains, darken: dark, themes: theme})", js)
+        self.assertIn('browser.storage.local.get(["excluded", "darken", "themes"])', js)
         # a push that changes nothing reaches no tab, and is still acked
         self.assertIn("if (changed || first) {", js)
         self.assertLess(js.index("if (changed || first) {"), js.index('send({type: "applied", seq})'))
@@ -1618,7 +1614,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         # storage must not keep an old darken the helper switched off
         self.assertIn("let saved = false;", js)
         self.assertIn("if (changed || !saved)", js)
-        self.assertIn("saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})"
+        self.assertIn("saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme})"
                       "\n      .then(() => true, () => false);", js)
         # the theme payload: data for theme.js before the page's scripts,
         # registered again when the list, darken or the recipes change

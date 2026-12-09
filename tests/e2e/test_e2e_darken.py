@@ -131,7 +131,7 @@ the list). Checked:
     padding to a band, is no face behind the dark heading, so the section
     keeps its own colour and the heading is not inked, under either
     theme; the sticky header's mid-grey links, drawn for its white, are
-    inked light on its dark veil once stuck;
+    lifted to 4.5:1 (INK "soft") on its dark veil once stuck;
   - web components whose style comes late (Swiss Post's header, built
     with Stencil), with the real add-on installed (its Dark Reader runs in
     the add-on's sandbox, not in the page): a header whose open shadow tree
@@ -213,21 +213,20 @@ html[data-fr-theme="dark"], html[data-fr-theme="dark"] body, html[data-fr-theme=
 # Dark Reader as a module (its UMD wrapper fills `exports`), then content.js
 # with it and a stand-in WebExtension API (the stored exclusion list and
 # darken flag, arguments[3]: left out, as test_e2e_layers.py does, none is
-# stored, which is false; the lite flag, arguments[4], likewise; the
-# darkening verdicts, arguments[5]). The fetch method content.js hands Dark Reader is
-# kept as window.bgFetch, its message listener as window.bgMessage.
+# stored, which is false; the darkening verdicts, arguments[4]). The fetch
+# method content.js hands Dark Reader is kept as window.bgFetch, its message
+# listener as window.bgMessage.
 RUN = ("const exp = {}; (new Function('exports', 'module', arguments[1]))(exp, {exports: exp});"
        "const setFetch = exp.setFetchMethod;"
        "exp.setFetchMethod = (f) => { window.bgFetch = f; setFetch(f); };"
        "const stored = {excluded: arguments[2]};"
        "if (arguments[3] !== undefined) stored.darken = arguments[3];"
-       "if (arguments[4] !== undefined) stored.lite = arguments[4];"
-       "if (arguments[5] !== undefined) stored.verdicts = arguments[5];"
+       "if (arguments[4] !== undefined) stored.verdicts = arguments[4];"
        "const stub = {storage: {local: {get: () => Promise.resolve(stored)}},"
        "  runtime: {onMessage: {addListener(f) { window.bgMessage = f; }}}};"
        "(new Function('browser', 'DarkReader', arguments[0]))(stub, exp);")
 # The helper's list as background.js forwards it to the page.
-MESSAGE = "window.bgMessage({type: 'excluded', domains: arguments[0], darken: arguments[1], lite: arguments[2]});"
+MESSAGE = "window.bgMessage({type: 'excluded', domains: arguments[0], darken: arguments[1]});"
 DARKENED = "return !!document.querySelector('style.darkreader');"
 # content.js alone, Dark Reader injected on its request as background.js
 # does (window.__asked counts the messages it sends).
@@ -1020,7 +1019,7 @@ class DarkenE2E(unittest.TestCase):
                     tone.set_scheme(b, True)
                     b.navigate(srv.url("/n.html", "light.test"))
                     at = int(time.time() * 1000)
-                    b.js(RUN, self.content_js, self.darkreader_js, [], True, None,
+                    b.js(RUN, self.content_js, self.darkreader_js, [], True,
                          {"light.test": {"native": False, "at": at}})
                     self.assertTrue(b.wait_for(DARKENED), "not darkened")
                     self.assertNotIn("dark", b.js(CLASSES).split(), "own dark theme tried")
@@ -1784,11 +1783,11 @@ class DarkenE2E(unittest.TestCase):
                     for name in ("cardtitle", "cardtext"):
                         self.assertFalse(b.js(MARKED, name, INK), name + " inked")
                     # over the light section, the header's mid-grey links
-                    # are inked light on its dark veil
+                    # are lifted to 4.5:1 on its nearly opaque dark veil
                     b.js("window.scrollTo(0, document.getElementById('cards').offsetTop);")
                     self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "nav", BAR), "the sticky header not a bar")
-                    self.assertTrue(b.wait_for(inked, mn.WAIT_TIMEOUT, "navlink", INK, "light"),
-                                    "mid-grey links on the dark veil not inked light: %s"
+                    self.assertTrue(b.wait_for(inked, mn.WAIT_TIMEOUT, "navlink", INK, "soft"),
+                                    "mid-grey links on the dark veil not lifted: %s"
                                     % b.js("return document.getElementById('navlink').getAttribute(arguments[0]);",
                                            INK))
 

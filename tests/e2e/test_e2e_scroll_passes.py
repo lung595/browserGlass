@@ -125,23 +125,6 @@ class ScrollPassesE2E(unittest.TestCase):
                     self.assertTrue(b.wait_for("return !document.getElementById('bar').hasAttribute(arguments[0]);",
                                                mn.WAIT_TIMEOUT, ly.BAR), "nav still a bar at the top")
 
-    def test_lite_scroll_passes(self):
-        # lite (weak hardware): the passes are spaced twice as far apart
-        for name, binary in tone.browsers():
-            with self.subTest(browser=name):
-                routes = {"/s.html": ("text/html; charset=utf-8", ly.STICKY_PAGE.encode("utf-8"))}
-                with mn.TestServer(routes) as srv, \
-                        mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(),
-                                   firefox=binary) as b:
-                    tone.set_scheme(b, True)
-                    b.navigate(srv.url("/s.html", "dark.test"))
-                    b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, True)
-                    b.js("window.scrollTo(0, 400);")
-                    self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", ly.BAR), "nav not a bar")
-                    time.sleep(3.5)
-                    busy = b.js(SCROLL)
-                    self.assertLessEqual(busy, 3, "lite: hit-tested on %d of %d scrolled frames" % (busy, FRAMES))
-
     def test_same_push_no_pass(self):
         # a sync that changes nothing runs no pass; a real change still does
         for name, binary in tone.browsers():

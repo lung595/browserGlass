@@ -2,7 +2,7 @@
 // Browser Glass helper (native messaging host "browserglass", run from the
 // DMS plugin). Protocol version PROTO; only these messages cross it:
 //   helper -> browser  {type: "hello", proto}
-//                      {type: "excluded", seq, domains: [host], darken, themes, lite}
+//                      {type: "excluded", seq, domains: [host], darken, themes}
 //                       the excluded sites, and whether light pages are
 //                       darkened (the darkPages setting; anything but true,
 //                       or no darken at all, is false). darken is the only
@@ -10,8 +10,6 @@
 //                       colours from the style file, whose variables a page
 //                       could set itself. themes: the site theme recipes
 //                       (data/themes.json, see theme.js), {} without.
-//                       lite: the lite setting (weak hardware), only true
-//                       counts.
 //   browser -> helper  {type: "hello", proto, version}          on connect
 //                      {type: "active", host, title_hash}         the site in the
 //                       focused window (host only, "" for a non-web page) and
@@ -39,9 +37,6 @@ const PLAIN_HOST = /^[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*$/;
 let excluded = [];
 let darken = false;
 let themes = {};
-// The lite setting (weak hardware): content.js spaces its passes further
-// apart and skips its costliest optional ones. A sync that sends none is off.
-let lite = false;
 // Whether storage holds a list: the first list from the helper is written
 // even when it is empty, so that content.js, which waits for a stored list,
 // finds one.
@@ -209,19 +204,18 @@ function enqueue(job) {
 // with the list (content.js reads both back), and a change of darken
 // alone needs no new registration of OFF; the themes payload carries the
 // list, darken and the themes, and is registered again when one changes.
-async function applyList(domains, dark, theme, liteFlag, seq, from) {
+async function applyList(domains, dark, theme, seq, from) {
   const same = domains.length === excluded.length && domains.every((d, i) => d === excluded[i]);
   const first = !stored;
-  const changed = !same || dark !== darken || theme.rev !== themes.rev || liteFlag !== lite;
+  const changed = !same || dark !== darken || theme.rev !== themes.rev;
   const darkOff = darken && !dark;
   excluded = domains;
   darken = dark;
   themes = theme;
-  lite = liteFlag;
   if (darkOff)
     forgetVerdicts();
   if (changed || !saved) {
-    saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme, lite})
+    saved = await browser.storage.local.set({excluded: domains, darken: dark, themes: theme})
       .then(() => true, () => false);
     stored = stored || saved;
   }
@@ -240,7 +234,7 @@ async function applyList(domains, dark, theme, liteFlag, seq, from) {
   if (changed || first) {
     const tabs = await browser.tabs.query({url: ["http://*/*", "https://*/*"], discarded: false}).catch(() => []);
     await Promise.all(tabs.map((tab) => Promise.race([
-      browser.tabs.sendMessage(tab.id, {type: "excluded", domains, darken: dark, themes: theme, lite}).catch(() => {}),
+      browser.tabs.sendMessage(tab.id, {type: "excluded", domains, darken: dark, themes: theme}).catch(() => {}),
       new Promise((resolve) => setTimeout(resolve, TAB_WAIT_MS)),
     ])));
   }
@@ -367,7 +361,7 @@ function connect() {
   const self = port;
   port.onMessage.addListener((msg) => {
     if (msg && msg.type === "excluded")
-      enqueue(() => applyList(cleanList(msg.domains), msg.darken === true, cleanThemes(msg.themes), msg.lite === true, msg.seq, self));
+      enqueue(() => applyList(cleanList(msg.domains), msg.darken === true, cleanThemes(msg.themes), msg.seq, self));
   });
   port.onDisconnect.addListener(() => {
     if (port === self)
@@ -400,13 +394,12 @@ browser.tabs.onUpdated.addListener((tabId, change, tab) => {
     }, TITLE_MS);
 }, {properties: ["url", "title"]});
 
-browser.storage.local.get(["excluded", "darken", "themes", "lite"]).then((s) => {
+browser.storage.local.get(["excluded", "darken", "themes"]).then((s) => {
   stored = Array.isArray(s.excluded);
   saved = stored;
   excluded = cleanList(s.excluded);
   darken = s.darken === true;
   themes = cleanThemes(s.themes);
-  lite = s.lite === true;
   themeKey = JSON.stringify([excluded, darken, themes.rev]);
   return enqueue(() => replaceRegistration(excluded).then(replaceThemeRegistration).then(replaceDarkReader));
 }).catch(() => {}).then(connect);

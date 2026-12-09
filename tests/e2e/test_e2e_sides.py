@@ -1,6 +1,6 @@
 """End-to-end: a fixed or sticky sidebar as tall as the window, holding the
 site's menus, gets the bar's veil (liveControl): the DMS surface at
-NAV_BAR_OPACITY over the bar's blur, see-through, over nothing but the
+NAV_BAR_OPACITY with no blur, see-through, over nothing but the
 page. In a real headless Firefox (and LibreWolf with BG_LIBREWOLF).
 
 Opt-in (needs a Firefox binary, a few seconds per browser):
@@ -12,10 +12,10 @@ Same throwaway browsers, stylesheets and stand-in add-on API as
 test_e2e_darken.py. Checked, on a dark page under a dark theme, a light
 page under a light theme, and a light page Dark Reader darkens:
   - a see-through guide fixed under the header down the left edge,
-    role=navigation on it (YouTube's guide): the veil and the blur,
+    role=navigation on it (YouTube's guide): the veil, no blur,
     still once scrolled;
   - a see-through sticky navigation of a docs page 16px off the left
-    edge, a <nav> in it (Python's docs): the veil and the blur, still
+    edge, a <nav> in it (Python's docs): the veil, no blur, still
     once scrolled;
   - an in-page card and a column of links in the flow beside the
     content: no veil.
@@ -65,7 +65,7 @@ PAGES = {"dark": ("rgb(18,20,22)", "rgb(235,235,235)", "rgb(40,40,48)"),
          "light": ("rgb(255,255,255)", "rgb(20,20,20)", "rgb(235,235,240)")}
 SIDES = {"guide": GUIDE, "docs": DOCS}
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
-# the blur, on the bar's ::before
+# a blur on the bar's ::before (there is none)
 BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), '::before').backdropFilter;"
 HAS_BG = BG[:-1] + " === arguments[1];"
 
@@ -107,7 +107,7 @@ class SidesE2E(unittest.TestCase):
                                    mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, side, BAR), "the sidebar not veiled")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, side, veil), "the sidebar's veil: %r" % b.js(BG, side))
-        self.assertIn("blur(20px)", b.js(BACKDROP, side))
+        self.assertNotIn("blur(", b.js(BACKDROP, side))
         for name in ("card", "flow", "main"):
             self.assertFalse(b.js(dk.MARKED, name, BAR), name + " veiled")
         b.js("window.scrollTo(0, 700);")

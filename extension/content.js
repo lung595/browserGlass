@@ -21,19 +21,13 @@
 // painting that background gets data-browserglass-filled, naming it). A
 // navigation bar fixed or stuck along an edge of the window
 // (a header, a bottom bar, a sidebar) with a background of its own gets
-// data-browserglass-bar: the same near-opaque blurred surface on every
+// data-browserglass-bar: the same near-opaque surface, no blur, on every
 // site (its rows in its own colour or the page's get
 // data-browserglass-canvas too, a layer behind its content holding skip
 // links data-browserglass-under, hidden, as is a backdrop drawn in a
 // canvas stretched over the page: YouTube's ambient mode); so does a
 // layer floating over the page (a menu, a drawer, a dialog, a cookie
-// banner: markFloats). Its blur ends with VEIL, a
-// filter this script puts in the page:
-// Firefox lays the blurred backdrop over what scrolls under the bar, so
-// on the glass (a see-through page) a thin line of text, blurred into a
-// faint haze, still showed sharp through it, unlike a picture; VEIL lays
-// that haze on the glass's colour, as on a page with a background of its
-// own: the text under the bar is blurred like a picture. Text left
+// banner: markFloats): the DMS surface, nearly opaque, no blur. Text left
 // without contrast once its background went (dark text on
 // the dark glass) gets data-browserglass-ink, a readable colour without
 // the site's text-shadow (an inline SVG icon drawn in its text colour and
@@ -98,7 +92,6 @@ const BRAND = "data-browserglass-brand";
 const UNDER = "data-browserglass-under";
 const SEAM = "data-browserglass-seam";
 const TUCK = "data-browserglass-tuck";
-const FLAT = "data-browserglass-flat";
 const KEPT = "data-browserglass-own";
 const FADE = "data-browserglass-fade";
 const FADE_IMAGE = "--browserglass-fade";
@@ -431,10 +424,10 @@ function unseen(el) {
 const BOARD_COVER = 0.8;
 const BOARD_CLEAR = 0.1;
 
-// A board's tone is read again once BOARD_MS old (three times that with
-// lite), at once when its size or the page's classes change, and on the
-// first settle step; near mid-grey it keeps its side until the median
-// passes BOARD_LIGHT or BOARD_DARK (no flip on each redraw).
+// A board's tone is read again once BOARD_MS old, at once when its size or
+// the page's classes change, and on the first settle step; near mid-grey it
+// keeps its side until the median passes BOARD_LIGHT or BOARD_DARK (no flip
+// on each redraw).
 const BOARD_MS = 400;
 const BOARD_LIGHT = 0.20;
 const BOARD_DARK = 0.16;
@@ -452,7 +445,7 @@ function boardTone() {
       continue;
     const was = boards.get(c);
     const same = was && was.w === c.width && was.h === c.height && was.key === key;
-    if (same && settleStep !== 1 && performance.now() - was.at < (lite ? 3 * BOARD_MS : BOARD_MS))
+    if (same && settleStep !== 1 && performance.now() - was.at < BOARD_MS)
       return was.tone;
     let s;
     try {
@@ -1698,9 +1691,24 @@ function seen(r, w, h) {
 function column(el, color) {
   const h = window.innerHeight;
   // a sticky band is a bar once stuck (markBars), solid until then, or
-  // glass in a plain colour (markBands: risers)
-  const band = wide(el) && getComputedStyle(el).position !== "sticky";
+  // glass in a plain colour (markBands: risers); a field's own box is none
+  const band = wide(el) && getComputedStyle(el).position !== "sticky" && !fieldBox(el);
   return (band || (tall(el) && pile(el).bottom >= (1 - COLUMN_GAP) * h)) && plain(el, color) && !stuckSide(el);
+}
+
+// A text field's own box: a field across FIELD_SHARE of its width at least
+// (a chat's composer, as wide as a narrow window makes it), which keeps its
+// fill (the field stands out from the glass), never a band of the page.
+const FIELD_SHARE = 0.6;
+const TEXT_FIELDS = "textarea, input:not([type]), input[type=text], input[type=search], [contenteditable=''],"
+  + " [contenteditable=true], [contenteditable=plaintext-only]";
+
+function fieldBox(el) {
+  const w = el.getBoundingClientRect().width;
+  for (const field of el.querySelectorAll(TEXT_FIELDS))
+    if (field.getBoundingClientRect().width >= FIELD_SHARE * w)
+      return true;
+  return false;
 }
 
 // Whether an element is, or is in, a sticky side column along the
@@ -2355,37 +2363,6 @@ const EDGE = 2;
 const SIDE_GUTTER = 24;
 const BAR_MIN = 24;
 const OWN_BG = 0.5;
-// The bar's backdrop-filter refers to it (url(#VEIL)); without it, the
-// bar gets no blur at all, hence its check before every pass. Two cheap
-// steps on the GPU after the blur: a flood of the glass's colour (GLASS)
-// at VEIL_FLOOD, and the blurred backdrop over it.
-const VEIL = "browserglass-veil";
-const VEIL_FLOOD = "0.9";
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function veil(root) {
-  if ((root instanceof ShadowRoot ? root : document).getElementById(VEIL))
-    return;
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("style", "position:absolute!important;width:0!important;height:0!important;overflow:hidden!important");
-  const filter = document.createElementNS(SVG_NS, "filter");
-  filter.id = VEIL;
-  filter.setAttribute("color-interpolation-filters", "sRGB");
-  const flood = document.createElementNS(SVG_NS, "feFlood");
-  flood.setAttribute("style", "flood-color:var(" + GLASS + ",transparent)");
-  flood.setAttribute("flood-opacity", VEIL_FLOOD);
-  flood.setAttribute("result", "glass");
-  const merge = document.createElementNS(SVG_NS, "feMerge");
-  for (const input of ["glass", "SourceGraphic"]) {
-    const node = document.createElementNS(SVG_NS, "feMergeNode");
-    node.setAttribute("in", input);
-    merge.appendChild(node);
-  }
-  filter.append(flood, merge);
-  svg.appendChild(filter);
-  root.appendChild(svg);
-}
 
 // Whether page content lies under a see-through bar: along OVER_LINES
 // lines across its height (a tall header whose top row is a notice of its
@@ -2423,16 +2400,13 @@ function over(bar, w, h) {
 
 function markBars() {
   const root = document.documentElement;
-  if (!root || off !== false || !document.body) {
-    liftHeads();
+  if (!root || off !== false || !document.body)
     return;
-  }
   if (asleep())
     return;
   for (const el of heads)
     if (!el.isConnected)
       heads.delete(el);
-  veil(root);
   const w = root.clientWidth, h = window.innerHeight;
   // The inner scroller the content scrolls in under `el`, or null: a chat
   // column's title bar (a chat's), held over the column's own scroller,
@@ -2610,10 +2584,6 @@ function markBars() {
       el.removeAttribute(BAR);
       snap(el);
     }
-  // a bar in a shadow tree refers to a veil of its own tree
-  for (const el of bars)
-    if (el.getRootNode() !== document && el.hasAttribute(BAR))
-      veil(el.getRootNode());
   const shown = bars.filter((el) => el.hasAttribute(BAR));
   tuckBars(shown, tuckedRows(shown, pinned), w, h);
   if (stackMemo)
@@ -2662,90 +2632,6 @@ function inertBars(pinned) {
       found.push(el);
   }
   return found;
-}
-
-// A bar's blur is painted by its ::before (the content layers), which
-// needs the bar positioned: a static one (a header in the flow, a dialog's
-// box in its backdrop) is made relative while marked. A header in the flow
-// given the veil (heads) becomes a stacking context of its own (isolated),
-// at the page's level: what it holds floating at a z-index of its own
-// (IKEA's search suggestions) would paint under the page's positioned
-// content after it (IKEA's row of category pills). Such a header, with no
-// z-index, is lifted to the highest z-index of what it holds (headZ: its
-// fixed header and menus at 25 stay over a hero at 10, Figma), HEAD_Z at
-// least. A static bar holding an absolute part placed by an element outside
-// it (Apple's nav, 100% of the window wide) is left static, that part not
-// shrunk to the bar (FLAT): it keeps the veil's colour, its blur left out
-// (a ::before would be placed by that outside element, a backdrop-filter
-// on the bar would place that part again).
-// Inline; their own values come back once they are no bar any more, or the
-// add-on is off.
-const HEAD_Z = 1;
-const lifts = new Map();
-
-// The highest z-index of the positioned elements an element holds and
-// shows, HEAD_Z at least. A hidden part never lifts the header: GitHub's
-// idle loading bar (fixed, 2px, opacity 0, at 99999) would put its whole
-// header, the repository tabs included, over the menus the page opens in its
-// portal at 1000 (the user menu). A part shown later lifts it at the next
-// pass (a click, a hover, a transition's end, a change of the page).
-function headZ(el) {
-  let z = HEAD_Z;
-  for (const part of el.querySelectorAll("*")) {
-    const style = getComputedStyle(part);
-    if (style.position !== "static"
-        && part.checkVisibility({visibilityProperty: true, opacityProperty: true}))
-      z = Math.max(z, parseInt(style.zIndex, 10) || 0);
-  }
-  return String(z);
-}
-
-// Whether an element holds an absolute part placed by an element outside
-// it: making it relative would move or resize that part.
-function escapes(el) {
-  for (const part of el.querySelectorAll("*"))
-    if (getComputedStyle(part).position === "absolute" && part.offsetParent && !el.contains(part.offsetParent))
-      return true;
-  return false;
-}
-
-function liftHeads() {
-  for (const [el, was] of lifts)
-    if (off !== false || !el.isConnected || !el.hasAttribute(BAR)) {
-      for (const [name, value, priority] of was)
-        value ? setStyle(el, name, value, priority) : el.style.removeProperty(name);
-      lifts.delete(el);
-    }
-  for (const el of marked("[" + FLAT + "]"))
-    if (off !== false || !el.hasAttribute(BAR))
-      el.removeAttribute(FLAT);
-  if (off !== false)
-    return;
-  for (const el of marked("[" + BAR + "]")) {
-    // a lifted header's z-index follows what it holds now: a sheet or a
-    // flyout the site adds later at a higher one stays over the page
-    if (lifts.has(el) && heads.has(el) && el.style.getPropertyValue("z-index")) {
-      const z = headZ(el);
-      if (el.style.getPropertyValue("z-index") !== z)
-        el.style.setProperty("z-index", z, "important");
-    }
-    if (lifts.has(el) || el.hasAttribute(FLAT))
-      continue;
-    const style = getComputedStyle(el);
-    const head = heads.has(el) && /^(static|relative)$/.test(style.position) && style.zIndex === "auto";
-    if (style.position !== "static" && !head)
-      continue;
-    if (style.position === "static" && escapes(el)) {
-      el.setAttribute(FLAT, "");
-      continue;
-    }
-    lifts.set(el, ["position", "z-index"].map((name) =>
-      [name, el.style.getPropertyValue(name), el.style.getPropertyPriority(name)]));
-    if (style.position === "static")
-      el.style.setProperty("position", "relative", "important");
-    if (head)
-      el.style.setProperty("z-index", headZ(el), "important");
-  }
 }
 
 // The site's header at the top of the page (heads): in the flow, or
@@ -2989,14 +2875,11 @@ function markFloats() {
       snap(el);
       floats.add(el);
       changed = true;
-      if (el.getRootNode() !== document)
-        veil(el.getRootNode());
     }
     fillBar(el);
     fillSections(el);
     clearBacking(el);
   }
-  liftHeads();
   return changed;
 }
 
@@ -5004,16 +4887,15 @@ function glassOver(wall) {
   return y === null || wall === null || !(a >= 0 && a < 1) ? y : mixed(y, a, wall);
 }
 
-// The luminance of a bar's veil (BAR, the surface at NAV_BAR_OPACITY)
-// over what is under it. A light veil shows over black, the worst of what
-// can sit under it: a red thumbnail, a site's dark code window, a playing
-// video, a site's scrim, the glass over a dark wallpaper (its blur keeps
-// their tone). A dark veil shows over the page glass over the worst
-// wallpaper (glassOver: white under it), or, with `worst`, over white: the
-// worst of what scrolls under it (behind with `worst`). A label in a bar
-// reads on the veil and on this too: a site's mid-grey links, drawn for its
-// white header over a light section, are inked light on the dark veil of a
-// dark page.
+// The luminance of a bar's veil (BAR, the surface at NAV_BAR_OPACITY) over
+// what is under it. A light veil shows over black, the worst of what can sit
+// under it: a red thumbnail, a site's dark code window, a playing video, a
+// site's scrim, the glass over a dark wallpaper. A dark veil shows over the
+// page glass over the worst wallpaper (glassOver: white under it), or, with
+// `worst`, over white: the worst of what scrolls under it (behind with
+// `worst`). A label in a bar reads on the veil and on this too: a site's
+// mid-grey links, drawn for its white header over a light section, are lifted
+// to 4.5:1 (INK "soft") on the dark veil of a dark page.
 function veiled(color, worst) {
   const y = luminance(color), a = alpha(color);
   if (y === null || a >= SOLID)
@@ -5200,7 +5082,7 @@ function readWith(el, change, undo, read) {
   return value;
 }
 
-// A bar marked or unmarked switches its tint with its blur in one frame:
+// A bar marked or unmarked switches its tint in one frame:
 // the page's own fade of its background (a transition) is cancelled, so
 // the old tint never shows over the new veil, or the other way round.
 function snap(el) {
@@ -6601,12 +6483,11 @@ function loaded(e) {
     recoloured();
 }
 
-// The passes run at most once per gap, the last request always served:
-// the first request after a quiet time runs in the next frame, the next
-// ones once the gap is over (a timer, then a frame; no frame polling). The
-// gap grows with the time a pass takes (GAP_COST times it, twice that and
-// twice INK_MS with lite): a slow computer spends a third of its time on
-// them at most, not all of it.
+// The passes run at most once per gap, the last request always served: the
+// first request after a quiet time runs in the next frame, the next ones once
+// the gap is over (a timer, then a frame; no frame polling). The gap grows
+// with the time a pass takes (GAP_COST times it): a slow computer spends a
+// third of its time on them at most, not all of it.
 const GAP_COST = 3;
 
 function throttled(state, run) {
@@ -6627,14 +6508,14 @@ function timed(state, run) {
   const start = performance.now();
   run();
   const end = performance.now();
-  state.next = end + Math.max(lite ? 2 * INK_MS : INK_MS, (lite ? 2 * GAP_COST : GAP_COST) * (end - start));
+  state.next = end + Math.max(INK_MS, GAP_COST * (end - start));
 }
 
 // Menus shown on hover: the floating layers looked for again (passFloats),
 // the text judged only when they changed. A menu opening a while after the
 // pointer came (a hover delay, an animation) with no other event: the pass
 // runs again FLOAT_LATE_MS after the last hover, with the ink (a :hover
-// recolour; not with lite unless the layers changed). The pointer moving
+// recolour). The pointer moving
 // inside a veiled menu changes nothing. While the pass waits for its gap,
 // a menu just opened by the new target (a positioned child of it or of an
 // ancestor, FLOAT_UP levels at most) is veiled in the next frame.
@@ -6663,8 +6544,11 @@ function hovered(e) {
   clearTimeout(lateTimer);
   lateTimer = setTimeout(() => {
     lateTimer = 0;
-    if (off === false && (inside || markFloats() || !lite))
+    if (off === false) {
+      if (!inside)
+        markFloats();
       ink();
+    }
   }, FLOAT_LATE_MS);
   if (inside)
     ink();
@@ -7019,11 +6903,10 @@ function disarmSettle() {
   clearTimeout(settleWait);
 }
 
-// lite: weak hardware (the plugin's lite setting), passes spaced further
-// apart. appliedKey: the inputs of the last apply; the same ones again (a
-// sync that changed nothing, a page back from the back/forward cache)
-// change nothing and run no pass.
-let lite = false, appliedKey = null;
+// appliedKey: the inputs of the last apply; the same ones again (a sync
+// that changed nothing, a page back from the back/forward cache) change
+// nothing and run no pass.
+let appliedKey = null;
 
 function asleep() {
   if (document.hidden && darkened) {
@@ -7056,12 +6939,11 @@ function tabShown() {
   });
 }
 
-function apply(domains, dark, themes, liteFlag) {
-  const key = JSON.stringify([Array.isArray(domains) ? domains : null, dark === true, themes && themes.rev || "", liteFlag === true]);
+function apply(domains, dark, themes) {
+  const key = JSON.stringify([Array.isArray(domains) ? domains : null, dark === true, themes && themes.rev || ""]);
   if (key === appliedKey)
     return;
   appliedKey = key;
-  lite = liteFlag === true;
   dirty();
   helperDark = dark === true;
   off = Array.isArray(domains) && hostExcluded(location.hostname.toLowerCase().replace(/\.$/, ""), domains);
@@ -7082,11 +6964,11 @@ function apply(domains, dark, themes, liteFlag) {
 // of turning on the live styles of a site excluded at sync. darken is
 // stored with it (no darken stored: an older add-on's list, false).
 function load() {
-  browser.storage.local.get(["excluded", "darken", "themes", "lite", "verdicts"]).then((s) => {
+  browser.storage.local.get(["excluded", "darken", "themes", "verdicts"]).then((s) => {
     const v = s.verdicts && s.verdicts[location.hostname];
     verdict = v && typeof v.at === "number" && Date.now() - v.at < VERDICT_MS ? v : null;
     if (!fromMessage && Array.isArray(s.excluded))
-      apply(s.excluded, s.darken, s.themes, s.lite);
+      apply(s.excluded, s.darken, s.themes);
   }, () => {});
 }
 
@@ -7193,7 +7075,7 @@ watch();
 browser.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "excluded") {
     fromMessage = true;
-    apply(msg.domains, msg.darken, msg.themes, msg.lite);
+    apply(msg.domains, msg.darken, msg.themes);
   }
 });
 

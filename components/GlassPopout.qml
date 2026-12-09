@@ -150,8 +150,8 @@ PopoutComponent {
             color: Theme.error
         }
 
-        // Live control off (the default): the pages get the basic glass
-        // only; it is opt-in, so the popout says what it would add
+        // Live control turned off (it is on by default): the pages get the
+        // basic glass only, so the popout says what it would add
         StyledText {
             objectName: "liveInvite"
             width: parent.width

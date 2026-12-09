@@ -50,7 +50,7 @@ dms restart
 
 ### 2. Restart your browser
 
-Browser Glass sets itself up: it sets up every browser profile it finds, turns DMS background blur on if it was off, turns **Live control** on, picks **Lite mode** on older computers, and uses its own opacity while DMS windows are opaque. When it shows *Browser Glass ready: restart your browser*, close every browser window and open the browser again. **Settings → Plugins → Browser Glass → Help** has these steps too.
+Browser Glass sets itself up: it sets up every browser profile it finds, turns DMS background blur on if it was off, turns **Live control** on, and uses its own opacity while DMS windows are opaque. When it shows *Browser Glass ready: restart your browser*, close every browser window and open the browser again. **Settings → Plugins → Browser Glass → Help** has these steps too.
 
 ### 3. Add the widget (optional)
 
@@ -101,7 +101,6 @@ The widget is optional: the glass works without it. It shows whether the glass i
 - **Knows when to restart**: Browser Glass sees which running browser has not loaded the latest change yet and names it.
 - **Every Firefox-family browser and profile**: Firefox, LibreWolf, Zen, Floorp and Waterfox, native, Flatpak and Snap, all profiles at once. Tested live: native Firefox and LibreWolf; the others follow their documented layouts, and Snap Firefox needs one extra niri rule (see [Known limits](ROADMAP.md#known-limits)).
 - **Leaves nothing behind.** Disabling the plugin restores `userChrome.css`, `userContent.css` and `user.js` byte for byte, even with the browsers open; the original preference values go back into `prefs.js` once each browser closes. A file you edited yourself keeps your edits.
-- **Light on older computers**: *Lite mode* trades the live blur of page bars for a plain see-through tint, and turns itself on with 4 processors or fewer, or without graphics acceleration.
 - **No network.** Everything, site styles included, ships with the plugin.
 
 ## Usage
@@ -193,7 +192,6 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Lite mode** | Automatic | Lighter effects for older computers (see [Lite mode](docs/GUIDE.md#lite-mode)): *Automatic* turns it on with 4 processors or fewer, or without graphics acceleration; *On*; *Off* |
 | **Site theme** | Follow DMS | The light or dark scheme websites are asked for: *Follow DMS*, *Always dark*, *Always light* or *Leave as is* (your browser's own choice) |
 | **Dark pages** | On | Under a dark theme, the companion add-on switches light pages to their own dark theme when they have one, otherwise turns them dark with the bundled [Dark Reader](https://darkreader.org) engine, and their background becomes glass. Needs *Live control* |
 | **Glass web pages** | On | Off: only the browser's own interface (tabs, address bar) is glass |
@@ -215,7 +213,7 @@ Open **Settings → Plugins → Browser Glass**. A search field sits on top, the
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Live control** | On | Installs Browser Glass's small companion add-on in each browser profile, so that the launcher's glass commands apply at once instead of at the next browser restart. The add-on is signed by Mozilla, so every Firefox build loads it, release included; Browser Glass lets add-ons placed in the profile folder load without a prompt. Uninstalling Browser Glass removes the add-on and puts these settings back. Off, the pages get the basic glass only: the sites' own dark themes, Dark pages, the bars' veil and the text kept readable all need the add-on. It is off until you turn it on, as it changes the browsers' add-on settings; the widget's popout says what it would add while it is off |
+| **Live control** | On | Installs Browser Glass's small companion add-on in each browser profile, so that the launcher's glass commands apply at once instead of at the next browser restart. The add-on is signed by Mozilla, so every Firefox build loads it, release included; Browser Glass lets add-ons placed in the profile folder load without a prompt. Uninstalling Browser Glass removes the add-on and puts these settings back. Off, the pages get the basic glass only: the sites' own dark themes, Dark pages, the bars' veil and the text kept readable all need the add-on. It changes the browsers' add-on settings; while it is off, the widget's popout says what it would add |
 
 The page, like the **Status** page, has a line for it:
 

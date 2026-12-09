@@ -10,8 +10,8 @@ Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme, a light page under a light
 theme, and a light page Dark Reader darkens:
   - floating layers: a drawer inside the veiled header (frame.work) gets
-    its blur over the page (the header's blur painted by its ::before, the
-    header no Backdrop Root nor the containing block of its fixed parts),
+    the veil with no blur (the header no Backdrop Root nor the containing
+    block of its fixed parts),
     and the site's scrim beside it keeps its size and colour; a dialog in a full-window backdrop with no z-index, a scrim
     (GitHub), a popover in a fixed positioner of no size (Galaxus), a
     dropdown its checked popup toggle shows in the page's title bar
@@ -147,15 +147,15 @@ class OverlaysE2E(unittest.TestCase):
 
     def check_floats(self, b, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "head", BAR), "the header not veiled")
-        # the drawer in the veiled header: its blur over the page, the
-        # header's veil on its ::before; the site's scrim as it was
+        # the drawer in the veiled header: the veil, no blur; the site's
+        # scrim as it was
         b.js("document.getElementById('dim').style.display = 'block';")
         b.js(SHOW, "drawer", "block")
         self.veiled(b, "drawer", veil, "the drawer")
-        self.assertIn("blur(20px)", b.js(BACKDROP, "drawer", "::before"))
+        self.assertNotIn("blur(", b.js(BACKDROP, "drawer", "::before"))
         # no Backdrop Root, nor the containing block of its fixed parts
         self.assertEqual(b.js(BACKDROP, "head"), "none")
-        self.assertIn("blur(20px)", b.js(BACKDROP, "head", "::before"))
+        self.assertNotIn("blur(", b.js(BACKDROP, "head", "::before"))
         self.assertGreater(b.js("return document.getElementById('dim').getBoundingClientRect().height;"), 200,
                            "the header's scrim shrunk to the header")
         self.assertFalse(b.js(dk.MARKED, "dim", CANVAS), "the drawer's scrim made see-through")

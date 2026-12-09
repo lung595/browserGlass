@@ -19,7 +19,7 @@ def forgets(before, after):
         src = f.read()
     fn = re.search(r"^async function applyList\(.*?^\}", src, re.S | re.M).group(0)
     js = """
-let excluded = [], themes = {rev: 1}, lite = false, stored = true, saved = true;
+let excluded = [], themes = {rev: 1}, stored = true, saved = true;
 let themeKey = null, themeRegistered = true, port = null, forgot = false;
 let darken = %s;
 const TAB_WAIT_MS = 0;

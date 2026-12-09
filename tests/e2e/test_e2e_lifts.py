@@ -1,5 +1,5 @@
-"""End-to-end: how a veiled header is lifted and how a floating layer
-closes, in a real headless Firefox (and LibreWolf with BG_LIBREWOLF).
+"""End-to-end: how a veiled header keeps its layers in place and how a
+floating layer closes, in a real headless Firefox (and LibreWolf with BG_LIBREWOLF).
 
 Opt-in (needs a Firefox binary, a few seconds per browser):
 
@@ -9,20 +9,19 @@ Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme, a light page under a light
 theme, and a light page Dark Reader darkens:
   - a header in the flow holding a fixed header at a z-index of 25 and its
-    mega menu (Figma) stays over a hero at 10 after it once veiled; the
-    site's own ::before on it, 30px tall, never shrinks the blur;
+    mega menu (Figma) stays over a hero at 10 after it once veiled, with
+    no blur;
   - a static header holding an absolute nav placed by the page, 100% of the
-    window wide (Apple), keeps that nav's width: it is left static, its
-    veil without the blur;
+    window wide (Apple), keeps that nav's width;
   - a mega menu shown a while after the pointer came, with no other event,
     gets the veil; hidden by its content's opacity (Shopify), it loses it;
-  - a flat header (a skip link placed by the body, IKEA, Amazon) holding a
+  - a header (a skip link placed by the body, IKEA, Amazon) holding a
     fixed sheet at 400 keeps no stacking context of its own: the sheet
     stays over the hero cards at 98 after it;
-  - a lifted header whose site adds a flyout at 300 later is lifted to 300:
-    the flyout stays over the hero at 200 after it;
+  - a header whose site adds a flyout at 300 later: the flyout stays over
+    the hero at 200 after it;
   - a header holding a hidden part at a high z-index (GitHub's idle loading
-    bar: fixed, opacity 0, at 99999) is not lifted by it: the menu the page
+    bar: fixed, opacity 0, at 99999): the menu the page
     opens in its portal at 1000 (the user menu) stays over the header's tabs.
 """
 
@@ -39,7 +38,7 @@ import test_e2e_darken as dk  # noqa: E402
 import test_e2e_tone as tone  # noqa: E402
 
 bg = dk.bg
-BAR, FLAT = bg.ATTR_BAR, bg.ATTR_FLAT
+BAR = bg.ATTR_BAR
 VEILS = {tone_: "rgba(%d, %d, %d, %s)" % (bg.surface_rgb(None, tone_) + (bg.NAV_BAR_OPACITY,))
          for tone_ in ("dark", "light")}
 
@@ -191,19 +190,16 @@ class LiftsE2E(unittest.TestCase):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hwrap", BAR), "the header not veiled")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "hwrap", veil), "the header: %r" % b.js(BG, "hwrap"))
         self.assertEqual(b.js(TOP_AT, 100, 200), "mega", "the header's menu under the hero")
-        self.assertIn("blur(20px)", b.js(BEFORE, "hwrap", "backdropFilter"))
-        self.assertEqual(b.js(BEFORE, "hwrap", "height"), "64px", "the blur shrunk to the site's ::before")
+        self.assertNotIn("blur(", b.js(BEFORE, "hwrap", "backdropFilter"))
 
     def test_flat_head(self):
         self.run_cases(flat_page, self.check_flat)
 
     def check_flat(self, b, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "ghead", BAR), "the header not veiled")
-        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "ghead", FLAT), "the header not left static")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "ghead", veil), "the header: %r" % b.js(BG, "ghead"))
         self.assertEqual(b.js(WIDTH, "gnav"), b.js("return document.documentElement.clientWidth;"),
                          "the nav placed by the page shrunk to the header")
-        self.assertEqual(b.js(BEFORE, "ghead", "content"), "none")
 
     def test_late_hover(self):
         self.run_cases(hover_page, self.check_hover)
@@ -224,7 +220,6 @@ class LiftsE2E(unittest.TestCase):
 
     def check_sheet(self, b, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "khead", BAR), "the header not veiled")
-        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "khead", FLAT), "the header not left static")
         self.assertEqual(b.js(ON_TOP, 200, 300, "#sheet, #card"), "sheet", "the header's sheet under the hero cards")
 
     def test_late_flyout(self):

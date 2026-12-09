@@ -617,55 +617,36 @@ class DarkPagesTest(unittest.TestCase):
 class LayersTest(unittest.TestCase):
     """With liveControl, the layers the add-on marks: the page's own
     background is glass, a navigation bar the DMS surface at
-    NAV_BAR_OPACITY, blurred (by the page's tone, else the theme), over the
+    NAV_BAR_OPACITY, unblurred (by the page's tone, else the theme), over the
     generic style's transparency (which reaches (1,1,2) with ids)."""
-
-    def test_lite(self):
-        # lite: no blur and no veil on the bars (their ::before, a tucked
-        # bar), a denser bar instead; everything else as without lite
-        sites = bg.Sites({"a.test.css": {"glass": "body { color: red; }"}}, {})
-        css = bg._render_content(settings(liveControl=True, lite=True), 0.8, sites, False, None)
-        full = bg._render_content(settings(liveControl=True), 0.8, sites, False, None)
-        bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
-        tuck = "[%s][%s]:not(#browserglass-a):not(#browserglass-b)" % (bg.ATTR_BAR, bg.ATTR_TUCK)
-        self.assertNotIn('url("#browserglass-veil")', css)
-        self.assertNotIn("backdrop-filter: blur(", css)
-        self.assertIn("backdrop-filter: none !important; }", css[css.index(bar + ":where(&,& *)::before"):])
-        self.assertIn("%s:where(&,& *) { backdrop-filter: none !important; }" % tuck, css)
-        self.assertIn("isolation: isolate !important;", css)
-        dark = "%d, %d, %d" % bg.surface_rgb(None, "dark")
-        self.assertIn("--browserglass-nav: rgba(%s, 0.9);" % dark, css)
-        self.assertNotIn(", 0.65);", css)
-        self.assertEqual(css.replace(", 0.9);", ", 0.65);").replace("none !important; }", "X"),
-                         full.replace("%s !important; }" % bg.NAV_BAR_BLUR, "X").replace(
-                             "none !important; }", "X"))
 
     def test_block(self):
         css = bg._render_content(settings(liveControl=True, darkPages=False), 0.8, None, False, None)
         rgb = {mode: "%d, %d, %d" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         block = bg._content_block("https?://.*", bg._CONTENT_LAYERS.format(
-            nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
+            nav="0.95", **rgb) + bg._CONTENT_TINT.format(a="0.8"), bg.GATE_NORMAL_ROOT)
         self.assertEqual(css.count(block), 1)
         bar = "[%s]:not(#browserglass-a):not(#browserglass-b)" % bg.ATTR_BAR
         self.assertIn("[%s]:where(&,& *) { background-color: transparent !important; }"
                       % bg.ATTR_CANVAS, block)
-        self.assertEqual((bg.NAV_BAR_OPACITY, bg.NAV_BAR_BLUR), (0.65, "blur(20px) saturate(1.5) url(\"#browserglass-veil\")"))
-        # the blur on its ::before, never on the bar (no containing block
-        # of its fixed parts, no Backdrop Root of a layer in it)
+        self.assertEqual(bg.NAV_BAR_OPACITY, 0.95)
+        # the DMS surface, nearly opaque, no blur (no backdrop-filter: it
+        # would make the bar the containing block of its fixed parts)
         self.assertIn("%s:where(&,& *) {\n    background: var(--browserglass-nav) !important;\n"
-                      "    backdrop-filter: none !important;\n    isolation: isolate !important;" % bar, block)
-        self.assertIn("%s:where(&,& *)::before { content: \"\" !important; position: absolute !important;"
-                      " inset: 0 !important; z-index: -1 !important;" % bar, block)
-        self.assertIn("backdrop-filter: blur(20px) saturate(1.5) url(\"#browserglass-veil\") !important; }", block)
-        self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.65); }" % rgb["dark"], block)
-        self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.65); }" % rgb["light"], block)
+                      "    backdrop-filter: none !important;\n  }" % bar, block)
+        # the site's own fill on its ::before cleared, nothing else of it
+        self.assertIn("%s:where(&,& *)::before { background: none !important; }" % bar, block)
+        self.assertNotIn("blur(", css)
+        self.assertNotIn("browserglass-veil", css)
+        self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.95); }" % rgb["dark"], block)
+        self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.95); }" % rgb["light"], block)
         # the bar's colour is a custom property of the root: it reaches the
         # bars of shadow trees, where html:root[tone] cannot match
         # (the light one never on a page declaring its dark version: the
         # dark glass stays there, its bars with it)
         for tone in bg.MODES:
             where = ":not(%s)" % bg._DARK_PAGE_WHERE if tone == "light" else ""
-            self.assertIn('html:root[%s="%s"]%s:where(&,& *) { --browserglass-nav: rgba(%s, 0.65); }'
+            self.assertIn('html:root[%s="%s"]%s:where(&,& *) { --browserglass-nav: rgba(%s, 0.95); }'
                           % (bg.ATTR_TONE, tone, where, rgb[tone]), block)
         # the tone wins over the theme: last
         self.assertLess(block.index("not (prefers-color-scheme: dark)"), block.index(bg.ATTR_TONE))
@@ -699,7 +680,7 @@ class ContentTest(unittest.TestCase):
         tint = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                 % bg._CONTENT_TONE.format(a="0.88", bar="0.8", **rgb))
         bars = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
-                % (bg._CONTENT_LAYERS.format(nav="0.65", blur=bg.NAV_BAR_BLUR, **rgb) + bg._CONTENT_TINT.format(a="0.8")))
+                % (bg._CONTENT_LAYERS.format(nav="0.95", **rgb) + bg._CONTENT_TINT.format(a="0.8")))
         hexes = {mode + "_hex": "#%02x%02x%02x" % bg.surface_rgb(None, mode) for mode in bg.MODES}
         darken = ('\n@-moz-document regexp("https?://.*") {\n%s}\n'
                   % bg._CONTENT_DARKEN.format(**hexes))
