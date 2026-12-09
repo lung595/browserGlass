@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-09
+
 ### Changed
 - **Bars, menus and dialogs are plain and nearly opaque**: the DMS surface at 95 %, with no blur. Text scrolling under a header, a bottom bar or a sidebar no longer shows through it as a blur, and every site gets the same look. Cards keep their light 35 % veil.
 
@@ -510,6 +512,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.9.0]: https://github.com/lung595/browserGlass/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/lung595/browserGlass/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/lung595/browserGlass/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
