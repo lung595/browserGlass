@@ -129,7 +129,7 @@ class InertE2E(unittest.TestCase):
     def veiled(self, b, el, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, el, BAR), el + " not veiled")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, el, veil), "%s: %r" % (el, b.js(BG, el)))
-        self.assertIn("blur(20px)", b.js(BEFORE, el))
+        self.assertNotIn("blur(", b.js(BEFORE, el))
 
     def test_modal(self):
         self.run_cases(modal_page, self.check_modal)

@@ -19,7 +19,7 @@ Rectangle {
 
     // Read from DMS's store, not the page's pluginData: the daemon's saves
     // reach it at once
-    readonly property var cur: Logic.buildSettings(SettingsData.getPluginSettingsForPlugin(Logic.PLUGIN_ID), SettingsData.blurEnabled, SessionData.isLightMode, false)
+    readonly property var cur: Logic.buildSettings(SettingsData.getPluginSettingsForPlugin(Logic.PLUGIN_ID), SettingsData.blurEnabled, SessionData.isLightMode)
     readonly property var reverts: SettingsData.getPluginSetting(Logic.PLUGIN_ID, "reverts", {})
     readonly property var rows: Logic.checklistRows(card.settings.status, card.cur, card.reverts, {
         "blurManaged": typeof SettingsData.isManaged === "function" && SettingsData.isManaged("blurEnabled") === true,

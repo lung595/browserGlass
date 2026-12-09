@@ -20,10 +20,7 @@ Item {
             {
                 "run": () => {
                     // --- Settings JSON -------------------------------------------
-                    // "lite" is the last key; the contract fixture gains it with the backend
-                    const defaults = Object.assign(root.fixture("settings-default.json"), {
-                        "lite": root.fixture("settings-default.json").lite === true
-                    });
+                    const defaults = root.fixture("settings-default.json");
                     t.check("no pluginData gives the contract's defaults", Logic.buildSettings({}, true, false), defaults);
                     t.check("null pluginData too", Logic.buildSettings(null, true, false), defaults);
                     t.check("every contract key, in the contract's order", Object.keys(Logic.buildSettings({}, true, false)), Object.keys(defaults));
@@ -80,51 +77,14 @@ Item {
                         "privateGlass": false,
                         "liveControl": false,
                         "darkPages": false,
-                        "lite": false,
                         "rfpOffProfiles": []
                     });
-                    t.check("lite, then rfpOffProfiles last", Object.keys(JSON.parse(Logic.settingsJson({}, true, false))).slice(-3), ["darkPages", "lite", "rfpOffProfiles"]);
+                    t.check("rfpOffProfiles last", Object.keys(JSON.parse(Logic.settingsJson({}, true, false))).slice(-2), ["darkPages", "rfpOffProfiles"]);
                     t.check("rfpOffProfiles: 12-hex ids only, each once, sorted", Logic.buildSettings({
                         "rfpOffProfiles": ["bbbbbbbbbbbb", {
                                 "id": "aaaaaaaaaaaa"
                             }, "bbbbbbbbbbbb", "ABCDEFABCDEF", "abc", 7, null]
                     }, true, false).rfpOffProfiles, ["aaaaaaaaaaaa", "bbbbbbbbbbbb"]);
-                    t.check("liteActive: on, off, auto weak, auto strong", [Logic.liteActive("on", false), Logic.liteActive("off", true), Logic.liteActive("auto", true), Logic.liteActive("auto", false)], [true, false, true, false]);
-                    t.check("liteActive: unset or junk is auto", [Logic.liteActive(undefined, true), Logic.liteActive("turbo", true), Logic.liteActive(" ON ", false), Logic.liteActive(7, false)], [true, true, true, false]);
-                    t.check("lite reaches the settings", [Logic.buildSettings({
-                            "lite": "on"
-                        }, true, false).lite, Logic.buildSettings({}, true, false, true).lite, Logic.buildSettings({
-                            "lite": "off"
-                        }, true, false, true).lite], [true, true, false]);
-                    t.check("parseHardware", [Logic.parseHardware("8\n1\n"), Logic.parseHardware(""), Logic.parseHardware("4\n0\n"), Logic.parseHardware("x\n\n")], [{
-                                "cpus": 8,
-                                "renderNodes": 1
-                            }, {
-                                "cpus": 0,
-                                "renderNodes": null
-                            }, {
-                                "cpus": 4,
-                                "renderNodes": 0
-                            }, {
-                                "cpus": 0,
-                                "renderNodes": null
-                            }]);
-                    t.check("weakHardware", [Logic.weakHardware({
-                                "cpus": 4,
-                                "renderNodes": 1
-                            }, false), Logic.weakHardware({
-                                "cpus": 8,
-                                "renderNodes": 1
-                            }, false), Logic.weakHardware({
-                                "cpus": 8,
-                                "renderNodes": 0
-                            }, false), Logic.weakHardware({
-                                "cpus": 16,
-                                "renderNodes": 2
-                            }, true), Logic.weakHardware({
-                                "cpus": 0,
-                                "renderNodes": null
-                            }, false)], [true, false, true, true, false]);
                     t.check("blur and isLight come from DMS, not pluginData", [Logic.buildSettings({
                             "blur": false,
                             "isLight": true

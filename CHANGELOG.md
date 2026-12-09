@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+- **Bars, menus and dialogs are plain and nearly opaque**: the DMS surface at 95 %, with no blur. Text scrolling under a header, a bottom bar or a sidebar no longer shows through it as a blur, and every site gets the same look. Cards keep their light 35 % veil.
+
+### Fixed
+- **A text field's box keeps its fill in a narrow window** (a chat's composer, as on duck.ai): as wide as the window, it was taken for a band of the page and made glass. A box whose text field spans most of its width is never such a band.
+
+### Removed
+- **Lite mode** (and the hardware probe at start): without the blur, every computer gets the same light rendering.
+
 ## [1.8.0] - 2026-12-09
 
 ### Changed

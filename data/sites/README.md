@@ -10,10 +10,12 @@ fix or improve how a site looks under the glass.
   A my-internet style named with a leading `+` covers a domain and all its
   subdomains (`+wikipedia.org`, every Wikipedia language): its fix keeps that
   name, `+wikipedia.org.css`.
-- **Use the glass tint** for anything that floats over the page (fixed headers,
-  toolbars, overlay menus): `background: var(--browserglass-bar)` is the DMS
-  surface at 80 %, light or dark like the browser. Add a
-  `backdrop-filter: blur(24px)` behind it.
+- **Use the bar's veil** for anything that floats over the page (fixed
+  headers, toolbars, overlay menus, dialogs): `background:
+  var(--browserglass-nav)` is the DMS surface at 95 %, light or dark like the
+  page, as on every site's bars. No `backdrop-filter`: bars, menus and dialogs
+  get no blur. `--browserglass-bar` (the surface at 80 %) is for lighter
+  washes only, such as the `color-mix()` in `+wikipedia.org.css`.
 - **Write plain CSS** with `!important`. No `@import`, no `url()` and no
   `@-moz-document`: the tests (`tests/py/test_sites.py`) refuse them.
 - **Begin with a comment** that says what the file fixes.

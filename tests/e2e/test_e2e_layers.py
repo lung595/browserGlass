@@ -2,8 +2,8 @@
 lowest layer that paints the background of a page whose root and body are
 see-through (a fixed full-window container, as in Jellyfin) becomes glass;
 a navigation bar fixed or stuck along an edge of the window (a header, a
-sidebar) with a background of its own gets a light veil of the DMS surface
-(35 %) over a strong blur; text left without contrast on the glass gets a
+sidebar) with a background of its own gets the DMS surface at NAV_BAR_OPACITY,
+with no blur; text left without contrast on the glass gets a
 readable colour.
 In a real headless Firefox (and LibreWolf with BG_LIBREWOLF).
 
@@ -145,7 +145,7 @@ test_e2e_darken.py. Checked:
     its background layer, painted by an empty ::before, is marked, the
     ::before see-through, and so is a band in its colour; its fixed header and the bottom bar
     of a nested tree are bars in the dark surface (under a light theme
-    too), blurred through a veil in their tree; dark text in a fixed
+    too), with no blur; dark text in a fixed
     see-through layer over the tree's white card, and the page's label
     slotted on the tree's red button, get no ink;
   - a white band of a light page in an open shadow tree (test_shadow_band,
@@ -193,7 +193,7 @@ test_e2e_darken.py. Checked:
     links (inverted), and one on its own blue button stays white, as
     does a colour logo in white, yellow and blue (PyPI's);
   - a dark page's fixed header (test_accent_link, watson.ch): its
-    mid-grey link is inked light for the veil over a light section,
+    mid-grey link is lifted to 4.5:1 (INK "soft") on the nearly opaque veil over a light section,
     while its pink active link, which reads on the veil, keeps its colour.
 """
 
@@ -212,9 +212,8 @@ import test_e2e_wallglass as wg  # noqa: E402
 
 bg = dk.bg
 CANVAS, BAR, UNDER = bg.ATTR_CANVAS, bg.ATTR_BAR, bg.ATTR_UNDER
-DARK_SURFACE = "rgba(%d, %d, %d, 0.65)" % bg.surface_rgb(None, "dark")
+DARK_SURFACE = "rgba(%d, %d, %d, %s)" % (bg.surface_rgb(None, "dark") + (bg.NAV_BAR_OPACITY,))
 LIGHT_INK = "rgb(%d, %d, %d)" % bg.surface_rgb(None, "light")
-BLUR = bg.NAV_BAR_BLUR
 
 STYLE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="color-scheme" content="dark"><style>
@@ -1505,7 +1504,7 @@ class LayersE2E(unittest.TestCase):
             b.js(dk.RUN, self.content_js, self.darkreader_js, [])
             # the cleared header in the flow still gets the bar's veil
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "head", BAR), "the cleared header not veiled")
-            self.assertEqual(self.bg_of(b, "head"), "rgba(%d, %d, %d, 0.65)" % bg.surface_rgb(None, "light"))
+            self.assertEqual(self.bg_of(b, "head"), "rgba(%d, %d, %d, %s)" % (bg.surface_rgb(None, "light") + (bg.NAV_BAR_OPACITY,)))
             for name in ("headlink", "title"):
                 self.assertTrue(b.wait_for(dk.TILED + " === 'dark';", mn.WAIT_TIMEOUT, name, INK),
                                 name + ": white text not inked dark on the light glass")
@@ -1541,9 +1540,10 @@ class LayersE2E(unittest.TestCase):
             b.navigate(srv.url("/a.html", "dark.test"))
             b.js(dk.RUN, self.content_js, self.darkreader_js, [])
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
-            # the grey link, lost over a light section, is inked light
-            self.assertTrue(b.wait_for(dk.TILED + " === 'light';", mn.WAIT_TIMEOUT, "de", INK),
-                            "the grey link on the dark veil not inked light")
+            # the grey link over a light section: lifted to 4.5:1 on the
+            # nearly opaque dark veil
+            self.assertTrue(b.wait_for(dk.TILED + " === 'soft';", mn.WAIT_TIMEOUT, "de", INK),
+                            "the grey link on the dark veil not lifted: %r" % b.js(dk.TILED, "de", INK))
             # the pink one, near 4.5:1 on the veil over the worst
             # wallpaper: never inked to the tone, at most shaded, its hue kept
             self.assertIn(b.js(dk.TILED, "fr", INK), (None, "soft"), "the pink accent link re-inked")
@@ -1817,9 +1817,9 @@ class LayersE2E(unittest.TestCase):
                 self.assertEqual(b.js("let tree = document; for (const host of arguments[0])"
                                       " tree = tree.getElementById(host).shadowRoot;"
                                       "return getComputedStyle(tree.getElementById(arguments[1]), '::before').backdropFilter;",
-                                      hosts, name), BLUR, name)
-            self.assertTrue(b.js("const tree = document.getElementById('app').shadowRoot;"
-                                 "return !!tree.getElementById('browserglass-veil');"), "no veil in the shadow tree")
+                                      hosts, name), "none", name)
+            self.assertFalse(b.js("const tree = document.getElementById('app').shadowRoot;"
+                                  "return !!tree.getElementById('browserglass-veil');"), "a veil filter in the shadow tree")
             # dark text over the tree's white card, in a fixed see-through
             # layer, and the page's label on the tree's red button: no ink
             b.js("return new Promise((resolve) => setTimeout(resolve, 800));")
@@ -2251,26 +2251,6 @@ class LayersE2E(unittest.TestCase):
                 self.assertFalse(self.marked(b, name, CANVAS), name + ": a field in the bar's row filled")
                 self.assertEqual(self.bg_of(b, name), "rgb(27, 30, 33)", name)
 
-    def test_lite(self):
-        """lite (weak hardware): a marked bar has no blur and no veil, a
-        denser colour instead; the add-on with lite still adds the veil
-        filter, which a page on the full styles needs until a restart."""
-        values = bg.settings_from_json("{}")
-        values.update(liveControl=True, darkPages=False, lite=True)
-        css = bg._render_content(values, 0.8, bg.Sites({}, {}), False, None, [])
-        routes = {"/a.html": ("text/html; charset=utf-8", APP_PAGE.encode("utf-8"))}
-        for name, binary in tone.browsers():
-            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
-                    mn.Browser(content_css=css, prefs=tone.browser_prefs(), firefox=binary) as b:
-                tone.set_scheme(b, True)
-                b.navigate(srv.url("/a.html", "dark.test"))
-                b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, True)
-                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
-                self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE.replace("0.65)", "0.9)"))
-                self.assertTrue(b.js("return !!document.getElementById('browserglass-veil');"), "no veil filter with lite")
-                self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before')"
-                                      ".backdropFilter;"), "none")
-
     def test_risen_header(self):
         for name, binary in tone.browsers():
             with self.subTest(browser=name):
@@ -2570,11 +2550,11 @@ class LayersE2E(unittest.TestCase):
                              "rgb(40, 40, 40)")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
             self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE)
+            # no blur, no veil filter: the DMS surface alone
+            self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar')).backdropFilter;"), "none")
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before').backdropFilter;"),
-                             BLUR)
-            # the filter the blur refers to: without it, no blur at all
-            self.assertEqual(b.js("return document.querySelectorAll('filter#browserglass-veil feFlood + feMerge').length;"),
-                             1)
+                             "none")
+            self.assertEqual(b.js("return document.querySelectorAll('filter#browserglass-veil').length;"), 0)
             self.assertFalse(self.marked(b, "card", BAR))
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "side", BAR), "sidebar not marked")
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('side')).backgroundColor;"),

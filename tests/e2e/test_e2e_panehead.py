@@ -2,7 +2,7 @@
 (a chat site) is a bar (liveControl). The column is narrower than the
 window, between a sidebar and a side pane; its header is absolute over
 the column's inner scroller, a see-through gradient: once text scrolls
-under it, it gets the veil and the blur. In a real headless Firefox (and
+under it, it gets the veil, no blur. In a real headless Firefox (and
 LibreWolf with BG_LIBREWOLF).
 
     BG_E2E=1 python3 -B -m unittest discover -s tests/e2e -p 'test_e2e_panehead.py' -v
@@ -10,12 +10,12 @@ LibreWolf with BG_LIBREWOLF).
 Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme and a light page under a light
 theme:
-  - the column's title bar, scrolled over: the veil and the blur; the
+  - the column's title bar, scrolled over: the veil, no blur; the
     scroller, the column and the side pane none;
   - an absolute header placed inside the scroller (it scrolls away with
     the text): no bar;
   - a sticky header with a fade of its background: marked with no fade
-    running (its tint and its blur switch together).
+    running (its tint switches at once).
 """
 
 import os
@@ -101,7 +101,7 @@ class PaneHeadE2E(unittest.TestCase):
                     b.js("document.getElementById('scroller').scrollTop = 600;")
                     self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "title", BAR),
                                     "the column's title bar not veiled")
-                    self.assertIn("blur(20px)", b.js(BACKDROP, "title"))
+                    self.assertNotIn("blur(", b.js(BACKDROP, "title"))
                     for other in ("scroller", "col", "pane"):
                         self.assertFalse(b.js(dk.MARKED, other, BAR), other + " veiled")
 
@@ -113,7 +113,7 @@ class PaneHeadE2E(unittest.TestCase):
                     self.open(b, srv, "/%s-fade.html" % t, t)
                     b.js("window.scrollTo(0, 400);")
                     self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "title", BAR), "the sticky header not veiled")
-                    self.assertEqual(b.js(FADES), 0, "the header's tint fades while its blur is in place")
+                    self.assertEqual(b.js(FADES), 0, "the header's tint fades")
 
 
 if __name__ == "__main__":

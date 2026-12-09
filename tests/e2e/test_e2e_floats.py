@@ -1,6 +1,6 @@
 """End-to-end: the floating layers of a page (menus, drawers, popovers,
 dialogs, cookie banners) get the bar's veil (liveControl): the DMS surface
-at NAV_BAR_OPACITY over the bar's blur, never bare glass (their text over
+at NAV_BAR_OPACITY with no blur, never bare glass (their text over
 the page's) nor the site's opaque panel. In a real headless Firefox (and
 LibreWolf with BG_LIBREWOLF).
 
@@ -13,7 +13,7 @@ Same throwaway browsers, stylesheets and stand-in add-on API as
 test_e2e_darken.py. Checked, on a dark page under a dark theme, a light
 page under a light theme, and a light page Dark Reader darkens:
   - a hamburger drawer (frame.work): a fixed dialog in the page's colour
-    inside a sticky header, opened by a click, gets the veil and the
+    inside a sticky header, opened by a click, gets the veil with no
     blur, its rows in its colour see-through; closed, it loses the mark;
     the scrim beside it (fixed over the whole window, no text) is left
     alone;
@@ -87,7 +87,7 @@ LIGHT_PAGE = floats_page("rgb(255,255,255)", "rgb(20,20,20)", "rgb(235,235,240)"
 OPEN = ("document.getElementById('menubtn').dispatchEvent(new MouseEvent('click', {bubbles: true}));"
         "document.getElementById(arguments[0]).style.display = arguments[1];")
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
-# the blur, on the bar's ::before
+# a blur on the bar's ::before (there is none)
 BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), '::before').backdropFilter;"
 HAS_BG = BG[:-1] + " === arguments[1];"
 
@@ -175,14 +175,14 @@ class FloatsE2E(unittest.TestCase):
     def check(self, b, veil):
         self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
                                    mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
-        # the hamburger drawer, opened by a click: the veil and the blur,
+        # the hamburger drawer, opened by a click: the veil, no blur,
         # its rows in its colour see-through; the scrim left alone
         b.js("document.getElementById('scrim').style.display = 'block';")
         b.js(OPEN, "drawer", "block")
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "drawer", BAR), "the opened drawer not veiled")
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "drawer", veil),
                         "the drawer's veil: %r" % b.js(BG, "drawer"))
-        self.assertIn("blur(20px)", b.js(BACKDROP, "drawer"))
+        self.assertNotIn("blur(", b.js(BACKDROP, "drawer"))
         self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "row", "rgba(0, 0, 0, 0)"),
                         "a row in the drawer's colour left opaque on the veil: %r" % b.js(BG, "row"))
         self.assertFalse(b.js(dk.MARKED, "scrim", BAR), "the scrim veiled")

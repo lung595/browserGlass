@@ -1,6 +1,6 @@
 """End-to-end: pictures and boards (liveControl). A photo of another site is
-not downloaded a second time on a page not darkened, an icon is copied
-with lite too (as without); a canvas app's board near mid-grey keeps its tone; a light page
+not downloaded a second time on a page not darkened, an icon is copied;
+a canvas app's board near mid-grey keeps its tone; a light page
 with a background picture of another site still darkens. In a real
 headless Firefox (and LibreWolf with BG_LIBREWOLF).
 
@@ -83,7 +83,7 @@ class PicturesE2E(unittest.TestCase):
         cls.content_js = dk.read("content.js")
         cls.darkreader_js = dk.read("vendor/darkreader.js")
 
-    def requests(self, lite, check):
+    def requests(self, check):
         counts = {}
 
         def delay(path, headers):
@@ -92,13 +92,13 @@ class PicturesE2E(unittest.TestCase):
         routes = {"/photo.jpg": ("image/jpeg", PHOTO), "/icon.png": ("image/png", ICON)}
         for name, binary in tone.browsers():
             counts.clear()
-            with self.subTest(browser=name, lite=lite), mn.TestServer(routes, delay=delay) as srv, \
+            with self.subTest(browser=name), mn.TestServer(routes, delay=delay) as srv, \
                     mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
                 srv.routes["/p.html"] = ("text/html; charset=utf-8", PICTURES_PAGE.replace(
                     "FAR", "http://plain.test:%d" % srv.port).encode("utf-8"))
                 tone.set_scheme(b, True)
                 b.navigate(srv.url("/p.html", "dark.test"))
-                b.js(dk.RUN, self.content_js, self.darkreader_js, [], None, lite)
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
                 self.assertTrue(b.wait_for("return document.documentElement.getAttribute(arguments[0]) === 'dark';",
                                            mn.WAIT_TIMEOUT, tone.TONE), "tone not dark")
                 b.js("window.scrollTo(0, 10);")
@@ -106,16 +106,12 @@ class PicturesE2E(unittest.TestCase):
                 check(counts)
 
     def test_photo_once(self):
-        # a photo of another site on a page not darkened: the page's load only
-        self.requests(False, lambda counts: self.assertEqual(counts.get("/photo.jpg"), 1, counts))
-
-    def test_lite_icon_copied(self):
-        # lite still copies a picture of another site (a CDN logo is
-        # inked), only the photo is skipped
+        # a photo of another site on a page not darkened: the page's load
+        # only; an icon of another site is copied (a CDN logo is inked)
         def check(counts):
             self.assertEqual(counts.get("/icon.png"), 2, counts)
             self.assertEqual(counts.get("/photo.jpg"), 1, counts)
-        self.requests(True, check)
+        self.requests(check)
 
     def test_board_near_grey(self):
         routes = {"/b.html": ("text/html; charset=utf-8", BOARD_PAGE.encode("utf-8"))}
