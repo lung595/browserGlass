@@ -117,7 +117,8 @@ def binary_app_name(binary):
     """Name= of the [App] section of the build's application.ini, or None
     when the folder has none (a launcher script). LibreWolf ships a
     "release" channel-prefs.js but never enforces signatures."""
-    parser = configparser.ConfigParser(interpolation=None)
+    # strict=False: Fedora's Firefox 162 repeats "enabled" in [Crash Reporter]
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.read(os.path.join(os.path.dirname(os.path.realpath(binary)), "application.ini"),
                 encoding="utf-8")
     return parser.get("App", "Name", fallback=None)

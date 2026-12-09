@@ -5,8 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-09
+
 ### Changed
 - **Live control is on by default.** An install that never set it now gets the companion add-on at the next sync; one that turned it off keeps it off.
+
+### Fixed
+- **Drop-down lists placed from an empty anchor get the veil** (DuckDuckGo's translation language list, see-through under its site style): the page's text no longer shows through them. A layer at a z-index of 100 or more placed from a box of no size now counts as a popover, as one placed from the page's body did.
 
 ## [1.7.0] - 2026-12-04
 
@@ -496,6 +501,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.8.0]: https://github.com/lung595/browserGlass/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/lung595/browserGlass/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/lung595/browserGlass/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/lung595/browserGlass/compare/v1.5.2...v1.5.3

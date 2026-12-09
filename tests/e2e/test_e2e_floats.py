@@ -22,7 +22,11 @@ page under a light theme, and a light page Dark Reader darkens:
   - a cookie dialog centred in a fixed wrapper over the whole window: the
     dialog's box gets the veil, the wrapper does not;
   - a badge laid absolutely over an in-page card, and the card, get no
-    veil of a floating layer.
+    veil of a floating layer;
+  - a dropdown placed from an empty 0x0 anchor inside a card, at a high
+    z-index, its fill made see-through by a site style (DuckDuckGo's
+    translation language list): the veil, never bare glass over the
+    card's text.
 """
 
 import os
@@ -111,6 +115,19 @@ FLYOUT_PAGE = MENUS_PAGE.replace(
     '<a href="#">One</a> <a href="#">Two</a>\n<a href="#">Three</a>',
     '<div id="m1" style="height:40px">First entry</div><div class="sub" id="sub1">More things here'
     '<div class="fly" id="fly"><span id="flytext">Nested flyout text</span></div></div>')
+# A dropdown inside a card, placed from a 0x0 relative anchor at z-index 250,
+# its fill see-through as a site style leaves it (DuckDuckGo's language list
+# under its "Glass Effect", the field under it showing through).
+ANCHORED_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:rgb(18,20,22); color:rgb(235,235,235)}
+#card {margin:80px 40px; padding:20px; width:700px; height:400px; border:1px solid rgb(80,80,80)}
+#anchor {position:relative}
+#list {display:none; position:absolute; top:0; left:0; z-index:250; width:300px; height:320px;
+  background:rgba(255,255,255,0.08)}
+textarea {width:300px; height:200px; font-size:32px; background:transparent; color:inherit; border:0}
+</style></head><body><div id="card"><div id="anchor"><div id="list" role="presentation">
+<div>Afrikaans</div><div>French</div><div>French (Canada)</div></div></div>
+<textarea placeholder="Enter text"></textarea><button id="menubtn">Detect language</button></div>""" + dk.TEXT * 4 + """</body></html>"""
 # window.__frames: the frames from the hover of arguments[0] to arguments[1]
 # having arguments[2]
 FRAMES_TO_BAR = ("const item = document.getElementById(arguments[0]), menu = document.getElementById(arguments[1]);"
@@ -239,6 +256,22 @@ class FloatsE2E(unittest.TestCase):
                 self.assertTrue(b.wait_for(color[:-1] + " !== 'rgb(30, 30, 30)';", mn.WAIT_TIMEOUT),
                                 "the flyout's text left dark on the veil: %r" % b.js(color))
                 self.assertGreater(tone.luminance(tone.rgba(b.js(color))), 0.5, b.js(color))
+
+    def test_anchored_dropdown(self):
+        routes = {"/a.html": ("text/html; charset=utf-8", ANCHORED_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/a.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
+                b.js(OPEN, "list", "block")
+                self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "list", BAR), "the anchored dropdown not veiled")
+                self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "list", VEILS["dark"]),
+                                "the dropdown's veil: %r" % b.js(BG, "list"))
+                self.assertFalse(b.js(dk.MARKED, "card", BAR), "the card veiled")
 
     def move(self, b, element_id):
         b.send("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse",
