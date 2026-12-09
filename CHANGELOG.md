@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - **Live control is on by default.** An install that never set it now gets the companion add-on at the next sync; one that turned it off keeps it off.
 
+### Fixed
+- **Drop-down lists placed from an empty anchor get the veil** (DuckDuckGo's translation language list, see-through under its site style): the page's text no longer shows through them. A layer at a z-index of 100 or more placed from a box of no size now counts as a popover, as one placed from the page's body did.
+
 ## [1.7.0] - 2026-12-04
 
 ### Added

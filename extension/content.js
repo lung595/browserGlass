@@ -3292,7 +3292,8 @@ function seeThroughCover(chain) {
 
 // An absolute layer laid over the page's content, not in its flow: a
 // popover a portal put in the body (placed from it, not from a box of
-// the page: a player's control bar) at a z-index of FLOAT_Z at least
+// the page: a player's control bar; an empty anchor placing it counts as
+// the body: DuckDuckGo's dropdowns from a 0x0 wrapper) at a z-index of FLOAT_Z at least
 // (Discourse's menus at 1400; a page's own panel at 10 is no such
 // layer), or a side panel along the window's left or right
 // edge (SIDE_GUTTER) at a z-index of its own, painted, SIDE_PANEL of the
@@ -3317,7 +3318,8 @@ function overContent(el, style) {
     return false;
   const side = (r.left <= SIDE_GUTTER || r.right >= w - SIDE_GUTTER) && r.height >= SIDE_PANEL * window.innerHeight
     && painting(el);
-  const portal = z >= FLOAT_Z && (!el.offsetParent || el.offsetParent === document.body);
+  const from = el.offsetParent, anchor = from && from.getBoundingClientRect();
+  const portal = z >= FLOAT_Z && (!from || from === document.body || anchor.width * anchor.height === 0);
   if (!portal && !side)
     return false;
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
