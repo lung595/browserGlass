@@ -4909,6 +4909,11 @@ function behind(el, follow = true, worst = false, ink = false) {
     if (tableCaption(kid))
       continue;
     const style = getComputedStyle(p);
+    // a display: contents element paints no box: its background is never
+    // drawn (Notion's white nds-island wrapper inside its dark agents
+    // preview card, whose heading and rows were inked dark on the card)
+    if (style.display === "contents")
+      continue;
     const own = face(p);
     if (own !== undefined)
       return underTints(own, tints);

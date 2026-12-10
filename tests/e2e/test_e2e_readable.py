@@ -21,6 +21,10 @@ glass at 0.7 under it):
 - /faded.html, dark theme: a text at opacity 0.6 on the dark glass: even
   white does not read 4.5:1 there, its opacity is raised (ATTR_UNFADE) just
   enough; a line at 0.9 keeps its opacity.
+- /island.html, dark theme: a dark card holding its heading in a
+  display: contents wrapper with a white background it never paints
+  (Notion's nds-island in its agents preview card): the heading reads on
+  the card and keeps its light colour (no INK "dark").
 - /caption.html, both themes: a selection with the browser's default
   colours gets the readable ones of the style (SELECTION_FILL, white).
 """
@@ -68,6 +72,10 @@ MENU_PAGE = (HEAD % dict(DARK, style="header{position:sticky;top:0;z-index:10;ba
 FADED_PAGE = (HEAD % dict(DARK, style=".op6{opacity:0.6;color:#333} .op9{opacity:0.9}")
               + '<main><h1>Faded</h1><p class="op6" id="op6">Text #333 at opacity 0.6 on the page.</p>'
               + '<p class="op9" id="op9">Text at opacity 0.9 on the page.</p>' + TEXT * 10 + "</main></body></html>")
+ISLAND_PAGE = (HEAD % dict(DARK, style=".card{background:rgb(24,26,29);padding:24px;width:400px}"
+                           ".island{display:contents;background-color:rgb(255,255,255)}")
+               + '<main><div class="card"><div class="island"><h3 id="island">Acme HQ</h3></div></div>'
+               + TEXT * 10 + "</main></body></html>")
 # the passes after the marks: long enough for markInk to have run again
 PASSES_S = 2.5
 INK_OF = "return document.getElementById(arguments[0]).getAttribute(arguments[1]);"
@@ -116,7 +124,7 @@ class ReadableE2E(unittest.TestCase):
         routes = {"/caption.html": CAPTION_PAGE,
                   "/light-button.html": HEAD % dict(LIGHT, style=BUTTON_STYLE) + BUTTON_BODY,
                   "/dark-button.html": HEAD % dict(DARK, style=BUTTON_STYLE) + BUTTON_BODY,
-                  "/menu.html": MENU_PAGE, "/faded.html": FADED_PAGE}
+                  "/menu.html": MENU_PAGE, "/faded.html": FADED_PAGE, "/island.html": ISLAND_PAGE}
         routes = {k: ("text/html; charset=utf-8", v.encode("utf-8")) for k, v in routes.items()}
         prefs = tone.browser_prefs()
         prefs.update(mn.test_host_prefs(list(tone.HOSTS)))
@@ -138,6 +146,9 @@ class ReadableE2E(unittest.TestCase):
                 self.open(b, url("/menu.html"), True)
                 self.assertIsNotNone(b.js(INK_OF, "menu", bg.ATTR_BAR), "the menu is not veiled")
                 self.assertIsNone(b.js(INK_OF, "item", bg.ATTR_INK))
+            with self.subTest(page="/island.html"):
+                self.open(b, url("/island.html"), True)
+                self.assertIsNone(b.js(INK_OF, "island", bg.ATTR_INK))
             with self.subTest(page="/faded.html"):
                 self.open(b, url("/faded.html"), True)
                 self.assertIsNotNone(b.js(INK_OF, "op6", bg.ATTR_UNFADE))
