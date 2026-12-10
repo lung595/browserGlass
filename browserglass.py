@@ -74,7 +74,7 @@ import unicodedata
 # consts
 # ============================================================================
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 PLUGIN_ID = "browserGlass"
 PROG = "browserglass"
 # Runs this file's text read from stdin (`python3 -I -c STDIN_BOOTSTRAP
@@ -2034,7 +2034,9 @@ _CONTENT_DARKEN = (
 #   the dark of the theme, its colours untouched. On a dark background, a
 #   white logo the site's own filter turns black gets "plain". A light logo
 #   of one tone whose fill Dark Reader darkened against its dark page is
-#   inverted back to light ink;
+#   inverted back to light ink; one Dark Reader lit in part, one tone
+#   written (a small path lit, a large one kept dark), gets "refill": all
+#   the shapes it filled painted in the light ink;
 # - an inline SVG logo Dark Reader inverts, its shapes painted light by a
 #   style sheet Dark Reader lightened (ATTR_UNINVERT): no filter, so the
 #   light ink is not turned dark again;
@@ -2096,10 +2098,12 @@ NAV_BAR_VAR = "--browserglass-nav"
 BLOCK_VAR = "--browserglass-block"
 _INK_SELECTOR = "[" + ATTR_INK + "=\"%s\"]:not(#browserglass-a):not(#browserglass-b)"
 _TILE_SELECTOR = ("[" + ATTR_TILE + "]:not([" + ATTR_TILE + "=\"invert\"]):not([" + ATTR_TILE + "=\"plain\"])"
-                  ":not([" + ATTR_TILE + "=\"back\"]):not(#browserglass-a):not(#browserglass-b)")
+                  ":not([" + ATTR_TILE + "=\"back\"]):not([" + ATTR_TILE + "=\"refill\"]):not(#browserglass-a)"
+                  ":not(#browserglass-b)")
 _BACK_SELECTOR = "[" + ATTR_TILE + "=\"back\"]:not(#browserglass-a):not(#browserglass-b)"
 _INVERT_SELECTOR = "[" + ATTR_TILE + "=\"invert\"]:not(#browserglass-a):not(#browserglass-b)"
 _PLAIN_SELECTOR = "[" + ATTR_TILE + "=\"plain\"]:not(#browserglass-a):not(#browserglass-b)"
+_REFILL_SELECTOR = "[" + ATTR_TILE + "=\"refill\"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]"
 _RULE_SELECTOR = "[" + ATTR_RULE + "]:not(#browserglass-a):not(#browserglass-b)"
 _BLOCK_SELECTOR = "[" + ATTR_BLOCK + "~=\"%s\"]:not(#browserglass-a):not(#browserglass-b)"
 _UNINVERT_SELECTOR = "[" + ATTR_UNINVERT + "]:not(#browserglass-a):not(#browserglass-b)"
@@ -2177,6 +2181,7 @@ _CONTENT_LAYERS = (
     " mix-blend-mode: normal !important; background-color: transparent !important; }}\n"
     + "  " + _UNINVERT_SELECTOR + " {{ filter: none !important; }}\n"
     + "  " + _PLAIN_SELECTOR + " {{ filter: none !important; }}\n"
+    + "  " + _REFILL_SELECTOR + " {{ fill: rgb({light}) !important; }}\n"
     + "  " + _GLYPH_SELECTOR + " {{ background-color: currentcolor !important; }}\n"
     + "  " + _RULE_SELECTOR + " {{ background-color: rgba(255, 255, 255, " + str(RULE_OPACITY) + ") !important; }}\n"
     + "  " + _BLOCK_SELECTOR % "veil" + " {{ background-color: var(" + BLOCK_VAR + ") !important; }}\n"
@@ -5481,7 +5486,7 @@ def native_host(env, data_dir, stdin, stdout, bpid):
 #                sync with --plugin-dir and --data, keyed on everything it
 #                depends on (_render_cache_base, _render_content_cached),
 #                so a sync that changes nothing skips the gating of the site
-#                styles; the RENDER_KEEP newest are kept
+#                styles; the RENDER_KEEP last used (written or read) are kept
 #   pending/<profile_id>.json
 #                written by uninstall for a profile whose prefs.js cleanup
 #                waits for the browser to close: {version, path, plan
@@ -5537,7 +5542,7 @@ _STALE_TMP = re.compile(
     + r"(?:userChrome\.css|userContent\.css|user\.js|prefs\.js|dms-glass-chrome\.css|"
     r"dms-glass-content\.css|config\.kdl|dms-browser-glass\.kdl|state\.json|state-dirs\.json|"
     r"native-dirs\.json|meta\.json|"
-    r"[0-9a-f]{12}\.json|browserglass@companion\.xpi|browserglass\.json|native-host)"
+    r"[0-9a-f]{12}\.json|[0-9a-f]{64}\.json|browserglass@companion\.xpi|browserglass\.json|native-host)"
     r"\.[a-z0-9_]{8}" + re.escape(TMP_SUFFIX))
 # One user_pref line of prefs.js / user.js: name and raw value literal.
 _PREF_LINE = re.compile(r'\s*user_pref\(\s*"((?:[^"\\\n]|\\.)*)"\s*,\s*(.*?)\s*\)\s*;\s*')
@@ -6904,6 +6909,10 @@ def _render_content_cached(cache, settings, opacity, sites, off, surfaces, probl
         if isinstance(content, str) and isinstance(found, list) and all(isinstance(p, str) for p in found):
             if problems is not None:
                 problems.extend(found)
+            try:
+                os.utime(path)  # a hit is recent use: pruning keeps the last used, not the last written
+            except OSError:
+                pass
             return content
     except (OSError, ValueError, RecursionError, KeyError, TypeError):
         pass
@@ -7236,7 +7245,7 @@ def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None, r
                or (p in replace and backup["prefs_original"][p] != v)}
     if not missing:
         return
-    backup["prefs_original"].update(copy.deepcopy(missing))
+    before = len(warnings)
     meta = os.path.join(backup_folder(sdir, pid), BACKUP_META)
     try:
         doc = json.loads(read_text(meta))
@@ -7253,6 +7262,10 @@ def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None, r
         reason = _oserror_text(exc) if isinstance(exc, OSError) else "unreadable"
         warnings.append(make_warning(WARN_BACKUP_FAILED, "%s not updated: %s"
                                      % (BACKUP_META, reason), family, pid))
+    # Recorded only once meta.json holds them (no warning): the record alone
+    # decides, so a failed write is tried again at the next sync.
+    if len(warnings) == before:
+        backup["prefs_original"].update(copy.deepcopy(missing))
 
 
 def _companion_plan(ctx, profile, record, fresh, prefs_text):
@@ -7387,7 +7400,7 @@ def _backup_mark(sdir, pid, backup, key, value, warnings, family=None):
     state.json."""
     if backup is None or backup[key] == value:
         return
-    backup[key] = value
+    before = len(warnings)
     meta = os.path.join(backup_folder(sdir, pid), BACKUP_META)
     try:
         doc = json.loads(read_text(meta))
@@ -7398,6 +7411,9 @@ def _backup_mark(sdir, pid, backup, key, value, warnings, family=None):
         reason = _oserror_text(exc) if isinstance(exc, OSError) else "unreadable"
         warnings.append(make_warning(WARN_BACKUP_FAILED, "%s not updated: %s"
                                      % (BACKUP_META, reason), family, pid))
+    # As in _backup_add_originals: a failed write is tried again next sync.
+    if len(warnings) == before:
+        backup[key] = value
 
 
 def native_manifest_path(env=None):
@@ -7874,6 +7890,14 @@ def cmd_sync(args, env):
         rule_needed, lock_states = _h1_rule_needed(ctx, active)
         niri_changed = _sync_niri(ctx, rule_needed)
         _remove_v0_cache(env, warnings)
+        # Our own subfolders too: render/, pending/ and backup/<pid>/ hold
+        # files write_if_changed() writes, a render entry ~1.8 MB.
+        try:
+            pids = [name for name in os.listdir(os.path.join(sdir, BACKUP_DIR)) if _PID.fullmatch(name)]
+        except OSError:
+            pids = []
+        ctx["folders"].update([os.path.join(sdir, RENDER_DIR), pending_folder(sdir)]
+                              + [backup_folder(sdir, pid) for pid in pids])
         sweep_stale_tmp(ctx["folders"])
         # The push follows the writes (a browser that restarts meanwhile
         # loads the new files) and comes before state.json is saved, under

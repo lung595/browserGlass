@@ -238,6 +238,9 @@ const ENOUGH_TEXT = 200;
 const RESIZE_MEASURES = 20;
 let sampled = 0;
 let resizeMeasures = 0;
+// The text parents the last measure read, each with its luminance (null:
+// not shown): nativeDark() compares them before and after its marks.
+let voted = new Map();
 
 // Text on a card: inside an element below the body that paints an opaque
 // background colour of its own and is not a layer of the page's
@@ -306,8 +309,9 @@ function panel(el) {
 // Text drawn over a picture (an <img>, a <video>, a <canvas>, an <svg> or
 // a background image sized to cover its box, not a texture nor an icon,
 // under its middle: a shop's white headlines on its banners) is read on
-// the picture, as on a card, a dialog's scrim laid over both aside. One hit test per element in the window, at
-// most PICTURE_TESTS elements per measure. Text out of the window cannot
+// the picture, as on a card, in the tone's vote and by the ink (inkText),
+// a dialog's scrim laid over both aside. One hit test per element in the
+// window, at most PICTURE_TESTS elements per measure. Text out of the window cannot
 // be hit tested: it is on a picture when, up to PICTURE_DEPTH parents up
 // (not past a layer of the page or a card), a parent shows a background
 // image sized to cover or holds a picture whose box takes in the text's
@@ -438,9 +442,7 @@ function boardTone() {
   const key = document.documentElement.className + "|" + document.body.className;
   for (const c of document.body.getElementsByTagName("canvas")) {
     const r = c.getBoundingClientRect();
-    const seen = Math.max(0, Math.min(r.right, w) - Math.max(r.left, 0))
-      * Math.max(0, Math.min(r.bottom, h) - Math.max(r.top, 0));
-    if (seen < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
+    if (seen(r, w, h) < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
         || !c.checkVisibility({visibilityProperty: true, opacityProperty: true}))
       continue;
     const was = boards.get(c);
@@ -472,9 +474,9 @@ function boardTone() {
 // the body paints without the add-on's styles (unstyled: the generic page
 // rules skip KEPT), null when it paints none. A white body is a light
 // page, whatever its cards and pictures hold. The root is not read: the
-// tone's tint lies on it once measured.
-function paintTone() {
-  const fill = unstyled(document.body);
+// tone's tint lies on it once measured. measure() reads the fill once and
+// hands it to lightBody too: each read is a style flush of the body.
+function paintTone(fill) {
   const light = fill !== null && alpha(fill) >= SOLID ? isLight(fill) : null;
   return light === null ? null : light ? "light" : "dark";
 }
@@ -485,13 +487,13 @@ function paintTone() {
 // cards and its brand sections that the page rules made see-through
 // (frame.work's hero lines, rust-lang's coloured bands) tells their tone,
 // not the page's. The colour is the body's without the generic style
-// (unstyled), or, a site style clearing it whatever the marks (rust-lang's),
-// without any of the add-on's styles (nativeBody). Under a dark theme the
-// text decides, as before.
-function lightBody() {
+// (unstyled, the one paintTone read when given: `own`), or, a site style
+// clearing it whatever the marks (rust-lang's), without any of the add-on's
+// styles (nativeBody). Under a dark theme the text decides, as before.
+function lightBody(own) {
   if (window.matchMedia("(prefers-color-scheme: dark)").matches || ownDark())
     return false;
-  const fill = unstyled(document.body) || nativeBody();
+  const fill = (own === undefined ? unstyled(document.body) : own) || nativeBody();
   return fill !== null && alpha(fill) >= SOLID && isLight(fill) === true;
 }
 
@@ -576,6 +578,7 @@ function measure() {
   };
   if (document.body) {
     const parents = new Map(), cards = new Map(), pictures = new Map();
+    voted = parents;
     let read = 0, walked = 0;
     // tallies the text under root; with menus, the site's menus and the
     // dialogs (overlay) met on the way are skipped whole (a portal's
@@ -640,12 +643,13 @@ function measure() {
   // takes the page under it out of the hit tests (inert): its text over
   // pictures would count as on the page's background (onPicture)
   const modal = document.querySelector(":modal") !== null;
-  const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone() : null;
+  let own; // the body's fill, read once for paintTone and lightBody
+  const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone(own = unstyled(document.body)) : null;
   if (board !== null) {
     tone = board;
     return;
   }
-  if (lightBody()) {
+  if (lightBody(own)) {
     tone = "light";
     return;
   }
@@ -907,7 +911,10 @@ function setStyle(el, name, value, priority = "") {
 
 // Turns on the page's own dark theme if it has one: the marks are set, the
 // tone measured at once (transitions held, so the colours are the final
-// ones), and kept only if the text turned light; true then. Else they go
+// ones), and kept only if the text turned light and no light text laid
+// over a picture turned dark (onPicture: Gymshark's tokens darken its
+// white hero headline on its video, a theme made for its cards and menus
+// only); true then. Else they go
 // with the transitions held too: the page's colours are back at once, not
 // easing back from those of its dark theme while the brand buttons are
 // read (markBrands: a crimson button kept coral).
@@ -915,13 +922,15 @@ function nativeDark() {
   const root = document.documentElement;
   native = {classes: NATIVE_CLASSES.filter((c) => !root.classList.contains(c)),
     attrs: NATIVE_ATTRS.map(([name]) => [name, root.getAttribute(name)])};
+  const before = voted, pictures = new Map();
   steady(() => {
     root.classList.add(...NATIVE_CLASSES);
     for (const [name, value] of NATIVE_ATTRS)
       root.setAttribute(name, value);
     measure();
   });
-  if (tone === "dark")
+  const turned = (p, y) => y > 0.179 && voted.get(p) != null && voted.get(p) <= 0.179 && onPicture(p, pictures);
+  if (tone === "dark" && ![...before].some(([p, y]) => turned(p, y)))
     return true;
   steady(() => {
     nativeRestore();
@@ -993,6 +1002,7 @@ function darken() {
     unkeep();
     markBrands();
     markPictured();
+    markCodes();
     DarkReader.setFetchMethod(fetchStylesheet);
     DarkReader.enable(theme, DR_FIXES);
     restyleFull = true;
@@ -1100,8 +1110,10 @@ function adopted(tree, found) {
 
 // The full walk of the document runs on the first and last step of a
 // settle and on the first restyle after Dark Reader started; the steps in
-// between look in the shadow trees already known (a tree attached later
-// is met by the next full walk).
+// between read only the sheets of the shadow trees already known, each
+// tree once, never walking into them (a walk there met the trees nested in
+// it again, once per ancestor; a tree attached later is met by the next
+// full walk).
 const shadowHosts = new Set();
 let restyleFull = true;
 
@@ -1117,10 +1129,8 @@ function restyle() {
     for (const host of shadowHosts)
       if (!host.isConnected)
         shadowHosts.delete(host);
-      else if (host.shadowRoot) {
+      else if (host.shadowRoot)
         adopted(host.shadowRoot, left);
-        undarkened(host.shadowRoot, left);
-      }
   }
   if (!left.length)
     return;
@@ -1176,7 +1186,8 @@ const BRAND_LIGHT = 0.5;
 const BRAND_READ = 3;
 const BRAND_ELEMENTS = 1000;
 const UNFILLED = "clear";
-const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]"]};
+const CODE = "code";
+const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]", "[" + BRAND + "~=" + CODE + "] *"]};
 let clears = new Map();
 
 function markBrands() {
@@ -1281,11 +1292,14 @@ function labelColor(el) {
 }
 
 // The opaque fill a part of `el` ("self", "before", "after") paints over
-// it, null if none.
+// it, null if none. A pseudo-element's size is the area its background
+// paints (clipArea): an inline one, a badge beside a white button's black
+// label, reads its width as "auto", whose NaN no size test rejected, and
+// paints behind its own line of text only, never the whole control.
 function brandFill(el, r, part) {
   const style = getComputedStyle(el, part === "self" ? null : "::" + part);
   if (part !== "self" && (style.content === "none" || style.display === "none"
-      || parseFloat(style.width) * parseFloat(style.height) < FACE * r.width * r.height))
+      || clipArea(style) < FACE * r.width * r.height))
     return null;
   const fill = style.backgroundColor;
   return style.backgroundImage === "none" && alpha(fill) >= SOLID ? fill : null;
@@ -1303,7 +1317,13 @@ function chroma(color) {
 // is (1.07:1). Just before Dark Reader runs, a text shown (shownText, the
 // whole page) whose first ancestor up to the body painting anything paints
 // a picture, that ancestor no page layer and at most PICTURE_H windows
-// tall (not a page-wide texture), gets BRAND "text" and its colour inline
+// tall (not a page-wide texture), or a picture laid under it up to
+// PICTURE_DEPTH parents up (pictureIn: Stripe's bento cards, a dark heading
+// over a white artwork beside it), or beside an absolute layer holding it
+// at any depth, as behind() reads it (layerOverPicture: frame.work's promo
+// cards, their headings, copy and "Learn more" buttons up to six parents
+// deep in a layer over the card's light photo), gets BRAND "text" and its
+// colour inline
 // (BRAND_INK): the glass styles paint it back. The picture's background
 // image and filter are remembered (pictured): once Dark Reader changes
 // them (a large light picture hidden, a small one inverted), the mark goes
@@ -1316,28 +1336,50 @@ let pictured = new Map();
 function markPictured() {
   pictured = new Map();
   const shown = (el) => el.getBoundingClientRect().width > 0;
+  const boxes = new Map();
   for (const el of document.body ? shownText(shown) : []) {
-    const owner = pictureOwner(el);
+    const owner = pictureOwner(el, boxes);
     if (!owner || el.hasAttribute(BRAND))
       continue;
+    // read before the mark: with it and no ink yet, _BRAND_RULE's unset var
+    // hands the text its parent's colour (Nike's white headlines, frozen black)
+    const ink = getComputedStyle(el).color;
     el.setAttribute(BRAND, PICTURED);
-    setStyle(el, BRAND_INK, getComputedStyle(el).color);
+    setStyle(el, BRAND_INK, ink);
     pictured.set(el, [owner, pictureLook(owner)]);
   }
 }
 
-// The ancestor painting a picture a text sits on, null if it sits on a
-// plain colour first.
-function pictureOwner(el) {
+// The ancestor painting a picture a text sits on, or the picture laid
+// under it, null if it sits on a plain colour first.
+function pictureOwner(el, boxes) {
   const start = clipped(getComputedStyle(el)) ? up(el) : el;
-  for (let p = start; p && p !== document.body && p !== document.documentElement; p = up(p)) {
+  for (let p = start, i = 0; p && p !== document.body && p !== document.documentElement; p = up(p), i++) {
     const style = getComputedStyle(p);
-    if (picture(style))
-      return p.hasAttribute(CANVAS) || p.getBoundingClientRect().height > PICTURE_H * window.innerHeight ? null : p;
+    const owner = picture(style) ? p : (i <= PICTURE_DEPTH ? pictureIn(p, start, boxes) : null)
+      || (style.position === "absolute" && p.parentElement ? pictureIn(p.parentElement, start, boxes) : null);
+    if (owner)
+      return owner.hasAttribute(CANVAS) || owner.getBoundingClientRect().height > PICTURE_H * window.innerHeight
+        ? null : owner;
     if (alpha(style.backgroundColor) >= OWN_BG)
       return null;
   }
   return null;
+}
+
+// A picture in `box` beside `el` whose box takes in that of `el`, null if
+// none: an <img>, <picture>, <video> or <canvas> (CARD_MEDIA; not an
+// <svg>, whose colours Dark Reader changes) laid under the text, found by
+// its box, not by a hit test, which skips one with pointer-events: none
+// (Stripe's bento cards: the heading's layer and the artwork under it).
+// `boxes` keeps the pictures' boxes of each `box` for one pass.
+function pictureIn(box, el, boxes = new Map()) {
+  const r = el.getBoundingClientRect();
+  if (!boxes.has(box))
+    boxes.set(box, [...box.querySelectorAll(CARD_MEDIA)].map((p) => [p, p.getBoundingClientRect()]));
+  const hit = boxes.get(box).find(([p, b]) => b.left <= r.left && b.right >= r.right && b.top <= r.top
+    && b.bottom >= r.bottom && !holds(p, el) && !holds(el, p));
+  return hit ? hit[0] : null;
 }
 
 function pictureLook(el) {
@@ -1357,6 +1399,64 @@ function unpicture() {
     if (el.getAttribute("style") === "")
       el.removeAttribute("style");
   }
+}
+
+// A QR code drawn with elements (a grid of divs, a table's cells, an
+// inline <svg> of rects or of paths) keeps the colours the page gave it:
+// Dark Reader darkens its white cells and leaves the black ones black (a
+// grid of divs turned near-black on black, 1.1:1, unreadable), and turns
+// an <svg> one light on dark (a "Scan to pay" page). Just before Dark
+// Reader runs, a square box (within QR_SQUARE) at least QR_SIDE px wide,
+// with no text, whose cells (the backgrounds of its elements, the fills
+// and strokes of an <svg>'s shapes, a path counting one per subpath)
+// paint near-black (BRAND_DARK) or near-white (WHITE_Y) only, QR_CELLS
+// dark ones at least, gets BRAND "self code": its fill (its own, else that
+// of the band it sits on, else white: a code drawn on the page itself)
+// and its colour inline (BRAND_FILL, BRAND_INK), and Dark Reader leaves
+// the inline colours of the box and all inside it alone (DR_FIXES). A
+// code drawn as a picture (<img>, <canvas>) is a picture (markTiles).
+// shortcut: a code drawn once the page is darkened, or coloured from a
+// style sheet, is not kept; read the page's own colours then if a site
+// needs it.
+const CODES = "div, table, svg";
+const CODE_SHAPES = "rect, path, circle, polygon, use";
+const QR_SIDE = 64;
+const QR_SQUARE = 0.25;
+const QR_CELLS = 50;
+
+function markCodes() {
+  for (const el of document.body ? document.body.querySelectorAll(CODES) : []) {
+    const r = el.getBoundingClientRect();
+    if (r.width < QR_SIDE || Math.abs(r.width - r.height) > QR_SQUARE * r.width
+        || el.parentElement.closest("[" + BRAND + "]") || el.localName !== "svg" && el.textContent.trim()
+        || darkCells(el) < QR_CELLS)
+      continue;
+    // read before the mark, as in markPictured (the style is live)
+    const {backgroundColor: fill, color} = getComputedStyle(el);
+    el.setAttribute(BRAND, "self " + CODE);
+    setStyle(el, BRAND_FILL, alpha(fill) >= SOLID ? fill : bandColor(el) || "rgb(255, 255, 255)");
+    setStyle(el, BRAND_INK, color);
+  }
+}
+
+// The near-black cells of a box drawn in near-black and near-white only,
+// 0 when it paints any other colour.
+function darkCells(el) {
+  const svg = el.localName === "svg";
+  let dark = 0;
+  for (const cell of [el, ...el.querySelectorAll(svg ? CODE_SHAPES : "*")]) {
+    const style = getComputedStyle(cell);
+    for (const paint of svg && cell !== el ? [style.fill, style.stroke] : [style.backgroundColor]) {
+      if (paint === "none" || alpha(paint) === 0)
+        continue;
+      const y = luminance(paint);
+      if (y === null || y > BRAND_DARK && y < WHITE_Y)
+        return 0;
+      if (y <= BRAND_DARK)
+        dark += cell.localName === "path" ? (cell.getAttribute("d") || "").split(/[Mm]/).length - 1 : 1;
+    }
+  }
+  return dark;
 }
 
 function unmarkBrands() {
@@ -1438,8 +1538,10 @@ function marked(selector) {
 }
 
 // The elements matching `selector` in the body and in the shadow trees
-// met (the passes over icons, pictures and glyphs: their budgets count
-// them all).
+// met (the passes over icons, pictures and glyphs, which keep those near
+// the window before counting them against their budgets: a long page's
+// thousands of far pictures would use them up, and its footer logos or a
+// QR code near the window late in the document were never judged).
 function everywhere(selector) {
   const found = [...document.body.querySelectorAll(selector)];
   for (const tree of shadows)
@@ -1773,6 +1875,36 @@ function tinted(root) {
     && alpha(getComputedStyle(root).backgroundColor) < SOLID;
 }
 
+// Whether `el` hides a large picture of the site's own that it does not
+// hold, shown (one of PICTURES, large), at a point of the window: in
+// `stack`, else at the middle of its part in the window. Out of the
+// window (no hit test), it may once scrolled to when such a picture is
+// fixed: judged then.
+// A fill there is a cover hiding that picture, never a layer of the
+// page's background (Spotify's #121212 sections and black footer over its
+// fixed hero video: cleared, the video played behind the whole page, under
+// its headings and the footer's small links).
+function hidesPicture(el, stack = null) {
+  const shown = (b) => PICTURES.has(b.localName) && !holds(b, el) && large(b) && b.checkVisibility(SHOWN);
+  if (!stack) {
+    const r = el.getBoundingClientRect();
+    const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
+    const left = Math.max(r.left, 0), right = Math.min(r.right, document.documentElement.clientWidth);
+    if (top >= bottom || left >= right)
+      return [...document.querySelectorAll(PICTURE_SELECTOR)].some((b) => shown(b) && fixedIn(b));
+    stack = stackAt((left + right) / 2, (top + bottom) / 2);
+  }
+  const n = stack.indexOf(el);
+  return n >= 0 && stack.slice(n + 1).some(shown);
+}
+
+function fixedIn(el) {
+  for (let e = el; e && e !== document.body; e = up(e))
+    if (getComputedStyle(e).position === "fixed")
+      return true;
+  return false;
+}
+
 function markCanvas() {
   const root = document.documentElement;
   if (off !== false || !root || !document.body)
@@ -1808,7 +1940,7 @@ function markCanvas() {
     : (clear(root) || tinted(root)) && clear(document.body);
   glassPage = glass;
   for (const el of marked("[" + CANVAS + "]"))
-    if (!glass || (!large(el) && !tall(el) && !wide(el) && el.getAttribute(CANVAS) !== FILL)) {
+    if (!glass || (!wide(el) && !tall(el) && el.getAttribute(CANVAS) !== FILL)) {
       el.removeAttribute(CANVAS);
       // its pseudo-element painted it (underPaint); markFills' are on bars
       if (!/^(fixed|sticky)$/.test(getComputedStyle(el).position))
@@ -1832,7 +1964,7 @@ function markCanvas() {
   // a see-through element painted by a pseudo-element of its own
   // (underPaint): a layer, that pseudo-element see-through (FILLED)
   const painter = (el) => {
-    if (!(large(el) || wide(el) || tall(el)) || pinned(el))
+    if (!(wide(el) || tall(el)) || pinned(el))
       return false;
     const paint = underPaint(el);
     if (!paint || !(large(el) || column(el, paint.color)))
@@ -1887,14 +2019,23 @@ function markCanvas() {
           continue;
         }
         // a fixed layer over the page's own content: a dialog, a cookie
-        // banner, never the page's background
-        if (below.some((b) => !holds(b, el)) && pinned(el))
+        // banner, never the page's background; so is a box in a sticky
+        // header (Allbirds' white pill holding its links, absolute in its
+        // sticky header: glass, its dark links stood on the shoe photos
+        // and the footer scrolled under it)
+        if (below.some((b) => !holds(b, el)) && held(el))
+          break;
+        // a cover over a picture of the site's own (hidesPicture), a fixed one
+        // the stack along the bottom edge leaves out included
+        if (hidesPicture(el, at))
           break;
         const color = getComputedStyle(el).backgroundColor;
         if (alpha(color) >= SOLID && (large(el) || column(el, color)) && !fading(el)) {
-          // the other rows of its column too (pile), in view or not
+          // the other rows of its column too (pile), in view or not, but
+          // one hiding a picture (hidesPicture: Spotify's sections over
+          // its hero video, rows of the section holding it)
           for (const row of pile(el).rows)
-            if (row === el || plain(row, color))
+            if (row === el || (plain(row, color) && !hidesPicture(row)))
               layer(row, color);
           found(stack, n, el);
         } else if (pageBox(el, stack, n)) {
@@ -2043,7 +2184,8 @@ function underPaint(el) {
 // page column of its own near the page's colour itself (column: a
 // shop's drawer down the page, beside the feed, holding a sticky list;
 // not a card of the tone's colour on a hidden layer), in the
-// flow (not fixed nor sticky: a bar, a dialog), painting a colour near
+// flow (not fixed nor sticky, nor in a fixed or sticky box laid over the
+// layer: a bar, a dialog, stuckOver), painting a colour near
 // one of the page's (pageColors, BAR_NEAR), or a linear gradient of it
 // (fade), is one more layer of that background, below the first screen
 // too (markCanvas runs on scroll): CANVAS, its gradient see-through where
@@ -2051,9 +2193,10 @@ function underPaint(el) {
 // rgb(29, 29, 33) on its rgb(18, 20, 22) page, the solid top of its hero.
 // Their colours are not added to the page's: a band near a band near the
 // page is a card. The way up ends at the first element painting anything
-// else (a white island, a blue band, a card); a box of a page colour on
-// the way (pageBox: an empty ad slot) is glass, CANVAS (FILL), and the
-// walk goes on above it.
+// else (a white island, a blue band, a card) or hiding a picture
+// (hidesPicture: Spotify's sections over its hero video, laid on the
+// section holding it); a box of a page colour on the way (pageBox: an
+// empty ad slot) is glass, CANVAS (FILL), and the walk goes on above it.
 const SECTION_WIDE = 0.9;
 const SECTION_EDGE = 1;
 
@@ -2079,13 +2222,24 @@ function sections(stack, n, layer) {
     const gradient = !bare && (el.hasAttribute(FADE) || fades(style, ours));
     const page = alpha(color) < CLEAR || (alpha(color) >= SOLID && ours(color));
     if (!page || !(bare || gradient) || !(spans(el.getBoundingClientRect(), box, w) || (pageColor(color) && column(el, color)))
-        || style.position === "fixed" || style.position === "sticky")
+        || style.position === "fixed" || style.position === "sticky" || stuckOver(el, layer) || hidesPicture(el, stack))
       break;
     if (gradient)
       fade(el, style, ours);
     if (alpha(color) >= CLEAR)
       mark(el, CANVAS);
   }
+}
+
+// Whether an element is in a fixed or sticky box (a bar, a dialog) that
+// does not hold the layer: laid over the page, never one of its sections
+// (Allbirds' white pill holding its links, absolute in its sticky header:
+// glass, its dark links stood on the shoe photos scrolled under it).
+function stuckOver(el, layer) {
+  for (let e = up(el); e && e !== document.body; e = up(e))
+    if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))
+      return !holds(e, layer);
+  return false;
 }
 
 // A box of the page's colour, of any size (Heise's empty ad slots, in the
@@ -2643,15 +2797,20 @@ function inertBars(pinned) {
 // component's in its shadow tree), shown. Its rows across it in a colour
 // of their own (a promo strip, a brand row, a white nav row) are
 // see-through with the bar's (rowColors, fillBar): one veil; its buttons
-// and logos keep their colours.
+// and logos keep their colours. A fixed header is the last one up: the
+// wrapper in the flow it sits in (Figma's, its placeholder) scrolls off
+// with the page, the header stays, bare glass under a veil gone.
 const heads = new Set();
 
 function markHead(top, w, h, pinned) {
   let pick = null, menus = false;
   for (let el = top; el && el !== document.body && el !== document.documentElement; el = up(el)) {
     menus = menus || siteChrome(el);
-    if (headShape(el, w, h, pinned(el)))
+    if (headShape(el, w, h, pinned(el))) {
       pick = el;
+      if (getComputedStyle(el).position === "fixed")
+        break;
+    }
   }
   if (!pick || pick.hasAttribute(BAR) || floats.has(pick) || !(menus || siteMenus(pick) || linkRow(pick))
       || !pick.checkVisibility({visibilityProperty: true, opacityProperty: true}))
@@ -2665,7 +2824,11 @@ function markHead(top, w, h, pinned) {
 // across the window, low (BAND_LOW), holding the site's menus, shown, its
 // top HEAD_SLOT of the window's height at most from the page's top. It
 // gets the veil itself, its white container's colour see-through
-// (rowColors), never that container's lighter block veil alone.
+// (rowColors), never that container's lighter block veil alone. Not one
+// holding a fixed header of its own shape (Le Figaro's header.fh, its rows
+// in a fixed div): markHead veils that one, the last one up, and a veil on
+// the header in the flow would scroll off with it, the fixed rows left bare.
+// shortcut: its children only are read; look deeper if a site nests one.
 const HEAD_SLOT = 0.5;
 
 function slotHead(w, h) {
@@ -2675,7 +2838,8 @@ function slotHead(w, h) {
     return null;
   const r = el.getBoundingClientRect();
   const fits = r.width >= 0.6 * w && r.height >= BAR_MIN && r.height <= BAND_LOW * h
-    && r.top + window.scrollY <= HEAD_SLOT * h && /^(static|relative)$/.test(getComputedStyle(el).position);
+    && r.top + window.scrollY <= HEAD_SLOT * h && /^(static|relative)$/.test(getComputedStyle(el).position)
+    && !layered(el).some((c) => getComputedStyle(c).position === "fixed" && headShape(c, w, h, true));
   return fits && siteMenus(el) && el.checkVisibility({visibilityProperty: true, opacityProperty: true}) ? el : null;
 }
 
@@ -3644,7 +3808,9 @@ function clearGradient(el) {
 // card over the foot of its photo) gets BLOCK "solid" instead: no rule,
 // Dark Reader's opaque fill stays, since its text was drawn on an opaque
 // card, not on a photo.
-// So does one laid over a band of a saturated colour (overBand).
+// So does one laid over a band of a saturated colour, or over a layer it
+// hides (overBand: Le Figaro's radio card over its loading skeleton,
+// whose light shine would sweep across a veil: hides).
 // A block flush with the page (flush: the page's own colour, FLUSH_NEAR
 // each way at most, no shadow and no border, right on the page, over no
 // band nor picture, neither a control, a link nor a label: SBB's section
@@ -3846,7 +4012,7 @@ function overPicture(block, stop, media) {
 // box, the first element behind it painting anything paints an opaque
 // colour of OVER_CHROMA at least, no picture, under OVER_SHARE of the
 // block at least. A veil would take the band's colour (a dark red box,
-// its grey text lost on it).
+// its grey text lost on it). So is one over a layer it hides (hides).
 const OVER_CHROMA = 0.4;
 const OVER_POINTS = [0.25, 0.5, 0.75];
 
@@ -3861,7 +4027,7 @@ function overBand(block) {
       const style = getComputedStyle(el);
       return alpha(style.backgroundColor) >= CLEAR || style.backgroundImage !== "none";
     });
-    if (behind && saturatedBand(behind, r))
+    if (behind && (saturatedBand(behind, r) || hides(block, behind, r)))
       return true;
   }
   return false;
@@ -3872,6 +4038,17 @@ function saturatedBand(el, r) {
   return style.backgroundImage === "none" && alpha(style.backgroundColor) >= SOLID
     && chroma(style.backgroundColor) >= OVER_CHROMA
     && overlap(r, el.getBoundingClientRect()) >= OVER_SHARE * r.width * r.height;
+}
+
+// Whether a block hides an element painted behind it (Le Figaro's radio
+// card, opaque white over its loading skeleton, a light shine sweeping
+// across it): not one it lies in, its box HIDE_SHARE inside the block's at
+// least. The site never shows it; a veil would.
+const HIDE_SHARE = 0.9;
+
+function hides(block, el, r) {
+  const o = el.getBoundingClientRect();
+  return !holds(el, block) && overlap(r, o) >= HIDE_SHARE * o.width * o.height;
 }
 
 function overlap(a, b) {
@@ -4246,7 +4423,8 @@ function veilCard(card, color) {
 // looked at, as the grid looks at the lowest of its stack: one painting an
 // opaque plain colour on the page's side, covering the window or as wide
 // as it or down a page column (large, column), not a picture (MEDIA) and
-// not floating (afloat), is a layer of the page's background: CANVAS, its
+// not floating (afloat) nor a cover over a picture (hidesPicture), is a
+// layer of the page's background: CANVAS, its
 // colour one of the page's. A card or a header on a layer stays (the
 // layer is the outermost), as does a layer marked or a surface kept, and
 // a band that is the site's own bar (siteBand). A low band among those
@@ -4290,7 +4468,8 @@ function markBands(texts) {
     if (!el || el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || MEDIA.has(el.localName))
       continue;
     const color = getComputedStyle(el).backgroundColor;
-    if (alpha(color) >= SOLID && (large(el) || (column(el, color) && !siteBand(el, color))) && !afloat(el)) {
+    if (alpha(color) >= SOLID && (large(el) || (column(el, color) && !siteBand(el, color))) && !afloat(el)
+        && !hidesPicture(el)) {
       pageColors.add(color);
       layerColors.set(el, color);
       mark(el, CANVAS);
@@ -4412,7 +4591,9 @@ function afloat(el) {
 // column made glass, its block of links at the top in its colour: Docker's
 // docs). They show the page's colour, now glass: they get CANVAS too
 // (FILL), or they stay as dark or light bands over the glass (one kept
-// for its text, KEPT, stays the site's: fillBar). They lose it
+// for its text, KEPT, stays the site's: fillBar), never one hiding a
+// picture of the site's own (hidesPicture: Spotify's scrim over its fixed
+// hero video, in its page's colour). They lose it
 // with the page's layers (markCanvas), not when they shrink. The same for
 // an empty ::before or ::after of such an element painting the page's
 // colour (a strip under a sticky header's rounded corners, hiding the
@@ -4472,7 +4653,8 @@ function markFills() {
         continue;
       const style = getComputedStyle(el);
       fade(el, style);
-      if (el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || !pageColors.has(style.backgroundColor))
+      if (el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || !pageColors.has(style.backgroundColor)
+          || hidesPicture(el))
         continue;
       const r = el.getBoundingClientRect();
       if (!el.firstElementChild && !el.textContent.trim() ? r.width > 0 && r.height > 0
@@ -4499,7 +4681,12 @@ const INK_ELEMENTS = 1000;
 // text of an open shadow tree is read where its host is (shadows). The
 // veiled layers are read first: a menu the site appends at the end of a
 // long page (Wikipedia's language list, after an article of thousands of
-// text nodes) is past INK_NODES in the page's order.
+// text nodes) is past INK_NODES in the page's order. Each is read once:
+// the other walks skip the bars (roots), whose text would count twice.
+// A text slotted straight into a shadow host is read on its slot, which
+// gives it the colour of the tree it is drawn in, not on the host
+// (MeteoSwiss's "Toutes les autorités fédérales", dark on its mch-link,
+// white in the link's tree, lost on the bar's light veil).
 function shownText(near) {
   const shown = [], looked = new Set();
   const show = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT;
@@ -4507,7 +4694,10 @@ function shownText(near) {
   const h = window.innerHeight;
   // shortcut: a fixed descendant inside a far static container is skipped;
   // look inside such containers if a site shows one.
+  const roots = new Set(marked("[" + BAR + "]"));
   const far = {acceptNode(n) {
+    if (roots.has(n))
+      return NodeFilter.FILTER_REJECT;
     if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount < 4)
       return NodeFilter.FILTER_ACCEPT;
     const r = n.getBoundingClientRect();
@@ -4519,7 +4709,7 @@ function shownText(near) {
       return NodeFilter.FILTER_ACCEPT;
     return NodeFilter.FILTER_REJECT;
   }};
-  const walkers = [document.body, ...marked("[" + BAR + "]")]
+  const walkers = [document.body, ...roots]
     .map((root) => document.createTreeWalker(root, show, far));
   for (let i = 0; walkers.length && i < INK_NODES && shown.length < INK_ELEMENTS;) {
     const n = walkers[walkers.length - 1].nextNode();
@@ -4534,14 +4724,22 @@ function shownText(near) {
       }
       continue;
     }
-    const el = n.parentElement;
+    const el = n.assignedSlot || n.parentElement;
     if (!n.data.trim())
       continue;
     i++;
     if (!el || looked.has(el))
       continue;
     looked.add(el);
-    if (near(el) && el.checkVisibility({visibilityProperty: true, opacityProperty: true}))
+    // a display: contents element has no box of its own: its text is
+    // judged near and shown by the nearest ancestor that has one, its own
+    // visibility still read (Ars Technica's consent dialog, whose
+    // paragraphs sit in such elements, stayed black on the dark bar)
+    let box = el;
+    while (box && getComputedStyle(box).display === "contents")
+      box = up(box);
+    if (box && near(box) && box.checkVisibility({visibilityProperty: true, opacityProperty: true})
+        && (box === el || getComputedStyle(el).visibility === "visible"))
       shown.push(el);
   }
   return shown;
@@ -4557,6 +4755,11 @@ function contrast(a, b) {
 // absolutely positioned child (and that child's covering children), as
 // buttons often are. The text over it sits on that face, not on what is
 // behind the element. Faces are looked for once per element and pass.
+// A child that is all its parent holds (no other element, no text) lies
+// over nothing there and is no face: next/image's `fill` markup, an
+// absolute <img> filling a position: relative wrapper (Gymshark's black
+// word mark on its dark bar), read its parent's face as itself, a
+// picture, and the logo on a picture was never inverted.
 const FACE = 0.8;
 const FACE_KIDS = 16;
 const FACE_DEPTH = 2;
@@ -4684,7 +4887,7 @@ function face(p) {
       if (value !== undefined)
         break;
     }
-    if (value === undefined && p !== document.body && p.childElementCount <= FACE_KIDS)
+    if (value === undefined && p !== document.body && p.childElementCount <= FACE_KIDS && !onlyKid(p))
       for (const kid of p.children) {
         const position = getComputedStyle(kid).position;
         if ((position === "absolute" || position === "fixed") && covers(r, kid) && !dimsWindow(kid, r)) {
@@ -4696,6 +4899,11 @@ function face(p) {
   }
   faces.set(p, value);
   return value;
+}
+
+function onlyKid(p) {
+  return p.childElementCount === 1
+    && ![...p.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
 }
 
 // The area a pseudo-element's background colour paints, in px²: its box
@@ -4751,10 +4959,26 @@ function behind(el, follow = true, worst = false, ink = false) {
     if (tableCaption(kid))
       continue;
     const style = getComputedStyle(p);
+    // a display: contents element paints no box: its background is never
+    // drawn (Notion's white nds-island wrapper inside its dark agents
+    // preview card, whose heading and rows were inked dark on the card)
+    if (style.display === "contents")
+      continue;
     const own = face(p);
     if (own !== undefined)
       return underTints(own, tints);
-    if (picture(style))
+    // a page gradient made see-through (FADE) is read where the text sits,
+    // over what shows through it, not as a picture
+    const fill = p.hasAttribute(FADE) ? fadeAt(style, p, el) : null;
+    if (fill) {
+      const [y, a] = fill;
+      if (a >= SOLID)
+        return underTints(y, tints);
+      if (a > 0) {
+        const under = behind(up(p) || root, follow, worst, ink);
+        return underTints(under === null ? null : mixed(y, a, under), tints);
+      }
+    } else if (picture(style))
       return underTints(null, tints);
     const a = alpha(style.backgroundColor);
     if (a >= OWN_BG && !(ink && a < SOLID && !p.hasAttribute(BAR)))
@@ -4779,6 +5003,71 @@ function behind(el, follow = true, worst = false, ink = false) {
     }
   }
   return underTints(glassUnder(ink), tints);
+}
+
+// What a gradient made see-through (FADE) paints at the middle of `el`
+// ([luminance, alpha], its stops mixed premultiplied as the browser
+// does), for a single linear gradient down or up its box: python.org's
+// footer strip, dark blue fading to the glass, its light-blue links and
+// copyright line read as on a picture and left lost on the light glass.
+// Null for any other gradient, still read as a picture.
+const DOWN = /^(to bottom|180deg)$/;
+const UP = /^(to top|0deg)$/;
+
+function fadeAt(style, p, el) {
+  const m = /^linear-gradient\((.*)\)$/.exec(style.backgroundImage);
+  if (!m)
+    return null;
+  const args = split(m[1]);
+  const color = (arg) => (arg.match(PAINT) || [/^transparent\b/.test(arg) ? "transparent" : null])[0];
+  let down = true;
+  if (color(args[0]) === null) {
+    down = DOWN.test(args[0]);
+    if (!down && !UP.test(args[0]))
+      return null;
+    args.shift();
+  }
+  const box = p.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const stops = [];
+  for (const arg of args) {
+    const c = color(arg);
+    const rgb = c === "transparent" ? [0, 0, 0] : c && channels(c);
+    if (!rgb)
+      return null;
+    const at = arg.replace(c, "").trim().split(/\s+/).filter(Boolean);
+    for (const pos of at.length ? at : [null]) {
+      const t = pos === null ? null : pos.endsWith("%") ? parseFloat(pos) / 100
+        : pos.endsWith("px") ? parseFloat(pos) / box.height : NaN;
+      if (Number.isNaN(t))
+        return null;
+      stops.push({rgb, a: alpha(c), t});
+    }
+  }
+  if (stops.length < 2)
+    return null;
+  // stops with no place: the ends at 0 and 1, the others spread between
+  // their neighbours; none before the one above it
+  stops[0].t ??= 0;
+  stops[stops.length - 1].t ??= 1;
+  for (let i = 1, last = 0; i < stops.length; i++)
+    if (stops[i].t !== null) {
+      for (let j = last + 1; j < i; j++)
+        stops[j].t = stops[last].t + (stops[i].t - stops[last].t) * (j - last) / (i - last);
+      last = i;
+    }
+  for (let i = 1; i < stops.length; i++)
+    stops[i].t = Math.max(stops[i].t, stops[i - 1].t);
+  const y = (r.top + r.height / 2 - box.top) / box.height;
+  const t = down ? y : 1 - y;
+  const i = stops.findIndex((s) => s.t >= t);
+  const [s, e] = i < 0 ? [stops[stops.length - 1], stops[stops.length - 1]] : i === 0 ? [stops[0], stops[0]]
+    : [stops[i - 1], stops[i]];
+  const k = e.t > s.t ? (t - s.t) / (e.t - s.t) : 1;
+  const a = s.a + (e.a - s.a) * k;
+  if (a <= 0)
+    return [0, 0];
+  const [cr, cg, cb] = s.rgb.map((v, n) => (v * s.a * (1 - k) + e.rgb[n] * e.a * k) / a / 255);
+  return [rgbLuminance(linear(cr), linear(cg), linear(cb)), a];
 }
 
 // Whether `kid` is a table's caption (display: table-caption: Wikipedia's
@@ -4826,11 +5115,15 @@ function glassUnder(ink) {
 // photo), or a video player's: a box holding a <video> as large as it
 // (YouTube's control bar, laid in the player; the video is moved out of
 // the box until it plays, its poster set late). The text was drawn for
-// that picture, not for the glass.
+// that picture, not for the glass. A layer the hit test skips
+// (pointer-events: none: Allbirds' hero headline, its layer over the
+// photo missing from the stack) counts as passed from the top; a picture
+// beside it the hit test skips too is found by its box (pictureIn:
+// Stripe's bento cards, the artwork under the heading's layer).
 function layerOverPicture(layer, el) {
-  const under = beneath(layer, el);
+  const under = beneath(layer, el, true);
   return under !== null && (PICTURES.has(under.localName) || picture(getComputedStyle(under)))
-    || inPlayer(layer);
+    || inPlayer(layer) || !!layer.parentElement && pictureIn(layer.parentElement, el) !== null;
 }
 
 function inPlayer(layer) {
@@ -4917,13 +5210,14 @@ function inBar(el) {
 // What is painted under a see-through fixed or sticky layer at the middle
 // of `el` (in it): the topmost element there below the layer, not one of
 // its ancestors (their background is the walk's next step), null if none
-// or out of the window.
-function beneath(layer, el) {
+// or out of the window; with `unhit`, a layer with pointer-events: none
+// is passed before the first element (layerOverPicture only).
+function beneath(layer, el, unhit = false) {
   const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
   if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight)
     return null;
-  let passed = false;
+  let passed = unhit && getComputedStyle(layer).pointerEvents === "none";
   for (const e of stackAt(x, y)) {
     if (holds(layer, e))
       passed = true;
@@ -5188,6 +5482,7 @@ function markInk() {
       el.removeAttribute(INK);
     }
   faces = new Map();
+  inkPictures = new Map();
   const fadesSeen = new Set();
   for (const el of rootFading ? [] : texts) {
     if (fresh(el))
@@ -5233,9 +5528,9 @@ function markInk() {
   inline();
   markTiles(near);
   markUninverted(near);
-  const empty = everywhere(":empty");
-  markGlyphs(near, empty);
-  markRules(near, empty);
+  const empty = everywhere(":empty").filter(near);
+  markGlyphs(empty);
+  markRules(empty);
 }
 
 // The marks markInk sets, all taken off: on an excluded page, and at once
@@ -5266,7 +5561,15 @@ function unmarkInk() {
 // (GLASS_CHROMA at least: watson.ch's pink language link, its active
 // state) that reads on the veil: only grey labels, drawn for a white
 // header, are lost over a light section. A colour of its own on the glass
-// is shaded (shadeInk), never inked to the tone.
+// is shaded (shadeInk), never inked to the tone. Text the layout lays
+// over a picture in a box beside its own (Gymshark's white hero headline
+// over its playing video, the video and the text in static sibling boxes
+// of the hero): behind, walking up its ancestors, reads the glass, but it
+// is read on the picture, as in the tone's vote (onPicture, its tests
+// shared by a pass in inkPictures), and keeps its colour; text in a bar is
+// read on the bar's veil as ever.
+let inkPictures = new Map();
+
 function inkText(el, style) {
   if (!inks(style).some((c) => luminance(c) !== null))
     return;
@@ -5304,6 +5607,8 @@ function inkText(el, style) {
   // a faded text inked to the tone stays faded: on the glass or a fill of
   // its own it is shaded to read instead
   const backed = glass || onFill(host);
+  if ((lost || dim) && glass && !inBar(el) && onPicture(el, inkPictures))
+    return;
   if (lost && !(own && glass) && (op === 1 || !backed)) {
     inkFrom.set(el, style.color);
     el.setAttribute(INK, bare > 0.179 ? "dark" : "light");
@@ -5628,13 +5933,20 @@ function shownSelects(near) {
 // text is: an <svg> near the window whose painted shapes (not in <defs>
 // and the like) all paint its colour, under INK_RATIO against what is
 // behind it, gets INK, and its shapes follow the readable colour like the
-// labels beside it. One Dark Reader inverts is left to markUninverted; at
-// most TILE_ELEMENTS are looked at.
+// labels beside it. A <use> of a sprite counts as a shape painting its
+// computed fill (MeteoSwiss's white sprite icons beside its top bar's
+// labels, an svg holding a <use> only). One larger than an icon both ways
+// (ICON_SIDE) is a shape, not a glyph: DuckDuckGo's pull tab, a 188x56
+// hump in the colour of the band it joins, its arrow drawn over it. One
+// Dark Reader inverts is left to markUninverted; at most TILE_ELEMENTS
+// near the window are looked at, far ones not counted.
 function markIcons(near) {
-  const svgs = everywhere("svg:not([" + DR_INVERT + "])");
+  const svgs = everywhere("svg:not([" + DR_INVERT + "])").filter(near);
   for (let i = 0; i < svgs.length && i < TILE_ELEMENTS; i++) {
     const svg = svgs[i];
-    if (!near(svg) || svg.parentElement && svg.parentElement.closest("svg") || !inColor(svg))
+    const r = svg.getBoundingClientRect();
+    if (svg.parentElement && svg.parentElement.closest("svg") || r.width > ICON_SIDE && r.height > ICON_SIDE
+        || !inColor(svg))
       continue;
     const fg = luminance(getComputedStyle(svg).color);
     const bg = behind(up(svg) || document.documentElement);
@@ -5645,9 +5957,9 @@ function markIcons(near) {
 
 // The paints of an svg's shapes: their computed fill and stroke, shown
 // (not none, not see-through), outside <defs> and the like.
-function shapePaints(svg) {
+function shapePaints(svg, shapes = SHAPES) {
   const all = [];
-  for (const shape of svg.querySelectorAll(SHAPES)) {
+  for (const shape of svg.querySelectorAll(shapes)) {
     if (shape.closest(UNPAINTED))
       continue;
     const style = getComputedStyle(shape);
@@ -5666,7 +5978,7 @@ function inColor(svg) {
   if (svg.querySelectorAll(SHAPES).length > ICON_SHAPES)
     return false;
   const color = getComputedStyle(svg).color;
-  const all = shapePaints(svg);
+  const all = shapePaints(svg, SHAPES + ", use");
   return all.length > 0 && all.every((paint) => paint === color);
 }
 
@@ -5674,7 +5986,9 @@ function inColor(svg) {
 // a white tile (TILE), as shops show product photos in a dark theme: a
 // white background and a white margin TILE_PAD wide drawn by a shadow
 // (the layout stays), round corners, no blending, no filter. Two kinds,
-// checked as the text is, at most TILE_ELEMENTS pictures near the window:
+// checked as the text is, at most TILE_ELEMENTS pictures near the window
+// (far ones not counted: Wikipedia's long lists, 2000 flags and more
+// before the footer's badges):
 // - a picture blended with multiply (or darken) into its background: a
 //   site wipes out the white of a product photo or a logo that way, and on
 //   a dark background the picture turns dark or black on black;
@@ -5688,14 +6002,23 @@ function inColor(svg) {
 //   site), else it stays as it is. Dark ink of one tone, the rest of one
 //   tone too (oneTone, its unreadable and its readable part: a black word
 //   mark, a navy pictogram, the black lines of an icon beside its red
-//   accent), is inverted instead ("invert": light ink, no tile, the hues
+//   accent; not shaded in L*, see shaded), is inverted instead ("invert": light ink, no tile, the hues
 //   turned back, so a coloured part keeps its hue), its readable part
 //   no larger than its dark ink (an accent: a mascot's black head round
 //   its large pink face is a picture, inverted the face turns maroon);
 //   shaded dark ink (a black product cut out of its photo), a picture in
 //   many tones (an illustrated badge) or one mostly readable (the
 //   mascot) keeps the tile, which keeps its shading (one from
-//   another origin stays as it is: a shop's photos);
+//   another origin stays as it is: a shop's photos; but a logo, LOGO_SIDE
+//   px tall at most, whose dark ink is flat grey, under MONO_CHROMA each,
+//   gets the tile: a partner's dark grey word beside its coloured dots,
+//   Agoda's and OpenTable's in booking.com's footer; for such a logo
+//   LOGO_INK of dark ink is enough, its word smaller than its colours:
+//   NVIDIA's black word beside its green eye in PyPI's sponsor wall);
+//   one whose readable part is mostly near white (WHITE_Y), more of it
+//   than of its dark ink, is left alone: drawn for a dark page, its white
+//   would be lost on the tile (DuckDuckGo's shield-burst-dark.svg, a grey
+//   shield half beside white strokes);
 // - on a page Dark Reader darkens, an opaque <img> shot on white: its
 //   outer ring of pixels near white (WHITE_Y) for at least TILE_FRAME of
 //   it, as a shop's product photos are (a JPEG whose white is baked in),
@@ -5707,11 +6030,16 @@ function inColor(svg) {
 // On a page Dark Reader did not darken, only a picture on the glass (no
 // background of the site's own behind it up to the root, or a bar) and
 // with no filter of its own is looked at: the site drew its own dark
-// surfaces with their pictures. An icon (ICON_SIDE px at most both ways)
+// surfaces with their pictures. Not so on a page whose dark theme our
+// marks turned on (native): that theme may darken a box under a picture
+// drawn for the light page (Shop's black QR code on its "Scan the QR
+// code" box, made dark by its .dark tokens), so its pictures are read
+// as on a Dark Reader page. An icon (ICON_SIDE px at most both ways)
 // is never tiled nor blended: inverted as above, else left as it is. An
 // inline <svg> whose shapes paint dark colours of their own (not its text
-// colour, see markIcons), in a control whose label got light INK, is
-// inverted the same way. A picture nearly as wide as the window (a
+// colour, see markIcons), in a control whose label got light INK, or a
+// logo in a control on the glass or a bar (see drawn), is inverted the
+// same way. A picture nearly as wide as the window (a
 // full-bleed photo) is left alone, and so is one shown through a mask
 // (mask-image: a logo wall paints each logo in its text colour, which Dark
 // Reader lightens, through the logo as a mask, the picture's own pixels
@@ -5723,6 +6051,7 @@ const TILE_ELEMENTS = 500;
 const ICON_SIDE = 32;
 const TILE_WIDE = 0.9;
 const TILE_INK = 0.4;
+const LOGO_INK = 0.3;
 const BACK_INK = 0.5;
 const TILE_CLEAR = 0.1;
 const TILE_FRAME = 0.8;
@@ -5735,11 +6064,9 @@ const MONO_EDGE = 2;
 const MONO_FLAT = 1.5;
 
 function markTiles(near) {
-  const pictures = [...everywhere("img, svg, canvas"), ...barIcons()];
+  const pictures = [...everywhere("img, svg, canvas"), ...barIcons()].filter(near);
   for (let i = 0; i < pictures.length && i < TILE_ELEMENTS; i++) {
     const el = pictures[i];
-    if (!near(el))
-      continue;
     const kind = tile(el);
     if (kind === null)
       el.removeAttribute(TILE);
@@ -5751,10 +6078,13 @@ function markTiles(near) {
 
 // The icons a bar with dark INK paints on an empty element at most
 // ICON_SIDE px, as its background picture or as its background colour
-// through a mask (SRF's chevrons: a white caret in a span), tiled as its
-// pictures are (lightInk: the filter comes before the mask), and the
-// elements of that kind marked before (their mark taken off once they no
-// longer are).
+// through a mask (SRF's chevrons: a white caret in a span), and the logos
+// it paints as the background picture of an element with no text and no
+// picture inside, LOGO_SIDE px tall at most (the Arch wiki's white "arch"
+// beside its blue "linux", archlogo.svg on a div holding an empty link),
+// tiled as its pictures are (lightInk: the filter comes before the mask),
+// and the elements of that kind marked before (their mark taken off once
+// they no longer are).
 const URL_IMAGE = /^url\("?([^"]+)"?\)$/;
 
 function barIcons() {
@@ -5763,12 +6093,15 @@ function barIcons() {
     if (!bar.querySelector("[" + INK + "=\"dark\"]"))
       continue;
     for (const el of bar.querySelectorAll("*")) {
-      if (PICTURES.has(el.localName) || el.firstElementChild || el.textContent.trim() || found.includes(el))
+      if (PICTURES.has(el.localName) || el.textContent.trim() || found.includes(el))
         continue;
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      if (r.width && r.width <= ICON_SIDE && r.height <= ICON_SIDE
-          && (URL_IMAGE.test(style.backgroundImage) || URL_IMAGE.test(style.maskImage)))
+      const icon = !el.firstElementChild && r.width <= ICON_SIDE && r.height <= ICON_SIDE
+        && (URL_IMAGE.test(style.backgroundImage) || URL_IMAGE.test(style.maskImage));
+      const logo = r.height <= LOGO_SIDE && URL_IMAGE.test(style.backgroundImage)
+        && !el.querySelector([...PICTURES].join());
+      if (r.width && (icon || logo))
         found.push(el);
     }
   }
@@ -5809,12 +6142,17 @@ function fitted(el) {
   const dw = w - nw * k, dh = h - nh * k;
   if (dw < 1 && dh < 1)
     return null;
-  const [x, y] = style.objectPosition.split(" ").map((v, i) => placed(v, i ? dh : dw));
+  // split on the spaces outside calc(): an offset from the right or bottom
+  // edge computes to calc(100% - 10px)
+  const [x, y] = style.objectPosition.split(/ (?![^(]*\))/).map((v, i) => placed(v, i ? dh : dw));
   return [y, dw - x, dh - y, x].map((v) => Math.max(0, Math.round(v)));
 }
 
-// An object-position value along a side with `room` px to spare.
+// An object-position value along a side with `room` px to spare: px, %,
+// or a calc() of both, the sum of its terms.
 function placed(value, room) {
+  if (value.startsWith("calc("))
+    return value.slice(5, -1).replace(/ - /g, " + -").split(" + ").reduce((sum, t) => sum + placed(t, room), 0);
   const n = parseFloat(value);
   if (isNaN(n))
     return room / 2;
@@ -5824,7 +6162,8 @@ function placed(value, room) {
 // How a picture is tiled: "blend" (multiplied), "ink" (dark ink),
 // "invert" (dark ink of one tone, an icon; light ink on a bar veiled
 // light), "plain" (its filter gone, see lightInk), "back" (a dark backing,
-// see backed), "photo" (shot on white) or null.
+// see backed), "refill" (its shapes in the light ink, see refilled),
+// "photo" (shot on white) or null.
 // A tile changes the picture's own background and blending: what is behind
 // it is read from its parent, and a picture tiled for its blending stays
 // so (its blending is the tile's now). Never taken off and set again in
@@ -5835,8 +6174,9 @@ function tile(el) {
   const masked = getComputedStyle(el).maskImage !== "none";
   if (r.width >= TILE_WIDE * window.innerWidth || masked && PICTURES.has(el.localName))
     return null;
-  if (darkened && refilled(el))
-    return "invert";
+  const refill = darkened ? refilled(el) : null;
+  if (refill !== null)
+    return refill;
   if (inkedBar(el))
     return lightInk(el, true);
   const light = r.height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement) ? lightInk(el) : null;
@@ -5853,19 +6193,22 @@ function tile(el) {
     return null;
   const parent = el.parentElement || document.documentElement;
   const bg = behind(parent);
-  if (bg === null || bg > DARK_BG || !blended && !darkened && !onGlass(parent))
+  if (bg === null || bg > DARK_BG || !blended && !darkened && !native && !onGlass(parent))
     return null;
   if (blended)
     return "blend";
   if (shot)
     return "photo";
   const dark = s.inks.filter((y) => contrast(y, bg) < INK_RATIO);
-  if (dark.length < TILE_INK * s.inks.length)
+  const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark) && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);
+  if (dark.length < (logo ? LOGO_INK : TILE_INK) * s.inks.length)
     return null;
   const rest = s.inks.slice(dark.length);
-  if (oneTone(dark) && oneTone(rest) && rest.length <= dark.length)
+  if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)
     return "invert";
-  return icon || s.far || laidOver(el, r) ? null : "ink";
+  if (rest.filter((y) => y >= WHITE_Y).length > dark.length)
+    return null;
+  return icon || s.far && !logo || laidOver(el, r) ? null : "ink";
 }
 
 // Whether a larger picture (BACKDROPS) shares more than a pixel each way
@@ -5875,9 +6218,7 @@ const BACKDROPS = "img, video, canvas";
 function laidOver(el, r) {
   return everywhere(BACKDROPS).some((other) => {
     const o = other.getBoundingClientRect();
-    return other !== el && o.width * o.height > r.width * r.height
-      && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1
-      && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1;
+    return other !== el && o.width * o.height > r.width * r.height && crosses(r, o);
   });
 }
 
@@ -5948,7 +6289,8 @@ function lightInk(el, bar = false) {
   if (!raw)
     return null;
   const r = el.getBoundingClientRect();
-  const ratio = r.width <= ICON_SIDE && r.height <= ICON_SIDE ? GLASS_RATIO : INK_RATIO;
+  const icon = r.width <= ICON_SIDE && r.height <= ICON_SIDE;
+  const ratio = icon ? GLASS_RATIO : INK_RATIO;
   const lost = (y) => contrast(y, bg) < ratio;
   const shown = shownInk(raw.inks, filter);
   const light = shown.filter(lost);
@@ -5959,7 +6301,7 @@ function lightInk(el, bar = false) {
   if (!oneTone(light) || !oneTone(shown.filter((y) => !lost(y))))
     return null;
   if (filter === "none")
-    return oneHue(raw.tints) ? "invert" : backed(el, raw, lost);
+    return oneHue(raw.tints) ? "invert" : icon ? null : backed(el, raw, lost);
   return raw.inks.filter(lost).length < TILE_INK * raw.inks.length ? "plain" : null;
 }
 
@@ -5967,13 +6309,17 @@ function lightInk(el, bar = false) {
 // (python.org's white word mark beside its blue and yellow snake, made
 // for a dark header): BACK_INK of its ink at least, light grey (under
 // MONO_CHROMA) and lost, gets "back", a dark backing; its colours stay.
-// A picture is read by its pixels, and a colour logo whose white is a
-// smaller part (PyPI's) stays as it is. An inline svg is read by the
-// boxes of its shapes (svgBacked).
+// A picture, an <img> or a bar's background picture (the Arch wiki's
+// logo, see barIcons), is read by its pixels, and a colour logo whose
+// white is a smaller part (PyPI's) stays as it is. An inline svg is read by the
+// boxes of its shapes (svgBacked). An icon (ICON_SIDE px at most both
+// ways) is never backed: the backing's pad would dwarf it (GNOME's
+// Discourse, a 10 px calendar emoji in a category badge, its pale grey
+// body lost on the light glass, got a black plate touching the label).
 function backed(el, raw, lost) {
   if (el.localName === "svg")
     return svgBacked(el, lost);
-  if (el.localName !== "img")
+  if (getComputedStyle(el).maskImage !== "none")
     return null;
   const grey = raw.inks.filter((y, i) => lost(y) && raw.tints[i] < MONO_CHROMA);
   return grey.length >= BACK_INK * raw.inks.length ? "back" : null;
@@ -6026,32 +6372,66 @@ function oneHue(tints) {
 // fill="#fff") goes near-black on the dark glass. An inline <svg> on a
 // dark background whose painted shapes all carry Dark Reader's fill
 // (DR_FILL), their own fill attribute light (written) and of one tone,
-// reading against that background while the fill shown does not, gets
-// "invert": its ink light again.
+// reading against that background while the fill Dark Reader shows
+// (DR_FILL_VAR) does not, gets "invert": its ink light again. When Dark
+// Reader shows some of those shapes readable and the others not (one tone
+// written, whatever it is), as it does for a word mark of a small and a
+// large path (Allbirds' fill="#212121": its dot lit, the rest kept dark on
+// the pill it darkened), the svg gets "refill" instead: all its shapes
+// in the light ink (_CONTENT_LAYERS), as inverting would turn the lit
+// one dark. A shape without a fill attribute of its own paints that of
+// the nearest element above it in the svg (fillOwner), when its fill is
+// that element's: The Guardian's white word mark sets
+// fill="var(--masthead-nav-link-text)" and Dark Reader's fill on the <svg>
+// alone, its paths inheriting both, the var() read on that element. Dark
+// ink written for a light header Dark Reader darkened is kept dark the
+// same way (stripe.com's navy word mark, fill="#061b31", near-black on
+// the dark bar): an svg in a link, LOGO_SIDE px tall at most (a logo, not
+// a dark drawing), none of its shapes lit, gets "invert" whatever its own
+// tone.
 const DR_FILL = "data-darkreader-inline-fill";
+const DR_FILL_VAR = "--darkreader-inline-fill";
 
 function refilled(el) {
   if (el.localName !== "svg" || el.hasAttribute(DR_INVERT) || el.parentElement && el.parentElement.closest("svg"))
-    return false;
+    return null;
   const bg = behind(el.parentElement || document.documentElement);
   if (bg === null || bg > DARK_BG)
-    return false;
+    return null;
   const own = [];
+  let lit = 0;
   for (const shape of el.querySelectorAll(SHAPES)) {
     if (shape.closest(UNPAINTED))
       continue;
     const style = getComputedStyle(shape);
     if (style.stroke !== "none" && alpha(style.stroke) >= CLEAR)
-      return false;
+      return null;
     if (style.fill === "none" || alpha(style.fill) < CLEAR)
       continue;
-    const y = luminance(written(shape.getAttribute("fill"))), shown = luminance(style.fill);
-    if (!shape.hasAttribute(DR_FILL) || y === null || shown === null || y < bg || contrast(y, bg) < INK_RATIO
-        || contrast(shown, bg) >= INK_RATIO)
-      return false;
+    // Dark Reader's fill, not the one "refill" paints over it
+    const owner = fillOwner(shape, el, style);
+    const y = luminance(written(owner && owner.getAttribute("fill").replace(/^var\((--[\w-]+)\)$/,
+      (_, name) => getComputedStyle(owner).getPropertyValue(name).trim())));
+    const shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));
+    if (!owner || !owner.hasAttribute(DR_FILL) || y === null || shown === null)
+      return null;
     own.push(y);
+    if (contrast(shown, bg) >= INK_RATIO)
+      lit++;
   }
-  return own.length > 0 && oneTone(own.sort((a, b) => a - b));
+  if (own.length === 0 || !oneTone(own.sort((a, b) => a - b)))
+    return null;
+  if (lit > 0)
+    return lit < own.length ? "refill" : null;
+  return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO
+    || el.closest("a[href]") && el.getBoundingClientRect().height <= LOGO_SIDE ? "invert" : null;
+}
+
+// The element in an svg `el` whose fill attribute a shape paints: the
+// shape, or the nearest one above it with the same computed fill; null.
+function fillOwner(shape, el, style) {
+  const owner = shape.closest("[fill]");
+  return owner && el.contains(owner) && (owner === shape || getComputedStyle(owner).fill === style.fill) ? owner : null;
 }
 
 // An opaque colour as a page writes it ("#fff", "white"), as rgb(), null
@@ -6120,9 +6500,25 @@ function oneTone(ys) {
   return ys.length <= 2 * MONO_EDGE || contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT;
 }
 
+// Whether sorted dark luminances are shaded: their lightness (CIE L*),
+// MONO_EDGE steps in from each end, MONO_SHADE apart at least. Contrast
+// hardly tells near-blacks apart (L* 3 and 27 read under 1.5:1), so a
+// photo cut out in dark tones (a vinyl, a black box, an avatar's dark
+// shirt) passed for one tone and was inverted; flat ink, its edges
+// smoothed through its alpha, stays within an L* or so.
+const MONO_SHADE = 4;
+
+function shaded(ys) {
+  const lightness = (y) => y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : y * 24389 / 27;
+  return ys.length > 2 * MONO_EDGE && lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE;
+}
+
 // The ink of a picture to tile: the sample of an <img>, the paints of an
-// inline <svg> in a control whose label got light INK (as see-through
-// all through), null for anything else or off a dark page. A picture with
+// inline <svg> in a control whose label got light INK, or of a logo in a
+// control, LOGO_SIDE px tall at most, straight on the glass or a bar
+// (onGlass: MeteoSwiss's black federal word mark, its paths painting the
+// default fill, in the header link Dark Reader darkened), as see-through
+// all through, null for anything else or off a dark page. A picture with
 // a filter of its own (not ours) is the site's to show.
 function drawn(el) {
   if (tone !== "dark" || filtered(el))
@@ -6133,7 +6529,8 @@ function drawn(el) {
       || el.parentElement && el.parentElement.closest("svg"))
     return null;
   const control = el.closest(CONTROLS);
-  if (!control || !control.querySelector("[" + INK + "=\"light\"]") || inColor(el))
+  const logo = el.getBoundingClientRect().height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement);
+  if (!control || !logo && !control.querySelector("[" + INK + "=\"light\"]") || inColor(el))
     return null;
   const ys = shapePaints(el).map(luminance).filter((y) => y !== null);
   return ys.length ? {clear: 1, inks: quantiles(ys.sort((a, b) => a - b)), far: true} : null;
@@ -6178,7 +6575,13 @@ function onGlass(el) {
 // again, a dark logo on the dark background. Such an svg, on a dark
 // background, whose shapes' paint (their computed fill and stroke, not
 // in <defs> and the like) is lighter and reads against it (INK_RATIO) as
-// it is for at least UNINVERT_READ of it, gets UNINVERT: no filter. One over
+// it is for at least UNINVERT_READ of it, gets UNINVERT: no filter. Over a
+// picture (behind reads no colour) the logo was drawn for that picture,
+// which Dark Reader leaves alone: it gets UNINVERT when every shape paints
+// a light colour (over DARK_BG) written in its own fill attribute, a var()
+// read there (Stripe's white customer logos on its case-study photos,
+// fill="var(--caseStudyLogoColor, #000)" set to #fff): a light paint from
+// a style sheet may be one Dark Reader lightened, and stays inverted. One over
 // INVERT_LARGE px (a large light picture, which Dark Reader dims on
 // purpose) stays as it is. The mark goes with the invert, with the
 // darkening (a light theme) and with the page's marks.
@@ -6204,21 +6607,44 @@ function uninverted(svg) {
   if (r.width * r.height > INVERT_LARGE)
     return false;
   const bg = behind(svg.parentElement || document.documentElement);
-  if (bg === null || bg > DARK_BG)
+  if (bg === null) {
+    const own = writtenPaints(svg);
+    return !!own && own.length > 0 && own.every((y) => y > DARK_BG);
+  }
+  if (bg > DARK_BG)
     return false;
+  const ys = shapePaints(svg).map(luminance).filter((y) => y !== null);
+  const read = ys.filter((y) => y > bg && contrast(y, bg) >= INK_RATIO).length;
+  return ys.length > 0 && read >= UNINVERT_READ * ys.length;
+}
+
+// The luminances an svg's shapes paint as their fill attributes write them
+// (fillOwner; var(--name, fallback) read on that element), null when one
+// paints anything else: a stroke, a fill from a style sheet, or one Dark
+// Reader set (DR_FILL).
+const FILL_VAR = /^var\((--[\w-]+)\s*(?:,\s*(.*))?\)$/;
+
+function writtenPaints(svg) {
   const ys = [];
   for (const shape of svg.querySelectorAll(SHAPES)) {
     if (shape.closest(UNPAINTED))
       continue;
     const style = getComputedStyle(shape);
-    for (const paint of [style.fill, style.stroke]) {
-      const y = luminance(paint);
-      if (y !== null && alpha(paint) >= CLEAR)
-        ys.push(y);
-    }
+    if (style.stroke !== "none" && alpha(style.stroke) >= CLEAR)
+      return null;
+    // a gradient or pattern (url()) has no one colour, as in shapePaints
+    if (style.fill === "none" || alpha(style.fill) < CLEAR || luminance(style.fill) === null)
+      continue;
+    const owner = fillOwner(shape, svg, style);
+    if (!owner || owner.hasAttribute(DR_FILL))
+      return null;
+    const value = owner.getAttribute("fill").trim().replace(FILL_VAR,
+      (_, name, fallback) => getComputedStyle(owner).getPropertyValue(name).trim() || fallback || "");
+    if (written(value) !== style.fill)
+      return null;
+    ys.push(luminance(style.fill));
   }
-  const read = ys.filter((y) => y > bg && contrast(y, bg) >= INK_RATIO).length;
-  return ys.length > 0 && read >= UNINVERT_READ * ys.length;
+  return ys;
 }
 
 // Glyphs drawn with a background, not with text or a picture: the bars of
@@ -6229,22 +6655,26 @@ function uninverted(svg) {
 // empty element near the window, GLYPH_BOX px at most both ways, inside a
 // button or a link (or in a box that small: a menu button made of a <div>),
 // whose parts (itself, its ::before, its ::after) paint a plain colour
-// THIN px thick at most and GLYPH_BOX long at most, are ink: a part that
+// THIN px thick at most and GLYPH_BOX long at most, are ink, and so is the
+// element itself painting through a url() mask, however thick (Wikipedia's
+// 20 px menu, bookmark and page-tools icons, their #202122 turned a dark
+// grey on the dark glass), what is behind read from its parent: a part that
 // reads under INK_RATIO against what is behind, while the text colour
 // would read, is named in GLYPH and painted in the text colour. A thin rule
 // of the page (a separator, wider, outside any control) and a coloured
 // pill (thicker) are left alone. The marks stay once set (the text colour
 // reads in every theme) and go with the page's (an excluded page); at most
-// GLYPH_ELEMENTS empty elements are looked at.
+// GLYPH_ELEMENTS empty elements near the window are looked at, far ones
+// not counted.
 const GLYPH_BOX = 48;
 const GLYPH_ELEMENTS = 2000;
 const CONTROLS = "button, a[href], [role=button], summary, label";
 
-function markGlyphs(near, empty) {
+function markGlyphs(empty) {
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     const r = el.getBoundingClientRect();
-    if (r.width > GLYPH_BOX || r.height > GLYPH_BOX || MEDIA.has(el.localName) || !near(el))
+    if (r.width > GLYPH_BOX || r.height > GLYPH_BOX || MEDIA.has(el.localName))
       continue;
     const box = el.parentElement && el.parentElement.getBoundingClientRect();
     if (!el.closest(CONTROLS) && !(box && box.width <= GLYPH_BOX && box.height <= GLYPH_BOX))
@@ -6265,12 +6695,13 @@ function glyph(el, r, part) {
     return false;
   const w = part === "self" ? r.width : parseFloat(style.width);
   const h = part === "self" ? r.height : parseFloat(style.height);
-  if (!(w > 0 && h > 0) || Math.min(w, h) > THIN || Math.max(w, h) > GLYPH_BOX
+  const masked = part === "self" && URL_IMAGE.test(style.maskImage);
+  if (!(w > 0 && h > 0) || Math.min(w, h) > THIN && !masked || Math.max(w, h) > GLYPH_BOX
       || style.backgroundImage !== "none" || alpha(style.backgroundColor) < OWN_BG
       || parseFloat(style.opacity) < CLEAR)
     return false;
   const thin = Math.min(r.width, r.height) <= THIN;
-  const bg = behind(thin ? el.parentElement || document.documentElement : el);
+  const bg = behind(thin || masked ? el.parentElement || document.documentElement : el);
   const paint = luminance(style.backgroundColor), text = luminance(style.color);
   return bg !== null && paint !== null && text !== null && alpha(style.color) >= CLEAR
     && contrast(paint, bg) < INK_RATIO && contrast(text, bg) >= INK_RATIO;
@@ -6289,7 +6720,7 @@ const RULE_THIN = 2;
 const RULE_LONG = 8;
 const RULE_READ = 1.6;
 
-function markRules(near, all) {
+function markRules(all) {
   if (!darkened) {
     for (const el of marked("[" + RULE + "]"))
       el.removeAttribute(RULE);
@@ -6299,7 +6730,7 @@ function markRules(near, all) {
   const empty = all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH));
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
-    if (!MEDIA.has(el.localName) && near(el) && rule(el))
+    if (!MEDIA.has(el.localName) && rule(el))
       el.setAttribute(RULE, "");
   }
 }
@@ -6320,7 +6751,9 @@ function rule(el) {
 
 // A picture's pixels, read once per source on a canvas SAMPLE_SIDE px on
 // its long side (a small icon drawn larger, so that its thin lines
-// count): {clear: the share of see-through pixels (alpha under CLEAR),
+// count), its short side never drawn shorter than shown up to
+// SAMPLE_SHORT px (Wikipedia's tagline, 140 by 11 px: its thin letters
+// drawn 8 px high fall under CLEAR everywhere): {clear: the share of see-through pixels (alpha under CLEAR),
 // inks: the luminance of the others at INK_STEPS quantiles, tints: the
 // chroma of the pixel at each of those, white: the
 // share of the outer ring that is opaque and near white (WHITE_Y), far:
@@ -6330,6 +6763,7 @@ function rule(el) {
 // (CORS), read if its server allows it, then a new pass runs; null
 // meanwhile and if refused.
 const SAMPLE_SIDE = 96;
+const SAMPLE_SHORT = 24;
 const INK_STEPS = 20;
 const SAMPLES_MAX = 1000;
 const samples = new Map();
@@ -6411,7 +6845,8 @@ for (let v = 0; v < 256; v++)
   LEVELS[v] = linear(v / 255);
 
 function pixels(img, r) {
-  const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);
+  const k = Math.max(SAMPLE_SIDE / Math.max(r.width, r.height, 1),
+    Math.min(1, SAMPLE_SHORT / Math.max(Math.min(r.width, r.height), 1)));
   const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
   if (!scratch) {
     const canvas = document.createElement("canvas");
@@ -6487,7 +6922,10 @@ function loaded(e) {
 // first request after a quiet time runs in the next frame, the next ones once
 // the gap is over (a timer, then a frame; no frame polling). The gap grows
 // with the time a pass takes (GAP_COST times it): a slow computer spends a
-// third of its time on them at most, not all of it.
+// third of its time on them at most, not all of it. A pass run at once
+// (timed called directly: a hover menu just opened, a tab shown, a tone
+// flipped) serves the request waiting for its gap, whose timer and frame
+// are dropped (unqueue): it ran twice in one gap otherwise.
 const GAP_COST = 3;
 
 function throttled(state, run) {
@@ -6503,8 +6941,14 @@ function throttled(state, run) {
     }, wait);
 }
 
+function unqueue(state) {
+  clearTimeout(state.timer);
+  cancelAnimationFrame(state.frame);
+  state.timer = state.frame = 0;
+}
+
 function timed(state, run) {
-  state.frame = 0;
+  unqueue(state);
   const start = performance.now();
   run();
   const end = performance.now();
@@ -6918,12 +7362,15 @@ function asleep() {
 
 // A tab shown: what waited runs in the next frame, after Dark Reader's own
 // listener swapped its fallback for the real styles, before the first
-// paint; while the fallback is still there, a frame later (DR_TRIES).
+// paint; while the fallback is still there, a frame later (DR_TRIES). The
+// ink pass queued while hidden (a frame Firefox holds for a hidden tab)
+// is dropped: it would run first in that frame, against the fallback.
 const DR_TRIES = 3;
 
 function tabShown() {
   if (document.hidden || !(hiddenSkipped || pendingScheme))
     return;
+  unqueue(inkState);
   let tries = 0;
   requestAnimationFrame(function wake() {
     if (document.querySelector(".darkreader--fallback") && ++tries < DR_TRIES) {

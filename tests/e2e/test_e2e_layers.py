@@ -19,6 +19,8 @@ test_e2e_darken.py. Checked:
     page), under a dark theme and a light one;
   - a fixed left sidebar with its own colour is marked too, a see-through
     fixed bar is not;
+  - sections in an opaque colour over a fixed full-window picture
+    (Spotify's hero video) keep their colour, never a page layer;
   - a tall see-through fixed header at the top holding the site's links
     is marked before any scroll (a header gets the bar's veil), and stays
     marked once content lies under its lower row only (its top row a
@@ -54,7 +56,8 @@ test_e2e_darken.py. Checked:
   - icons and logos of a dark page not darkened (test_icons): in a white
     fixed header (a bar, veiled dark) a chevron drawn in its dark label's
     colour (currentColor), and on the glass a navy search icon alone in
-    its link, follow the readable colour; an inline caret in a dark colour
+    its link, follow the readable colour, a currentColor hump larger
+    than an icon both ways (DuckDuckGo's pull tab) does not; an inline caret in a dark colour
     of its own beside that label, a black word mark from another
     origin whose server allows it (CORS), a 24 px icon of black lines
     with a red accent and a navy pictogram from another origin are
@@ -124,6 +127,8 @@ test_e2e_darken.py. Checked:
     white (an empty ::after) paints nothing, under a dark theme too on a
     dark page into its colour, a fade into blue stays; a pale grey
     straight on the light glass is inked dark, on its own white card shaded;
+    a white pill in a sticky header over the page's text (Allbirds) keeps
+    its fill, at the top and scrolled;
   - pseudo-elements in the page's colour (test_page_pseudos), in the
     site's own dark and light themes and darkened by Dark Reader: the
     gutters a section draws down its sides (an empty ::before and ::after)
@@ -362,6 +367,14 @@ BANNER_PAGE = STYLE + """
 #modal {position:fixed; inset:0; background:rgb(50,40,40); z-index:6; display:none}
 </style></head><body><div id="long">""" + dk.TEXT + """</div>
 <div id="wrap"><form id="consent">Cookies</form></div><div id="modal">Modal</div></body></html>"""
+# A fixed full-window picture (Spotify's hero video, here a canvas) under
+# the page's sections in an opaque colour of their own that hide it once
+# scrolled past it: a cover, not the page's background.
+HERO_PAGE = STYLE + """
+html, body {background:transparent}
+#hero {position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:0}
+#cover {position:relative; z-index:1; margin-top:100vh; height:300vh; background:rgb(18,18,18)}
+</style></head><body><canvas id="hero"></canvas><div id="cover">""" + dk.TEXT + """</div></body></html>"""
 # A light page under the real generic style (BBC): a cookie banner fixed
 # along the bottom, inserted late deep in the page (no pass of the layers
 # follows), its see-through box covered by a dark section of its own
@@ -690,6 +703,36 @@ html, body {margin:0; background:transparent; color:rgb(20,20,20)}
 <div id="list">""" + "<p>16:05 A news item in the flash list</p>" * 6 + """</div>
 <div id="blue">""" + "<p>A teaser fading into blue</p>" * 6 + """</div>
 <div id="card"><p><span id="cardgrey">On its own card</span></p></div></div></body></html>"""
+# A light shop (Allbirds) whose root and body are see-through: a white
+# pill holding its dark links, absolute in a sticky header of no height
+# below a notice, over the page's text from load and once scrolled. A box
+# of the header, never the page's background.
+PILL_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:transparent; color:rgb(20,20,20)}
+#long {height:300vh}
+#notice {height:32px}
+header {position:sticky; top:0; height:0; z-index:50}
+#pill {position:absolute; top:20px; left:20px; right:20px; height:48px; background:rgb(255,255,255)}
+#pill a {color:rgb(33,33,33)}
+</style></head><body><div id="notice">Free shipping</div><header><div id="pill"><a href="#">Shop all</a> <a href="#">Men</a></div></header>
+<div id="long">""" + dk.TEXT + """</div></body></html>"""
+# The same pill over a white layer of the page (a section on the way up
+# from it once the layer is glass).
+PILL_LAYER_PAGE = PILL_PAGE.replace('<div id="long">', '<div id="page" style="background:rgb(255,255,255)"><div id="long">').replace(
+    "</div></body>", "</div></div></body>")
+# A light page whose footer strip (python.org's) fades from dark blue into
+# the page's white: the white made see-through, its light-blue copyright
+# line at the foot stands on the light glass and is inked; a white row at
+# its top, on the dark blue, keeps its colour.
+FOOT_FADE_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:transparent; color:rgb(20,20,20)}
+#page {background:rgb(255,255,255); min-height:300vh}
+#foot {height:100px; background-image:linear-gradient(rgb(30,65,94) 10%, rgb(255,255,255) 90%)}
+#foot p {margin:0; position:relative}
+#links {top:4px; color:rgb(255,255,255)}
+#copy {top:45px; color:rgb(117,168,211)}
+</style></head><body><div id="page"><div id="foot"><p id="links">Help &amp; General Contact</p>
+<p id="copy">Copyright 2001-2026</p></div>""" + dk.TEXT + """</div></body></html>"""
 # The fading list on a dark page by design, into the page's own colour.
 DARK_FADE_PAGE = (LIGHT_GLASS_PAGE.replace("color:rgb(20,20,20)", "color:rgb(235,235,235)")
                   .replace("rgba(255,255,255,0)", "rgba(18,20,22,0)").replace("rgba(255,255,255,0.5)", "rgba(18,20,22,0.5)")
@@ -785,7 +828,11 @@ html, body {background:transparent}
 # from another origin, its dark part flat, the rest in many tones, a
 # mascot from another origin (a black head round a larger pink face), and
 # an opaque product photo shot on white (the site shows its photos as it means
-# to: only a page Dark Reader darkens gets them on a tile).
+# to: only a page Dark Reader darkens gets them on a tile). A small partner
+# logo from another origin, a flat dark grey word beside blue and yellow
+# marks (Agoda's in booking.com's footer), gets the white tile, laid at
+# the top right (the page no taller), and so does a sponsor logo whose
+# black word is only a third of it beside its green eye (NVIDIA's on PyPI).
 def icon_svg(width, height, body):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s</svg>'
             % (width, height, body)).encode("utf-8")
@@ -812,6 +859,11 @@ MASCOT = icon_svg(120, 120, '<circle cx="60" cy="60" r="56" fill="black"/>'
                             '<circle cx="60" cy="64" r="44" fill="rgb(240,140,150)"/>'
                             '<circle cx="44" cy="58" r="8" fill="rgb(70,40,120)"/>'
                             '<circle cx="76" cy="58" r="8" fill="rgb(70,40,120)"/>')
+PARTNER = icon_svg(80, 16, '<rect x="2" y="4" width="36" height="8" fill="rgb(34,34,34)"/>'
+                           '<rect x="42" y="4" width="18" height="8" fill="rgb(20,90,200)"/>'
+                           '<rect x="62" y="4" width="18" height="8" fill="rgb(255,200,0)"/>')
+SPONSOR = icon_svg(80, 34, '<rect x="0" y="7" width="52" height="20" fill="rgb(118,185,0)"/>'
+                           '<rect x="52" y="7" width="28" height="20" fill="black"/>')
 CORS = {"Access-Control-Allow-Origin": "*"}
 CHEVRON = ('<svg id="%s" width="12" height="12" viewBox="0 0 12 12"><path d="M2 4 L6 8 L10 4" fill="none"'
            ' stroke="currentColor" stroke-width="1.5"/></svg>')
@@ -913,6 +965,10 @@ header img {margin:0 8px}
 <img id="badge" width="64" height="64" src="%(far)s/badge.svg">
 <img id="mascot" width="120" height="120" src="%(far)s/mascot.svg">
 <img id="shot" width="120" height="100" src="/shot.svg">
+<img id="partner" width="80" height="16" style="position:absolute; top:80px; right:20px" src="%(far)s/partner.svg">
+<img id="sponsor" width="80" height="34" style="position:absolute; top:110px; right:20px" src="%(far)s/sponsor.svg">
+<svg id="hump" width="188" height="56" viewBox="0 0 188 56" style="position:absolute; top:160px; right:20px; color:rgb(17,17,17)">
+<path d="M0 56C40 56 50 0 94 0s54 56 94 56z" fill="currentColor"/></svg>
 <div id="long">""" + dk.TEXT + """</div></body></html>"""
 
 
@@ -1415,7 +1471,8 @@ class LayersE2E(unittest.TestCase):
         routes = {"/wordmark.svg": (svg, WORDMARK, CORS), "/picto.svg": (svg, PICTO, CORS),
                   "/shaded.svg": (svg, SHADED, CORS), "/shot.svg": (svg, dk.SHOT_SVG), "/closed.svg": (svg, WORDMARK),
                   "/accent.svg": (svg, ACCENT), "/badge.svg": (svg, BADGE, CORS),
-                  "/mascot.svg": (svg, MASCOT, CORS)}
+                  "/mascot.svg": (svg, MASCOT, CORS), "/partner.svg": (svg, PARTNER, CORS),
+                  "/sponsor.svg": (svg, SPONSOR, CORS)}
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
             srv.routes["/i.html"] = ("text/html; charset=utf-8",
@@ -1449,6 +1506,16 @@ class LayersE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             for name in ("cardmark", "own", "under", "photo", "closed", "badge", "mascot", "shot"):
                 self.assertFalse(self.marked(b, name, TILE), "%s tiled: %r" % (name, b.js(dk.TILED, name, TILE)))
+            # a tab's hump in its text colour, larger than an icon both ways
+            # (DuckDuckGo's pull tab under its arrow): not inked
+            self.assertIsNone(b.js(dk.TILED, "hump", INK), "a currentColor shape larger than an icon inked")
+            # a small logo of another origin, its dark word flat grey beside
+            # its colours: on the white tile
+            self.assertTrue(b.wait_for(dk.TILED + " === 'ink';", mn.WAIT_TIMEOUT, "partner", TILE),
+                            "partner logo not tiled: %r" % b.js(dk.TILED, "partner", TILE))
+            # its black word only a third of it, beside its green eye
+            self.assertTrue(b.wait_for(dk.TILED + " === 'ink';", mn.WAIT_TIMEOUT, "sponsor", TILE),
+                            "sponsor logo not tiled: %r" % b.js(dk.TILED, "sponsor", TILE))
 
     def test_light_bar_icons(self):
         for name, binary in tone.browsers():
@@ -1640,7 +1707,10 @@ class LayersE2E(unittest.TestCase):
 
     def check_light_glass(self, binary):
         routes = {"/g.html": ("text/html; charset=utf-8", LIGHT_GLASS_PAGE.encode("utf-8")),
-                  "/d.html": ("text/html; charset=utf-8", DARK_FADE_PAGE.encode("utf-8"))}
+                  "/d.html": ("text/html; charset=utf-8", DARK_FADE_PAGE.encode("utf-8")),
+                  "/pill.html": ("text/html; charset=utf-8", PILL_PAGE.encode("utf-8")),
+                  "/pill-layer.html": ("text/html; charset=utf-8", PILL_LAYER_PAGE.encode("utf-8")),
+                  "/foot.html": ("text/html; charset=utf-8", FOOT_FADE_PAGE.encode("utf-8"))}
         after = "return getComputedStyle(document.getElementById(arguments[0]), '::after').backgroundImage"
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
@@ -1676,6 +1746,32 @@ class LayersE2E(unittest.TestCase):
             # the shop's grey meta line, readable but under 4.5:1, lifted
             # to 4.5:1, still greyer than the text inked dark
             self.check_soft(b, "meta", "crumb")
+
+            # a white pill in a sticky header over the page's text keeps its
+            # fill, at the top and scrolled (stuck along the top: a bar then)
+            for page in ("/pill.html", "/pill-layer.html"):
+                b.navigate(srv.url(page, "light.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, tone.LIVE))
+                for y in (0, 900):
+                    b.js("window.scrollTo(0, arguments[0]); window.dispatchEvent(new Event('resize'));", y)
+                    self.assertFalse(b.wait_for(dk.MARKED, 2.0, "pill", CANVAS),
+                                     "%s: a sticky header's pill marked at %d" % (page, y))
+                    self.assertIn(self.bg_of(b, "pill"), ("rgb(255, 255, 255)",) if y == 0 else
+                                  ("rgb(255, 255, 255)", "rgba(247, 249, 255, 0.95)"))
+                if page == "/pill-layer.html":
+                    self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "page", CANVAS), "the white layer not glass")
+
+            # a footer strip fading from dark blue into the page's white:
+            # the light-blue line at its see-through foot inked, the white
+            # row on its dark top left alone
+            b.navigate(srv.url("/foot.html", "light.test"))
+            b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+            self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "foot", "data-browserglass-fade"), "the strip not faded")
+            self.assertTrue(b.wait_for(dk.TILED + " === 'dark';", mn.WAIT_TIMEOUT, "copy", INK),
+                            "a light-blue line at the strip's see-through foot not inked: %r" % b.js(dk.TILED, "copy", INK))
+            self.assertIsNone(b.js(dk.TILED, "links", INK), "the white row on the strip's dark top inked")
 
             # the same fade on a dark page into its own colour
             tone.set_scheme(b, True)
@@ -2536,6 +2632,7 @@ class LayersE2E(unittest.TestCase):
                   "/ink.html": ("text/html; charset=utf-8", INK_PAGE.encode("utf-8")),
                   "/inkroot.html": ("text/html; charset=utf-8", INK_ROOT_PAGE.encode("utf-8")),
                   "/banner.html": ("text/html; charset=utf-8", BANNER_PAGE.encode("utf-8")),
+                  "/hero.html": ("text/html; charset=utf-8", HERO_PAGE.encode("utf-8")),
                   "/tall.html": ("text/html; charset=utf-8", TALL_PAGE.encode("utf-8"))}
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
@@ -2601,6 +2698,17 @@ class LayersE2E(unittest.TestCase):
             self.assertTrue(b.wait_for("return getComputedStyle(document.getElementById('consent')).backgroundColor"
                                        " === arguments[0];", mn.WAIT_TIMEOUT, DARK_SURFACE),
                             "the cookie banner not veiled")
+
+            # sections hiding a fixed hero picture under them keep their
+            # colour: cleared, the picture would show, not the glass
+            b.navigate(srv.url("/hero.html", "dark.test"))
+            b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+            self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                       mn.WAIT_TIMEOUT, tone.LIVE))
+            b.js("window.scrollTo(0, 800); window.dispatchEvent(new Event('resize'));")
+            self.assertFalse(b.wait_for(dk.MARKED, 2.0, "cover", CANVAS), "a cover over a fixed picture marked")
+            self.assertEqual(b.js("return getComputedStyle(document.getElementById('cover')).backgroundColor;"),
+                             "rgb(18, 18, 18)")
 
             b.navigate(srv.url("/l.html", "dark.test"))
             b.js(dk.RUN, self.content_js, self.darkreader_js, [])

@@ -1152,11 +1152,6 @@ function queryItems(q, state, all) {
     return commandItems(q.cmds, s);
 }
 
-// Every item for a raw launcher query ([] when it is not ours)
-function itemsFor(text, state, pluginView) {
-    return queryItems(queryFor(text, pluginView), state, pluginView === true);
-}
-
 // ---------------------------------------------------------------------------
 // Actions and toasts
 // ---------------------------------------------------------------------------

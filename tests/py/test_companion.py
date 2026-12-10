@@ -230,13 +230,17 @@ class ExtensionSourcesTest(unittest.TestCase):
         # portal whose sections are hidden until scrolled to: Swisscom)
         # first under a modal dialog (the page under it out of the hit tests)
         self.assertIn('const modal = document.querySelector(":modal") !== null;', measure)
-        self.assertIn("const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone() : null;",
+        self.assertIn("const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone(own = unstyled(document.body)) : null;",
                       measure)
+        # the body's fill is read once (a style flush each) for both
+        self.assertIn("if (lightBody(own)) {", measure)
         paint = js[js.index("function paintTone("):js.index("function measure()")]
-        self.assertIn("const fill = unstyled(document.body);", paint)
+        self.assertIn("function paintTone(fill) {", paint)
+        self.assertNotIn("unstyled(document.body);", paint)
+        self.assertIn("const fill = (own === undefined ? unstyled(document.body) : own) || nativeBody();", paint)
         self.assertIn("alpha(fill) >= SOLID ? isLight(fill) : null", paint)
         board = js[js.index("function boardTone("):js.index("function measure()")]
-        self.assertIn("seen < BOARD_COVER * w * h", board)
+        self.assertIn("if (seen(r, w, h) < BOARD_COVER * w * h", board)
         self.assertIn('getComputedStyle(c).filter !== "none"', board)
         self.assertIn("s && s.clear <= BOARD_CLEAR", board)
         # read again once BOARD_MS old, near mid-grey kept on its side
@@ -416,7 +420,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         # a colour still fading (Dark Reader just off) is no layer's yet
         self.assertIn("if (alpha(color) >= SOLID && (large(el) || column(el, color)) && !fading(el)) {\n"
                       "          for (const row of pile(el).rows)\n"
-                      "            if (row === el || plain(row, color))\n"
+                      "            if (row === el || (plain(row, color) && !hidesPicture(row)))\n"
                       "              layer(row, color);", mark)
         # a column built of rows (Watson's clusters): siblings in its
         # colour, as wide, each starting where the one above ends, judged
@@ -539,7 +543,9 @@ class ExtensionSourcesTest(unittest.TestCase):
             self.assertIn(name, js[js.index("const NOT_FILLS"):js.index("function markFills()")])
         # fills keep their mark while small, and go with the page's layers
         mark = js[js.index("function markCanvas()"):js.index("function markFills()")]
-        self.assertIn("if (!glass || (!large(el) && !tall(el) && !wide(el) && el.getAttribute(CANVAS) !== FILL))", mark)
+        self.assertIn("if (!glass || (!wide(el) && !tall(el) && el.getAttribute(CANVAS) !== FILL))", mark)
+        # large() implies wide(): neither test reads it, wide() first spares tall()'s pile()
+        self.assertIn("if (!(wide(el) || tall(el)) || pinned(el))", mark)
         # every pass that marks the bars marks the fills after them
         for at in [i for i in range(len(js)) if js.startswith("markBars();", i)]:
             self.assertTrue(js[at:].split("\n", 2)[1].strip() == "markFills();", js[at - 80:at + 40])
@@ -728,8 +734,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         # away, do not count against the elements read
         shown = js[js.index("function shownText("):js.index("function contrast(")]
         self.assertIn("i < INK_NODES && shown.length < INK_ELEMENTS", shown)
+        # each bar is read once, by its own walk: the others skip it
+        self.assertIn("if (roots.has(n))\n      return NodeFilter.FILTER_REJECT;", shown)
+        self.assertIn("const walkers = [document.body, ...roots]", shown)
         self.assertLess(shown.index("if (!n.data.trim())"), shown.index("i++;"))
-        self.assertIn("if (near(el) && el.checkVisibility(", shown)
+        self.assertIn("if (box && near(box) && box.checkVisibility(", shown)
         # a mark taken off with the page's transitions held, the style
         # attribute put back after one flush, once the marks are set
         self.assertIn('el.style.setProperty("transition", "none", "important");', mark)
@@ -807,9 +816,12 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ("if (!darkened || !el.hasAttribute(DR_INVERT))",
                      'everywhere("svg[" + DR_INVERT + "]")',
                      "if (r.width * r.height > INVERT_LARGE)",
-                     "if (bg === null || bg > DARK_BG)",
-                     "if (shape.closest(UNPAINTED))",
-                     "[style.fill, style.stroke]",
+                     "if (bg > DARK_BG)",
+                     # over a picture: the light paint the fill attributes write
+                     "own.every((y) => y > DARK_BG)",
+                     "if (!owner || owner.hasAttribute(DR_FILL))",
+                     "if (written(value) !== style.fill)",
+                     "shapePaints(svg).map(luminance).filter((y) => y !== null)",
                      "y > bg && contrast(y, bg) >= INK_RATIO",
                      "ys.length > 0 && read >= UNINVERT_READ * ys.length"):
             self.assertIn(part, mark)
@@ -832,14 +844,15 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("::after { background-color: currentcolor !important; }", layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(GLYPH)", ink)
-        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(near, empty);"))
+        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(empty);"))
         mark = js[js.index("function markGlyphs("):js.index("function sample(")]
         # the :empty elements, read once for the glyphs and the rules
-        self.assertIn('const empty = everywhere(":empty");', ink)
+        self.assertIn('const empty = everywhere(":empty").filter(near);', ink)
         for part in ("for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {",
                      "r.width > GLYPH_BOX || r.height > GLYPH_BOX",
                      "!el.closest(CONTROLS)",
-                     "Math.min(w, h) > THIN || Math.max(w, h) > GLYPH_BOX",
+                     "Math.min(w, h) > THIN && !masked || Math.max(w, h) > GLYPH_BOX",
+                     'const masked = part === "self" && URL_IMAGE.test(style.maskImage);',
                      "contrast(paint, bg) < INK_RATIO && contrast(text, bg) >= INK_RATIO"):
             self.assertIn(part, mark)
 
@@ -856,7 +869,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                       % (bg.ATTR_RULE, bg.RULE_OPACITY), layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(RULE)", ink)
-        self.assertLess(ink.index("markGlyphs(near, empty);"), ink.index("markRules(near, empty);"))
+        self.assertLess(ink.index("markGlyphs(empty);"), ink.index("markRules(empty);"))
         mark = js[js.index("function markRules("):js.index("function sample(")]
         for part in ("if (!darkened) {",
                      "all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH))",
@@ -876,9 +889,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const BRAND = "%s";' % bg.ATTR_BRAND, js)
         self.assertIn('const BRAND_FILL = "%s";' % bg.BRAND_FILL, js)
         self.assertIn('const BRAND_INK = "%s";' % bg.BRAND_INK, js)
-        self.assertIn('const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]"]};', js)
+        self.assertIn('const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]", "[" + BRAND + "~=" + CODE + "] *"]};', js)
         darken = js[js.index("function darken()"):js.index("function markBrands(")]
         self.assertLess(darken.index("markBrands();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
+        # a QR code drawn with elements keeps its colours the same way
+        self.assertLess(darken.index("markCodes();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
         self.assertLess(darken.index("DarkReader.disable();"), darken.index("unmarkBrands();"))
         layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         self.assertIn('[%s~="before"]::before' % bg.ATTR_BRAND, layers)
@@ -963,7 +978,11 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const OVER_CHROMA = 0.4;",
                      "at.elementsFromPoint(r.left + r.width / 2, r.top + y * r.height)",
                      "stack.slice(i + 1).find(",
-                     "chroma(style.backgroundColor) >= OVER_CHROMA"):
+                     "chroma(style.backgroundColor) >= OVER_CHROMA",
+                     # or over a layer it hides (Le Figaro's skeleton)
+                     "saturatedBand(behind, r) || hides(block, behind, r)",
+                     "const HIDE_SHARE = 0.9;",
+                     "return !holds(el, block) && overlap(r, o) >= HIDE_SHARE * o.width * o.height;"):
             self.assertIn(part, blocks)
         # flush with the page (its colour, no shadow nor border, right on
         # the page, no control, link nor label: SBB's section in a centred
@@ -1124,8 +1143,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const TILE = "%s";' % bg.ATTR_TILE, js)
         self.assertTrue(bg.ATTR_TILE.startswith("data-browserglass-"))
         rule = bg._TILE_RULE.format(dark="0, 0, 0")
-        for part in ('[%s]:not([%s="invert"]):not([%s="plain"]):not([%s="back"]):not(#browserglass-a):not(#browserglass-b) {'
-                     % (bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE),
+        for part in ('[%s]:not([%s="invert"]):not([%s="plain"]):not([%s="back"]):not([%s="refill"])'
+                     ':not(#browserglass-a):not(#browserglass-b) {'
+                     % (bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE),
                      # a logo whose white part is lost on the light veil: a dark backing
                      '[%s="back"]:not(#browserglass-a):not(#browserglass-b) {' % bg.ATTR_TILE,
                      "background-color: rgb(0, 0, 0) !important;",
@@ -1157,6 +1177,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                       % (bg.ATTR_TILE, bg.TILE_INVERT),
                       bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         self.assertGreater(bg.TILE_INVERT, 0.5)
+        # a dark word mark Dark Reader lit in part: its shapes in the light ink
+        self.assertIn('[%s="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill] '
+                      '{ fill: rgb(255, 255, 255) !important; }' % bg.ATTR_TILE,
+                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         # on a bar veiled light, white ink follows the labels' dark ink
         # (inverted), and a picture the site whitened loses its filter
         self.assertIn('[%s="plain"]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }'
@@ -1174,24 +1198,36 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const shown = shownInk(raw.inks, filter);",
                      # a colour logo (PyPI's blue and yellow, a white knob on a blue
                      # toggle: the whole drawing read) is not inverted
-                     'return oneHue(raw.tints) ? "invert" : backed(el, raw, lost);',
+                     'return oneHue(raw.tints) ? "invert" : icon ? null : backed(el, raw, lost);',
+                     # an icon is never backed (a 10 px emoji in a badge)
+                     "const ratio = icon ? GLASS_RATIO : INK_RATIO;",
                      "return c.length <= 2 * MONO_EDGE || c[c.length - 1 - MONO_EDGE] - c[MONO_EDGE] < MONO_CHROMA;",
                      "const FILTER_STEPS = /(invert|brightness)\\(([\\d.]+)(%?)\\)/g;"):
             self.assertIn(part, light)
         # its light fill attribute, darkened by Dark Reader, one tone
         refill = js[js.index("function refilled("):js.index("function rawInk(")]
         self.assertIn('const DR_FILL = "data-darkreader-inline-fill";', js)
-        for part in ("!shape.hasAttribute(DR_FILL)",
+        self.assertIn('const DR_FILL_VAR = "--darkreader-inline-fill";', js)
+        for part in ("if (!owner || !owner.hasAttribute(DR_FILL) || y === null || shown === null)",
+                     # a fill inherited from the svg, its var() read there
+                     "const owner = fillOwner(shape, el, style);",
                      "if (bg === null || bg > DARK_BG)",
-                     "y < bg || contrast(y, bg) < INK_RATIO",
-                     "|| contrast(shown, bg) >= INK_RATIO)",
-                     "return own.length > 0 && oneTone(own.sort((a, b) => a - b));"):
+                     # Dark Reader's fill, not the one "refill" paints
+                     "shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));",
+                     "if (own.length === 0 || !oneTone(own.sort((a, b) => a - b)))",
+                     # lit in part: all in the light ink
+                     'return lit < own.length ? "refill" : null;',
+                     'return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO\n'
+                     # dark ink of a logo in a link, kept dark (stripe.com)
+                     '    || el.closest("a[href]") && el.getBoundingClientRect().height <= LOGO_SIDE ? "invert" : null;'):
             self.assertIn(part, refill)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("removeAttribute(TILE)", ink)
         self.assertIn("markTiles(near);", ink)
         mark = js[js.index("function markTiles("):js.index("function sample(")]
         for part in ("i < pictures.length && i < TILE_ELEMENTS",
+                     # far pictures not counted against the budget
+                     '[...everywhere("img, svg, canvas"), ...barIcons()].filter(near);',
                      # nor a picture shown through a mask (a logo wall's
                      # logos painted in the text colour)
                      "if (r.width >= TILE_WIDE * window.innerWidth || masked && PICTURES.has(el.localName))",
@@ -1201,7 +1237,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const light = r.height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement) ? lightInk(el) : null;",
                      "if (light === \"back\" || light !== null && grey(el))\n    return light;",
                      # a light logo Dark Reader darkened on its dark page
-                     'if (darkened && refilled(el))\n    return "invert";',
+                     "const refill = darkened ? refilled(el) : null;\n  if (refill !== null)\n    return refill;",
                      "if (masked)\n    return null;",
                      # a small icon painted as a background picture or
                      # through a mask in an inked bar
@@ -1210,14 +1246,25 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const icon = r.width <= ICON_SIDE && r.height <= ICON_SIDE;",
                      '!icon && (el.getAttribute(TILE) === "blend" || DARKENING.has(getComputedStyle(el).mixBlendMode))',
                      "const parent = el.parentElement || document.documentElement;",
-                     # off Dark Reader's pages, only on the glass
-                     "bg === null || bg > DARK_BG || !blended && !darkened && !onGlass(parent)",
-                     "if (dark.length < TILE_INK * s.inks.length)",
+                     # off Dark Reader's pages and the dark themes the marks
+                     # turned on, only on the glass
+                     "bg === null || bg > DARK_BG || !blended && !darkened && !native && !onGlass(parent)",
+                     # a small logo, its dark ink flat grey, needs less of it
+                     "if (dark.length < (logo ? LOGO_INK : TILE_INK) * s.inks.length)",
                      # dark ink of one tone inverted, else tiled but an
                      # icon's or one of another origin
-                     "if (oneTone(dark) && oneTone(rest) && rest.length <= dark.length)",
+                     "if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)",
+                     # near-black shading told apart in L*, not contrast
+                     "lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE",
                      "contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT",
-                     'return icon || s.far || laidOver(el, r) ? null : "ink";',
+                     'return icon || s.far && !logo || laidOver(el, r) ? null : "ink";',
+                     # an svg logo in a control on the glass or a bar, its
+                     # label not inked (MeteoSwiss's federal word mark)
+                     "const logo = el.getBoundingClientRect().height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement);",
+                     '!logo && !control.querySelector("[" + INK + "=\\"light\\"]")',
+                     # but a small logo of another origin, its dark ink flat grey
+                     "const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark)"
+                     " && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);",
                      # laid over a larger picture: that picture is behind it
                      'const BACKDROPS = "img, video, canvas";',
                      "other !== el && o.width * o.height > r.width * r.height",
@@ -1237,8 +1284,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('if (off === false && e.target.localName === "img")\n    ink();', pixels)
         self.assertIn('document.addEventListener("load", loaded, {capture: true, passive: true});', js)
         for part in ("if (samples.size >= SAMPLES_MAX)",
-                     # drawn SAMPLE_SIDE px long, a small icon larger
-                     "const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);",
+                     # drawn SAMPLE_SIDE px long, a small icon larger, the
+                     # short side no shorter than shown up to SAMPLE_SHORT
+                     # (Wikipedia's thin tagline)
+                     "const k = Math.max(SAMPLE_SIDE / Math.max(r.width, r.height, 1),\n"
+                     "    Math.min(1, SAMPLE_SHORT / Math.max(Math.min(r.width, r.height), 1)));",
                      # another origin: an anonymous copy, read if allowed
                      # (a credentialed one fails on "ACAO: *"); none for
                      # a JPEG on a page not darkened
@@ -1260,7 +1310,12 @@ class ExtensionSourcesTest(unittest.TestCase):
             self.assertIn(part, icons)
         behind = js[js.index("function behind(el, follow = true, worst = false, ink = false)"):js.index("function markInk()")]
         # an image behind the text: no guess
-        self.assertIn("if (picture(style))\n      return underTints(null, tints);", behind)
+        self.assertIn("} else if (picture(style))\n      return underTints(null, tints);", behind)
+        # a page gradient made see-through (FADE): read where the text
+        # sits, over what shows through it (python.org's footer strip)
+        self.assertIn("const fill = p.hasAttribute(FADE) ? fadeAt(style, p, el) : null;", behind)
+        self.assertIn("return underTints(under === null ? null : mixed(y, a, under), tints);", behind)
+        self.assertIn("const t = down ? y : 1 - y;", behind)
         self.assertIn("const glass = glassOver(null);", behind)
         # a translucent root over the glass, mixed in sRGB as the browser does
         self.assertIn("linear(a * encoded(own) + (1 - a) * encoded(g))", behind)
@@ -1303,6 +1358,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ('for (const pseudo of ["::before", "::after"])',
                      '(position === "absolute" || position === "fixed") && covers(r, kid)',
                      "p.childElementCount <= FACE_KIDS", "faces.set(p, value);",
+                     # a child that is all its parent holds is no face
+                     # (Gymshark's word mark filling its span)
+                     "!onlyKid(p)", "return p.childElementCount === 1",
                      "if (MEDIA.has(el.localName))\n    return null;",
                      # a layer at opacity 0 (a hover state) is no face
                      'parseFloat(s.opacity) < CLEAR',
@@ -1492,6 +1550,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("if (fetching) {\n    restyleWaits = true;\n    return;\n  }", restyle)
         self.assertIn("if (!fetching && restyleWaits) {", fetcher)
         self.assertIn("adoptedStyleSheets.wrappedJSObject", restyle)
+        # the steps between the full walks read each known tree's sheets
+        # once, never walking into it (each nested tree met once per ancestor)
+        self.assertIn("else if (host.shadowRoot)\n        adopted(host.shadowRoot, left);\n  }", restyle)
+        self.assertEqual(restyle.count("undarkened("), 3)
         for method in (".filter(", ".find(", ".forEach(", ".map("):
             self.assertNotIn(method, restyle[restyle.index("function undarkened("):])
         self.assertLess(restyle.index("DarkReader.disable();"), restyle.index("DarkReader.enable(theme, DR_FIXES);"))
@@ -1520,12 +1582,28 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('position !== "fixed"', mark)
         self.assertIn("stackAt(", mark)
         self.assertIn("new Set([root, document.body])", mark)
-        # a fixed layer over the page's content (a cookie banner) is not the
-        # page's background, a fixed full-window container is
-        self.assertIn("if (below.some((b) => !holds(b, el)) && pinned(el))\n          break;", mark)
+        # a fixed layer over the page's content (a cookie banner), or a box
+        # in a sticky header (Allbirds' pill), is not the page's background,
+        # a fixed full-window container is
+        self.assertIn("if (below.some((b) => !holds(b, el)) && held(el))\n          break;", mark)
         self.assertIn('for (let e = el; e && e !== root; e = up(e))\n      if (position(e) === "fixed")', mark)
         self.assertIn("positions.set(e, value = getComputedStyle(e).position);", mark)
-        self.assertLess(mark.index("&& pinned(el))\n          break;"), mark.index("layer(row, color);\n          found("))
+        # a fill over a large picture of the site's own under it (Spotify's
+        # fixed hero video) is a cover, not the page's background
+        self.assertIn("if (hidesPicture(el, at))\n          break;", mark)
+        self.assertLess(mark.index("hidesPicture(el, at)"), mark.index("layer(row, color);\n          found("))
+        hides = js[js.index("function hidesPicture("):js.index("function markCanvas()")]
+        self.assertIn("PICTURES.has(b.localName) && !holds(b, el) && large(b) && b.checkVisibility(SHOWN)", hides)
+        # out of the window, a fixed picture is under it once scrolled to
+        self.assertIn("some((b) => shown(b) && fixedIn(b))", hides)
+        secs = js[js.index("function sections("):js.index("function pageBox(")]
+        self.assertIn('|| style.position === "fixed" || style.position === "sticky" || stuckOver(el, layer) || hidesPicture(el, stack))\n      break;', secs)
+        # nor a box of a sticky header laid over the layer (Allbirds' pill)
+        over = js[js.index("function stuckOver("):js.index("function pageBox(")]
+        self.assertIn('if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))\n      return !holds(e, layer);', over)
+        bands = js[js.index("function markBands("):]
+        self.assertIn("&& !hidesPicture(el)) {", bands[:bands.index("mark(el, CANVAS)")])
+        self.assertLess(mark.index("&& held(el))\n          break;"), mark.index("layer(row, color);\n          found("))
         # decided before the tone attribute is painted (no flash of tint)
         upd = js[js.index("function update()"):js.index("function paint()")]
         self.assertLess(upd.index("darken()"), upd.index("paint()"))

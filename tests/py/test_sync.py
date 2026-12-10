@@ -449,7 +449,12 @@ class FilesTest(SyncCase):
         other = self.fh.write(PROFILE + "/.unrelated.abcdefgh.tmp", "x")
         mine = self.fh.write(PROFILE + "/.user.js.original.tmp", "user copy")
         niri_mine = self.fh.write(".config/niri/.config.kdl.20260101.tmp", "user copy")
-        for path in (old, other, mine, niri_mine):
+        # A hard stop while writing to the state's own subfolders.
+        ours = [self.fh.write(STATE + "/" + name, "half") for name in (
+            "render/.browserglass-%s.json.abcd_123.tmp" % ("a" * 64),
+            "pending/.browserglass-0123456789ab.json.abcd_123.tmp",
+            "backup/0123456789ab/.browserglass-meta.json.abcd_123.tmp")]
+        for path in [old, other, mine, niri_mine] + ours:
             os.utime(str(path), (1, 1))
         self.sync()
         self.assertFalse(self.fh.exists(".cache/dms/browserGlass"))
@@ -459,6 +464,8 @@ class FilesTest(SyncCase):
         self.assertTrue(other.exists())
         self.assertTrue(mine.exists())
         self.assertTrue(niri_mine.exists())
+        for path in ours:
+            self.assertFalse(path.exists(), path.name)
 
 
 class StateLockTest(SyncCase):

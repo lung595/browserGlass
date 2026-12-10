@@ -26,7 +26,10 @@ page under a light theme, and a light page Dark Reader darkens:
   - a dropdown placed from an empty 0x0 anchor inside a card, at a high
     z-index, its fill made see-through by a site style (DuckDuckGo's
     translation language list): the veil, never bare glass over the
-    card's text.
+    card's text;
+  - the cookie dialog's dark text in a display: contents element, with
+    no box of its own (Ars Technica's consent dialog): inked light on
+    the dark veil.
 """
 
 import os
@@ -105,6 +108,12 @@ html, body {margin:0; background:rgb(18,20,22); color:rgb(235,235,235)}
 <a href="#">Three</a></div></nav>
 <nav class="nav"><button id="item2">Resources</button><div class="menu" id="menu2"><a href="#">Blog</a>
 <a href="#">Guides</a></div></nav></header><div style="height:300vh">""" + dk.TEXT * 10 + """</div></body></html>"""
+# The cookie dialog's text in a display: contents element, with no box of
+# its own (Ars Technica's consent dialog).
+CONTENTS_PAGE = DARK_PAGE.replace(
+    "<p>We use cookies to improve your experience.</p>",
+    '<div><div id="part" style="display:contents; color:rgb(20,20,20)">We use cookies to improve your experience.'
+    '</div></div>')
 # A menu shown on hover holding an entry whose flyout shows on :hover too
 # (no DOM change), its text dark on the menu's dark veil.
 FLYOUT_PAGE = MENUS_PAGE.replace(
@@ -140,6 +149,20 @@ FRAMES_TO_BAR = ("const item = document.getElementById(arguments[0]), menu = doc
                  "    if (n < 120) requestAnimationFrame(step);"
                  "  });"
                  "}, {once: true});")
+# window.__passes: the hover's float passes (floatsPass, told by the stack
+# of its hit tests) run from the hover of arguments[0] until the late pass
+# is due (FLOAT_LATE_MS, arguments[1])
+FLOAT_PASSES = ("const item = document.getElementById(arguments[0]), hits = document.elementsFromPoint;"
+                "const late = arguments[1]; let start = 0, counted = false; window.__passes = 0;"
+                "document.elementsFromPoint = function (...a) {"
+                "  if (start && !counted && performance.now() - start < late"
+                "      && /\\bfloatsPass@/.test(new Error().stack)) {"
+                "    window.__passes++; counted = true; queueMicrotask(() => { counted = false; });"
+                "  }"
+                "  return hits.apply(this, a);"
+                "};"
+                "item.addEventListener('pointerover', () => { start = performance.now(); }, {once: true});")
+FLOAT_LATE_MS = 500
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
 class FloatsE2E(unittest.TestCase):
@@ -217,7 +240,8 @@ class FloatsE2E(unittest.TestCase):
 
     def test_next_menu(self):
         # the pointer from one menu of the header to the next within
-        # 200 ms: the second menu veiled within 2 frames of the hover
+        # 200 ms: the second menu veiled within 2 frames of the hover, by
+        # one float pass (the one waiting for the gap not run as well)
         routes = {"/m.html": ("text/html; charset=utf-8", MENUS_PAGE.encode("utf-8"))}
         for name, binary in tone.browsers():
             with self.subTest(browser=name), mn.TestServer(routes) as srv, \
@@ -230,10 +254,13 @@ class FloatsE2E(unittest.TestCase):
                 self.move(b, "item1")
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "menu1", BAR), "the first menu not veiled")
                 b.js(FRAMES_TO_BAR, "item2", "menu2", BAR)
+                b.js(FLOAT_PASSES, "item2", FLOAT_LATE_MS)
                 self.move(b, "item2")
                 self.assertTrue(b.wait_for("return window.__frames !== undefined;", mn.WAIT_TIMEOUT),
                                 "the second menu never veiled")
                 self.assertLessEqual(b.js("return window.__frames;"), 2, "the second menu veiled late")
+                time.sleep(1)
+                self.assertEqual(b.js("return window.__passes;"), 1, "float passes for one hover")
 
     def test_nested_flyout(self):
         # the pointer inside a veiled menu onto an entry opening a :hover
@@ -272,6 +299,24 @@ class FloatsE2E(unittest.TestCase):
                 self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "list", VEILS["dark"]),
                                 "the dropdown's veil: %r" % b.js(BG, "list"))
                 self.assertFalse(b.js(dk.MARKED, "card", BAR), "the card veiled")
+
+    def test_contents_text(self):
+        routes = {"/c.html": ("text/html; charset=utf-8", CONTENTS_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/c.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
+                b.js(OPEN, "wrap", "flex")
+                self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "box", VEILS["dark"]),
+                                "the dialog's veil: %r" % b.js(BG, "box"))
+                color = "return getComputedStyle(document.getElementById('part')).color;"
+                self.assertTrue(b.wait_for(color[:-1] + " !== 'rgb(20, 20, 20)';", mn.WAIT_TIMEOUT),
+                                "the dialog's text left dark on the veil: %r" % b.js(color))
+                self.assertGreater(tone.luminance(tone.rgba(b.js(color))), 0.5, b.js(color))
 
     def move(self, b, element_id):
         b.send("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse",

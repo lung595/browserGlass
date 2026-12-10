@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Widgets
+import "../qmlutils.js" as QmlUtils
 
 // One slider setting. DMS's SliderSetting saves on every change of `value`,
 // and each save makes DMS reload the plugin (this page included): dragging the
@@ -26,15 +27,10 @@ Column {
     width: parent ? parent.width : 0
     spacing: Theme.spacingS
 
-    // The nearest ancestor that loads and saves values (the page's column),
-    // as DMS's QmlUtils.findSettings does. Start at the parent: this row has
-    // loadValue and saveValue too.
+    // The nearest ancestor that loads and saves values (the page's column).
+    // Start at the parent: this row has loadValue and saveValue too.
     function findSettings() {
-        for (let item = root.parent; item; item = item.parent) {
-            if (item.saveValue !== undefined && item.loadValue !== undefined)
-                return item;
-        }
-        return null;
+        return QmlUtils.findSettings(root.parent);
     }
 
     function loadValue() {

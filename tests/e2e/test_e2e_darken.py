@@ -57,7 +57,8 @@ the list). Checked:
     black square under 24 px, thin black lines with a red accent 24 px
     square, whatever the share of red, a black one blended with multiply);
     an opaque product photo shot on white (a JPEG, in an absolute box,
-    faded in once loaded) is on a white tile too;
+    faded in once loaded) is on a white tile too, around the photo as
+    shown, also when placed from its box's right and bottom edges;
     left alone: a photo as wide as the page, the same ink from another
     origin (its pixels cannot be read), a light logo, an opaque photo
     filling its frame, a shaded round avatar, a round avatar shot on white,
@@ -72,7 +73,8 @@ the list). Checked:
     inverted; a light theme takes the mark off;
   - glyphs drawn with a background that Dark Reader darkens (a menu
     button's bars: an empty span and its ::before and ::after; bars in a
-    small box) are painted in the text colour, which reads on the glass;
+    small box; an icon painted through a mask) are painted in the text
+    colour, which reads on the glass;
     a wide rule, a separator in a line of text, a thick pill and a bar
     that still reads are not glyphs; thin rules in a neutral colour Dark
     Reader leaves without contrast (the wide rule, a vertical separator
@@ -141,7 +143,11 @@ the list). Checked:
   - a light page's blue header in the flow (test_refilled_logo,
     booking.com): Dark Reader darkens the fill="#fff" of its wide white
     word mark on the dark page; the mark is inverted back to light ink,
-    while a small white icon Dark Reader keeps light is left alone.
+    while a small white icon Dark Reader keeps light is left alone; a dark
+    word mark (Allbirds) whose small path Dark Reader lights and large path
+    keeps dark gets "refill", all of it in the light ink; a white word
+    mark whose paths inherit the svg's fill="var(...)" (The Guardian) is
+    inverted too, and so is a navy word mark in a link (stripe.com).
 """
 
 import json
@@ -174,12 +180,44 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <div id="card">Card</div><iframe id="frame" src="about:blank" width="20" height="20"></iframe></div></body></html>"""
 
 # A light page with its own dark theme, on a "dark" class of <html>; the
-# text colour is animated, as theme switches often are.
+# text colour is animated, as theme switches often are. A QR code drawn
+# for its light page (#qr: black modules on a see-through background) on
+# a box its dark theme turns dark (#qrbox, Shop's "Scan the QR code"),
+# laid top right (the page no taller): its modules turn light. So do
+# those of a copy filling a position: relative wrapper, absolute
+# (#qrfill, next/image's `fill` markup, Gymshark's word mark), laid
+# left of it: the wrapper is no picture under the code.
+QR = "data:image/svg+xml," + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="94" height="94">'
+    '<path d="M0 0h28v28H0zM8 8v12h12V8zM66 0h28v28H66zM74 8v12h12V8zM0 66h28v28H0zM8 74v12h12V74z'
+    'M36 4h8v8h-8zM52 20h8v8h-8zM40 40h16v8H40zM36 60h8v16h-8zM60 52h8v8h-8zM76 44h8v8h-8z'
+    'M68 76h16v8H68zM52 84h8v8h-8z" fill="black" fill-rule="evenodd"/></svg>')
 NATIVE_PAGE = """<!doctype html><html class="app"><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); transition: color 2s}
 html.dark, html.dark body {background:rgb(17,17,17); color:rgb(230,230,230)}
-</style></head><body>""" + TEXT + """</body></html>"""
+#qrbox, .qrbox {position:absolute; top:20px; right:20px; padding:13px; background:rgb(255,255,255)}
+html.dark #qrbox, html.dark .qrbox {background:rgb(18,18,18)}
+#qr {display:block}
+#fillbox {right:150px}
+#fill {display:block; position:relative; width:94px; height:94px}
+#qrfill {position:absolute; inset:0; width:100%; height:100%}
+</style></head><body>""" + TEXT + '<div id="qrbox"><img id="qr" src="' + QR + '" width="94" height="94"></div>' \
+    + '<div id="fillbox" class="qrbox"><span id="fill"><img id="qrfill" src="' + QR + '"></span></div></body></html>'
 CLASSES = "return document.documentElement.className;"
+
+# A light page whose ".dark" tokens turn its text light but its white
+# headline over a picture dark (Gymshark's hero on its video, the tokens
+# made for its cards and menus): a theme only part made, not kept; Dark
+# Reader darkens the page instead.
+PART_DARK_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
+.dark body {color:rgb(230,230,230)}
+#hero {height:300px; background:url("data:image/svg+xml,""" + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="rgb(40,44,48)"/></svg>') \
+    + """") center/cover}
+#hero h2 {margin:0; padding:100px 40px; color:rgb(255,255,255)}
+.dark #hero h2 {color:rgb(13,16,18)}
+</style></head><body><div id="hero"><h2 id="head">New in: the lifting collection</h2></div>""" + TEXT + "</body></html>"
 
 # A light page whose own dark theme turns its text light, so it is kept,
 # then shows dark text of its own (#late, an inline colour the ".dark"
@@ -271,7 +309,9 @@ def svg(width, height, body):
 # page (#hero), one fitted in a square box (#fit: tiled whole);
 # see-through black ink of the page's origin (#ink, from /ink.svg) and of a data: URL (#mark), and navy ink (#navy), of one tone
 # (inverted), a black product cut out of its photo (#puck, see-through,
-# shaded grey: tiled), and the same ink from another origin (#far, its
+# shaded grey: tiled; #vinyl, shaded in near-blacks only, under 1.5:1 of
+# contrast: tiled, not inverted; laid on the right below #signed, the
+# shop no taller), and the same ink from another origin (#far, its
 # source set by the test: its pixels cannot be read); a see-through light
 # logo (#sun), an opaque photo filling its frame (#opaque: an editorial
 # one), a product photo shot on white (#shot: opaque, tiled) and a round
@@ -285,7 +325,13 @@ def svg(width, height, body):
 # white background of its own, which Dark Reader darkens (#signed: PyPI's
 # signature in a README, inverted without its background, or the filter
 # turns that into a light box round the light ink), laid on the right
-# below #screen (the page no taller).
+# below #screen (the page no taller), and a wide, short picture of thin
+# black strokes (#tagline: Wikipedia's tagline, 140 by 11 px, whose
+# strokes drawn 8 px high are too faint to count: inverted), laid on the
+# right below #vinyl, and a grey shield beside white strokes, more white
+# than grey (#burst: DuckDuckGo's shield-burst-dark.svg, drawn for a dark
+# page: left alone, a white tile would hide its strokes), laid on the right
+# beside #vinyl.
 INK_RECT = '<rect x="10" y="10" width="100" height="20" fill="black"/>'
 INK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40">' + INK_RECT + '</svg>'
 PHOTO = svg(120, 80, '<rect width="120" height="80" fill="white"/>'
@@ -318,6 +364,10 @@ PICTURES = (
                           '<stop offset="1" stop-color="rgb(80,80,80)"/></linearGradient></defs>'
                           '<rect x="10" y="10" width="100" height="60" rx="20" fill="url(#g)"/>'),
      'width="120" height="80"'),
+    ("vinyl", svg(120, 80, '<defs><linearGradient id="v"><stop offset="0" stop-color="black"/>'
+                           '<stop offset="1" stop-color="rgb(40,40,40)"/></linearGradient></defs>'
+                           '<rect x="10" y="10" width="100" height="60" rx="20" fill="url(#v)"/>'),
+     'width="120" height="80" style="position:absolute; top:480px; right:20px; margin:0"'),
     ("far", "", 'width="120" height="40"'),
     ("sun", svg(120, 40, INK_RECT.replace("black", "rgb(255,200,0)")), 'width="120" height="40"'),
     ("opaque", svg(120, 80, SCENE), 'width="120" height="80"'),
@@ -338,6 +388,13 @@ PICTURES = (
     ("masked", svg(120, 40, INK_RECT), 'width="120" height="40" style="object-position:9999px 9999px;'
      ' background-color:currentColor; mask-image:url(%s)"' % svg(120, 40, INK_RECT)),
     ("signed", svg(120, 40, INK_RECT), 'class="matted" width="120" height="40"'),
+    ("tagline", svg(140, 11, "".join('<rect x="%d" y="2" width="0.6" height="7" fill="black"/>' % (2 + 4 * i)
+                                     for i in range(34))),
+     'width="140" height="11" style="position:absolute; top:580px; right:20px; margin:0"'),
+    ("burst", svg(80, 80, '<path d="M30 20 A20 20 0 0 0 30 60 Z" fill="rgb(68,68,68)"/>'
+                          + "".join('<rect x="40" y="%d" width="32" height="6" fill="white"/>' % y
+                                    for y in (12, 26, 40, 54, 68))),
+     'width="80" height="80" style="position:absolute; top:480px; right:160px; margin:0"'),
 )
 # A see-through shaded drawing (the ink of #puck) peeking over the edge of
 # a larger opaque picture (#screen, an editorial screenshot): what is
@@ -411,6 +468,10 @@ LOADED = "return [...document.images].every((i) => !i.src || i.complete);"
 # sheet (next.ink's .next-logo path { fill: var(--color-text) }), which
 # Dark Reader lightens: its ink is light already, the invert must go.
 # #plain's dark fills come from its attributes only: the invert stays.
+# Over a dark photo, in a layer laid on it (Stripe's case-study cards):
+# #lit's shapes paint fill="var(--card-logo, #000)", the card's --card-logo
+# white, as the page wrote it: the invert must go; #lit-styled's light ink
+# is the sheet's Dark Reader lightened: the invert stays.
 LOGO_PATHS = ('<path d="M2 2h40v24H2z" fill="#242424"/><path d="M50 2h40v24H50z" fill="#242424"/>'
               '<path class="accent" d="M96 2h16v24H96z" fill="#4F62FF"/>')
 LOGO = '<svg id="%s" class="%s" width="115" height="29" viewBox="0 0 115 29" fill="none" xmlns="http://www.w3.org/2000/svg">' + LOGO_PATHS + '</svg>'
@@ -421,21 +482,45 @@ header {position:fixed; top:0; left:0; right:0; height:60px; background:rgb(255,
 .styled-logo path {fill: var(--color-text)}
 .styled-logo .accent {fill: rgb(79, 98, 255)}
 main {padding-top:80px}
+.cards {display:flex; gap:16px}
+.card {position:relative; width:300px; height:160px; --card-logo:#fff}
+.card img {display:block; width:100%; height:100%}
+.card div {position:absolute; left:16px; bottom:16px}
 </style></head><body><header>""" + LOGO % ("styled", "styled-logo") + LOGO % ("plain", "plain-logo") + \
-    "</header><main>" + TEXT * 4 + "</main></body></html>"
+    "</header><main><div class=\"cards\">" + "".join(
+        '<div class="card"><img alt="" src="%s"><div>%s</div></div>' % (
+            svg(300, 160, '<rect width="300" height="160" fill="rgb(30,40,50)"/>'), logo)
+        for logo in (LOGO.replace("%s", "lit", 1).replace("%s", "card-logo", 1).replace(
+            LOGO_PATHS, LOGO_PATHS.replace('fill="#242424"', 'fill="var(--card-logo, #000)"').replace(
+                'fill="#4F62FF"', 'fill="var(--card-logo, #000)"')),
+                     LOGO % ("lit-styled", "styled-logo"))) + \
+    "</div>" + TEXT * 4 + "</main></body></html>"
 FILTER = "return getComputedStyle(document.getElementById(arguments[0])).filter;"
 # A light page's blue header in the flow (booking.com): a white word mark
 # whose paths, wider than a small icon, paint fill="#fff", which Dark
 # Reader reads as a background colour and darkens; left alone: a small
-# white icon painting fill="#fff" (Dark Reader keeps it light).
+# white icon painting fill="#fff" (Dark Reader keeps it light). A dark word
+# mark (Allbirds' fill="#212121") of a small path, which Dark Reader lights
+# as text, and a large one, which it keeps dark as a background (#duo).
+# A white word mark whose paths inherit the <svg>'s
+# fill="var(--nav-text)" (The Guardian's masthead, #inherit). A navy word
+# mark in a link on the white page (stripe.com's fill="#061b31"), which
+# Dark Reader keeps dark as a background (#navy), laid apart below the header.
 REFILLED_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 header {background:rgb(0,53,128); color:rgb(255,255,255); height:64px; display:flex; align-items:center; gap:16px}
 header a {color:inherit}
+header {--nav-text:#FFFFFF}
 </style></head><body><header><a href="/"><svg id="mark" width="144" height="24" fill="none" viewBox="0 0 144 24">
 <path d="M0 4 H60 V20 H0 Z" fill="#fff"/><path d="M70 4 H144 V20 H70 Z" fill="#fff"/></svg></a>
+<svg id="duo" width="74" height="24" fill="none" viewBox="0 0 74 24"><path d="M0 0 H3 V3 H0 Z" fill="#212121"/>
+<path d="M4 4 H74 V20 H4 Z" fill="#212121"/></svg>
+<svg id="inherit" width="144" height="24" fill="var(--nav-text)" viewBox="0 0 144 24"><path d="M0 4 H60 V20 H0 Z"/>
+<path d="M70 4 H144 V20 H70 Z"/></svg>
 <a href="#">List your property</a><a href="#" aria-label="Help"><svg id="help" width="24" height="24"
  viewBox="0 0 24 24"><path d="M4 4 H20 V20 H4 Z" fill="#fff"/></svg></a></header>
+<a href="/" style="position:absolute; top:80px; right:16px"><svg id="navy" width="144" height="24" fill="none"
+ viewBox="0 0 144 24"><path d="M0 4 H60 V20 H0 Z" fill="#061b31"/><path d="M70 4 H144 V20 H70 Z" fill="#061b31"/></svg></a>
 <main>""" + TEXT * 4 + "</main></body></html>"
 
 
@@ -443,7 +528,9 @@ header a {color:inherit}
 # darkens, painted in the page's navy text colour, as boursorama.com draws
 # its menu button: an empty <span> 26x3 and its ::before and ::after, in a
 # <button> (#burger); three empty <i> bars in a small <div> (#bars, no
-# control). Dark Reader darkens them as backgrounds. Left alone: a thin rule
+# control); a 20 px icon in a link painting its colour, from a custom
+# property, through a url() mask (#masked, Wikipedia's bookmark icon).
+# Dark Reader darkens them as backgrounds. Left alone: a thin rule
 # of the page in its light grey (#rule, wide), a short separator in a
 # line of text (#sep, outside any control), a coloured pill in a link
 # (#pill, thicker), and a bar in a light accent colour that still reads
@@ -469,10 +556,12 @@ button {color:inherit; background:none; border:0; padding:0; width:40px; height:
 #pill {display:inline-block; width:20px; height:8px; border-radius:4px; background-color:rgb(26,46,69)}
 #accent {display:inline-block; width:20px; height:3px; background-color:rgb(255,200,0)}
 #divider {display:inline-block; width:1px; height:70px; background-color:rgb(209,213,219)}
+#masked {display:inline-block; width:20px; height:20px; --icon:rgb(26,46,69); background-color:var(--icon);
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1 3h18v2H1zm0 6h18v2H1zm0 6h18v2H1z'/%3E%3C/svg%3E")}
 </style></head><body><div id="wrap"><header>
 <button type="button"><span class="box"><span id="burger"></span></span></button>
 <div id="bars"><i id="bar1"></i><i></i><i></i></div>
-<a href="#"><span id="pill"></span></a><a href="#"><span id="accent"></span></a>
+<a href="#"><span id="pill"></span></a><a href="#"><span id="accent"></span></a><a href="#"><span id="masked"></span></a>
 <div id="divider"></div><span>The federal council</span>
 </header><div id="rule"></div><p>Markets<span id="sep"></span>News</p>""" + TEXT + """</div></body></html>"""
 GLYPH = bg.ATTR_GLYPH
@@ -501,7 +590,9 @@ TILED_IS = "return document.getElementById(arguments[0]).getAttribute(arguments[
 # image cut down to its frame (overflow hidden), whose own box runs over
 # the card. Kept opaque too: a white form card pulled up half over a red
 # band before it (#overband on #redband, SBB's journey form on its hero
-# band), which a veil would turn dark red.
+# band), which a veil would turn dark red, and a card over a layer it
+# hides (#skelcard over #skeleton, Le Figaro's radio card over its loading
+# skeleton, whose light shine a veil would show).
 # the hero's photo (/hero.svg), dark: Dark Reader hides a large light
 # background picture
 HERO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">'
@@ -533,7 +624,11 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #herocard {background:rgb(255,255,255); padding:16px; width:300px}
 #redband {background:rgb(235,0,0); height:80px}
 #overband {background:rgb(255,255,255); margin:-50px 20px 0; width:400px; padding:16px; color:rgb(110,110,110)}
+#skeleton, #skelcard {position:absolute; left:980px; top:140px; width:240px; height:100px}
+#skeleton {background:rgb(242,242,242)}
+#skelcard {background:rgb(255,255,255); box-shadow:0 2px 6px rgba(0,0,0,.3)}
 </style></head><body><div id="wrap">""" + MEGA_MENU + """<div id="meta"><a href="#">Private</a><a href="#">Business</a></div>
+<div id="skeleton"></div><div id="skelcard"><p>Le Figaro Radio</p></div>
 <div id="redband"></div><div id="overband"><p>From</p><p>To</p></div>
 <div class="cards"><div class="card" id="news"><div class="card__content" id="body"><h3 id="title">Council news</h3>
 <p>""" + "A short report on the latest decision of the council. " * 3 + """</p>
@@ -593,12 +688,35 @@ return document.elementsFromPoint(b.left + b.width / 2, (b.top + a.bottom) / 2)
 # .lt-button--text), which Dark Reader fills with its own colour:
 # see-through again. Left alone: a pale button (#pale, low chroma), a
 # light grey one and a light blue one under a dark label (#grey, GitHub's
-# secondary button; #tint), a banner link wider than a button (#banner), a
+# secondary button; #tint), a white button whose inline ::before paints a
+# small red badge (#badge: an inline pseudo-element reads its size as
+# "auto", no fill of the button), a banner link wider than a button (#banner), a
 # coloured link with no label (#dot), a button whose label does not read
 # on it (#faint), a see-through tab the page fills once darkened (#tab).
 # A crimson button easing its colours (#ease, letemps.ch's subscribe
 # button) that a ".dark" token scope turns coral under a dark label, while
 # the page's own dark theme is tried and taken back: its own colours kept.
+# A QR code drawn with divs on a white box (#qrdiv) and one drawn as an
+# <svg> of rects (#qrsvg), laid at the top right over the text, which
+# Dark Reader turns near-black on black and light on dark: kept black on
+# white.
+def qr_dark(x, y):
+    """Whether module (x, y) of a 21 by 21 code is dark: three finder
+    patterns, a timing row and column, a scatter of data."""
+    for fx, fy in ((0, 0), (14, 0), (0, 14)):
+        if 0 <= x - fx < 7 and 0 <= y - fy < 7:
+            return max(abs(x - fx - 3), abs(y - fy - 3)) != 2
+    return (x == 6 or y == 6) and (x + y) % 2 == 0 or x > 7 and y > 7 and (x * 7 + y * 3) % 5 == 0
+
+
+QR_DIV = ('<div id="qrdiv" style="position:absolute; top:70px; right:130px; background:#fff; padding:8px;'
+          ' display:grid; grid-template-columns:repeat(21, 4px)">'
+          + "".join('<div style="height:4px; background:%s"></div>' % ("#000" if qr_dark(x, y) else "#fff")
+                    for y in range(21) for x in range(21)) + "</div>")
+QR_SVG = ('<svg id="qrsvg" width="100" height="100" viewBox="-2 -2 25 25" style="position:absolute; top:70px; right:10px">'
+          '<rect x="-2" y="-2" width="25" height="25" fill="#fff"/>'
+          + "".join('<rect x="%d" y="%d" width="1" height="1" fill="#000"/>' % (x, y)
+                    for y in range(21) for x in range(21) if qr_dark(x, y)) + "</svg>")
 BRAND_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 :root {--gelb: #FFCC00}
@@ -616,6 +734,8 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #teal {background:rgb(126,201,197); color:rgb(20,20,20); padding:10px 20px}
 #grey {background:rgb(246,248,250); color:rgb(36,41,47); border:1px solid rgb(208,215,222); padding:10px 20px}
 #tint {background:rgb(219,234,254); color:rgb(30,58,138); border:0; padding:10px 20px}
+#badge {background:rgb(255,255,255); color:rgb(0,0,0); border:0; padding:10px 20px}
+#badge::before {content:"•"; background:rgb(238,0,0)}
 #top {position:fixed; top:0; left:0; right:0; height:60px; background:rgb(255,255,255)}
 #black {background:rgb(26,26,26); color:rgb(255,255,255); padding:10px 20px}
 .lt-button {background-color:var(--c-button-background); color:rgb(20,20,20); border:0; padding:10px}
@@ -635,9 +755,15 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <button id="violet" type="button">Get Proton for free</button>
 <input id="send" type="submit" value="Send"></p>
 <p><button id="pale" type="button">Pale</button> <a id="dot" href="#"></a>
-<button id="faint" type="button">Faint</button></p>
-<a id="banner" href="#">A large banner in a brand colour</a></div></body></html>"""
+<button id="faint" type="button">Faint</button> <button id="badge" type="button">Subscribe</button></p>
+<a id="banner" href="#">A large banner in a brand colour</a>""" + QR_DIV + QR_SVG + """</div></body></html>"""
 BRAND = bg.ATTR_BRAND
+# The colours of a white and a black module of a QR code, and of its box.
+QR_COLORS = """const box = document.getElementById(arguments[0]);
+const paint = (el) => box.localName === 'svg' ? getComputedStyle(el).fill : getComputedStyle(el).backgroundColor;
+const cells = [...box.querySelectorAll(box.localName === 'svg' ? 'rect' : 'div')];
+return [paint(box.localName === 'svg' ? cells[0] : box), paint(cells.find((el) => /255/.test(paint(el)))),
+        paint(cells.find((el) => paint(el) === 'rgb(0, 0, 0)')), getComputedStyle(box).filter];"""
 
 # Controls Dark Reader leaves without contrast to what holds them. A
 # tracking field (Swiss Post's): a floating label laid over its input,
@@ -989,6 +1115,22 @@ class DarkenE2E(unittest.TestCase):
                 self.check_blocks(binary)
                 self.check_brands(binary)
                 self.check_panel(binary)
+
+    def test_part_dark(self):
+        # its own dark theme darkens the headline over its picture: not
+        # kept, Dark Reader instead, the headline light
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/h.html": ("text/html; charset=utf-8", PART_DARK_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/h.html", "light.test"))
+                    self.run_content(b)
+                    self.assertTrue(b.wait_for(DARKENED), "not darkened")
+                    self.assertNotIn("dark", b.js(CLASSES).split(), "a part-made dark theme kept")
+                    head = b.js("return getComputedStyle(document.getElementById('head')).color;")
+                    self.assertGreater(tone.luminance(tone.rgba(head)), 0.179, head)
 
     def test_hidden_load(self):
         # a tab loaded in the background: no layer judged against Dark
@@ -1365,9 +1507,11 @@ class DarkenE2E(unittest.TestCase):
             inner, outer = b.chrome_js(CORNERS, *box, bg.TILE_PAD)
             self.assertGreaterEqual(inner, 250, "a seam at the photo's corners")
             self.assertLess(outer, 128, "the tile's outer corner not rounded")
-            # see-through shaded dark ink on a white tile
-            self.assertTrue(b.wait_for(TILED + " === 'ink';", mn.WAIT_TIMEOUT, "puck", TILE),
-                            "puck: dark ink not tiled: %r" % b.js(TILED, "puck", TILE))
+            # see-through shaded dark ink on a white tile, near-black
+            # shading too (a photo cut out on black: never inverted)
+            for name in ("puck", "vinyl"):
+                self.assertTrue(b.wait_for(TILED + " === 'ink';", mn.WAIT_TIMEOUT, name, TILE),
+                                "%s: dark ink not tiled: %r" % (name, b.js(TILED, name, TILE)))
             # an opaque product photo shot on white, in an absolute box,
             # faded in: on a white tile, as it is (no filter, no blending)
             self.assertTrue(b.wait_for(TILED + " === 'photo';", mn.WAIT_TIMEOUT, "shot", TILE),
@@ -1389,6 +1533,16 @@ class DarkenE2E(unittest.TestCase):
             self.assertLess(b.chrome_js(BRIGHTEST, *band), 128, "the tile over the empty band")
             photo = [box[0] + 2, box[1] + 22, 10, 6]
             self.assertGreaterEqual(b.chrome_js(BRIGHTEST, *photo), 250, "the photo's white not shown")
+            # placed by offsets from the right and bottom edges (computed
+            # as calc(100% - 10px)): 30 px above it, 10 px below
+            b.js("document.head.insertAdjacentHTML('beforeend', '<style>#shot {object-position:right 0px bottom 10px}</style>');"
+                 "document.getElementById('shot').dispatchEvent(new Event('load'));")
+            self.assertTrue(b.wait_for("const s = document.getElementById('shot').style;"
+                                       "return s.getPropertyValue(arguments[0]) === '30px';",
+                                       mn.WAIT_TIMEOUT, bg.TILE_SIDES[0]), "offset photo's sides not set")
+            self.assertEqual(b.js("const s = document.getElementById('shot').style;"
+                                  "return arguments[0].map((name) => s.getPropertyValue(name));",
+                                  list(bg.TILE_SIDES)), ["30px", "0px", "10px", "0px"])
             # a multiplied photo fitted in its box: tiled whole (the white
             # card it was blended into)
             self.assertTrue(b.wait_for(TILED + " === 'blend';", mn.WAIT_TIMEOUT, "fit", TILE), "fit not tiled")
@@ -1397,8 +1551,9 @@ class DarkenE2E(unittest.TestCase):
                                   list(bg.TILE_SIDES)), ["", "", "", ""])
             # see-through dark ink of one tone, of the page's origin or a
             # data: URL, black or navy, and icons, a red accent beside
-            # their lines or not: inverted to light ink, no tile around it
-            for name in ("ink", "mark", "navy", "icon", "line1", "line2", "line3", "blendicon", "signed"):
+            # their lines or not, and thin strokes in a wide, short
+            # picture: inverted to light ink, no tile around it
+            for name in ("ink", "mark", "navy", "icon", "line1", "line2", "line3", "blendicon", "signed", "tagline"):
                 self.assertTrue(b.wait_for(TILED + " === 'invert';", mn.WAIT_TIMEOUT, name, TILE),
                                 name + ": monochrome ink not inverted: %r" % b.js(TILED, name, TILE))
                 look = b.js("const s = getComputedStyle(document.getElementById(arguments[0]));"
@@ -1406,9 +1561,10 @@ class DarkenE2E(unittest.TestCase):
                 self.assertEqual(look, ["invert(%s) hue-rotate(180deg)" % bg.TILE_INVERT, "rgba(0, 0, 0, 0)", "none"], name)
             # left as they are: a full-bleed photo, a picture of another
             # origin (unreadable), a light logo, an opaque photo filling
-            # its frame, a shaded avatar, a round one shot on white
+            # its frame, a shaded avatar, a round one shot on white, grey
+            # ink beside more white ink (lost on a white tile)
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
-            for name in ("hero", "far", "sun", "opaque", "avatar", "round"):
+            for name in ("hero", "far", "sun", "opaque", "avatar", "round", "burst"):
                 self.assertFalse(b.js(MARKED, name, TILE), name + " tiled")
             # a logo painted through its mask in the text colour Dark
             # Reader lightens (its own pixels pushed out of its box): its
@@ -1425,7 +1581,9 @@ class DarkenE2E(unittest.TestCase):
             b.js("document.getElementById('late').src = arguments[0];", PHOTO)
             self.assertTrue(b.wait_for(TILED + " === 'blend';", 3.0, "late", TILE),
                             "multiplied photo loaded late not tiled")
-            # a light theme: the page's own white, no tile left
+            # a light theme: the page's own white, no tile left (#burst,
+            # drawn for a dark page, gone: a site serves its light one)
+            b.js("document.getElementById('burst').remove();")
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"
                                        " && !document.querySelector('[' + arguments[0] + ']');",
@@ -1456,6 +1614,16 @@ class DarkenE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             self.assertFalse(b.js(MARKED, "plain", UNINVERT), "a dark logo left dark")
             self.assertIn("invert(1)", b.js(FILTER, "plain"))
+            # over a photo: the white the page wrote shown as it is; the
+            # light of a sheet Dark Reader lightened still inverted
+            for name in ("lit", "lit-styled"):
+                self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, name, "data-darkreader-inline-invert"),
+                                name + " not inverted by Dark Reader")
+            self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "lit", UNINVERT),
+                            "a white logo over a photo inverted to dark")
+            self.assertEqual(b.js(FILTER, "lit"), "none")
+            self.assertFalse(b.js(MARKED, "lit-styled", UNINVERT), "a sheet-lit logo over a photo uninverted")
+            self.assertIn("invert(1)", b.js(FILTER, "lit-styled"))
             # a light theme: Dark Reader and the mark gone
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"
@@ -1485,9 +1653,24 @@ class DarkenE2E(unittest.TestCase):
             self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "mark", TILE, "invert"),
                             "white word mark Dark Reader darkened left dark: %r" % b.js(TILED, "mark", TILE))
             self.assertEqual(b.js(FILTER, "mark"), "invert(%s) hue-rotate(180deg)" % bg.TILE_INVERT)
+            # the same mark, its paths inheriting the svg's var() fill
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "inherit", TILE, "invert"),
+                            "white word mark of an inherited var() fill left dark: %r"
+                            % b.js(TILED, "inherit", TILE))
             # the small icon Dark Reader keeps light stays as it is
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             self.assertFalse(b.js(MARKED, "help", TILE), "a light icon inverted")
+            # a dark word mark Dark Reader lit in part: all of it in the
+            # light ink, not inverted (its lit dot would turn dark)
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "duo", TILE, "refill"),
+                            "dark word mark lit in part left so: %r" % b.js(TILED, "duo", TILE))
+            fills = b.js("return [...document.querySelectorAll('#duo path')].map((p) => getComputedStyle(p).fill);")
+            self.assertEqual(len(set(fills)), 1, fills)
+            self.assertGreater(tone.luminance(tone.rgba(fills[0])), 0.5, fills)
+            self.assertEqual(b.js(FILTER, "duo"), "none")
+            # a navy word mark in a link Dark Reader keeps dark: inverted
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "navy", TILE, "invert"),
+                            "dark word mark Dark Reader kept dark left so: %r" % b.js(TILED, "navy", TILE))
 
     def check_glyphs(self, binary):
         routes = {"/g.html": ("text/html; charset=utf-8", GLYPH_PAGE.encode("utf-8"))}
@@ -1506,7 +1689,10 @@ class DarkenE2E(unittest.TestCase):
                                        " === 'self before after';", mn.WAIT_TIMEOUT, GLYPH),
                             "menu bars not marked: %r" % b.js(TILED, "burger", GLYPH))
             self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "bar1", GLYPH), "bars in a box not marked")
-            for name, part in (("burger", None), ("burger", "::before"), ("burger", "::after"), ("bar1", None)):
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "masked", GLYPH, "self"),
+                            "mask icon not marked: %r" % b.js(TILED, "masked", GLYPH))
+            for name, part in (("burger", None), ("burger", "::before"), ("burger", "::after"), ("bar1", None),
+                               ("masked", None)):
                 paint = b.js(PART_BG, name, part)
                 self.assertEqual(paint, b.js(PART_COLOR, name, part), (name, part))
                 self.assertGreaterEqual(tone.contrast(paint, glass), 2, (name, part, paint, glass))
@@ -1524,7 +1710,7 @@ class DarkenE2E(unittest.TestCase):
                 self.assertEqual(paint[:3], (255, 255, 255), name)
                 shown = tuple(paint[3] * c + (1 - paint[3]) * g for c, g in zip(paint[:3], tone.rgba(glass)[:3]))
                 self.assertGreaterEqual(tone.contrast("rgb%r" % (shown,), glass), 1.5, (name, shown, glass))
-            for name in ("pill", "accent", "bar1", "burger"):
+            for name in ("pill", "accent", "bar1", "burger", "masked"):
                 self.assertFalse(b.js(MARKED, name, RULE), name + " marked as a rule")
             # a light theme: the page's own rules
             tone.set_scheme(b, False)
@@ -1557,9 +1743,9 @@ class DarkenE2E(unittest.TestCase):
             # cleared with the veil, not an opaque dark band on it
             self.assertEqual(b.js(TILED, "banded", BLOCK), "veil before")
             self.assertEqual(b.js(PART_BG, "banded", "::before"), "rgba(0, 0, 0, 0)")
-            # a card over a picture or a saturated band keeps Dark Reader's
-            # opaque fill
-            for name in ("caption", "herocard", "overband"):
+            # a card over a picture, a saturated band or a layer it hides
+            # keeps Dark Reader's opaque fill
+            for name in ("caption", "herocard", "overband", "skelcard"):
                 self.assertEqual(b.js(TILED, name, BLOCK), "solid", name)
                 self.assertEqual(tone.rgba(self.bg_of(b, name))[3], 1.0, name)
             # not a card under a picture whose overflow its frame cuts off
@@ -1628,9 +1814,14 @@ class DarkenE2E(unittest.TestCase):
             # left alone: a pale button, light grey and light blue ones, a
             # banner, a link with no label, a label that does not read on
             # its fill
-            for name in ("pale", "grey", "tint", "banner", "dot", "faint"):
+            for name in ("pale", "grey", "tint", "banner", "dot", "faint", "badge"):
                 self.assertFalse(b.js(MARKED, name, BRAND), name + " kept as a brand button")
             self.assertNotEqual(b.js(PART_BG, "pale", None), "rgb(232, 240, 254)")
+            # QR codes drawn with divs and as an <svg>: black on white, as drawn
+            for name in ("qrdiv", "qrsvg"):
+                self.assertEqual(b.js(TILED, name, BRAND), "self code", name)
+                self.assertEqual(b.js(QR_COLORS, name),
+                                 ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(0, 0, 0)", "none"], name)
             # a light theme: the page's own colours, no mark or inline style left
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"
@@ -1654,11 +1845,18 @@ class DarkenE2E(unittest.TestCase):
             self.assertIn("app", b.js(CLASSES).split())
             text = tone.colors(b)[0]
             self.assertGreater(tone.luminance(tone.rgba(text)), 0.179, text)
+            # the QR code drawn for the light page, on its box now dark:
+            # its black modules turn light, the whole code inverted
+            for name in ("qr", "qrfill"):
+                self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, name, TILE, "invert"),
+                                "QR code left black on its dark box: %s" % b.js(TILED, name, TILE))
             # a light theme takes it back, the page's own class kept
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return document.documentElement.className === 'app'"
                                        " && document.documentElement.getAttribute('data-theme') === null;"),
                             "own dark theme not taken back")
+            self.assertTrue(b.wait_for("return !" + MARKED[7:], mn.WAIT_TIMEOUT, "qr", TILE),
+                            "QR code still inverted on its white box")
             # dark again: tried again
             tone.set_scheme(b, True)
             self.assertTrue(b.wait_for("return document.documentElement.classList.contains('dark');"),

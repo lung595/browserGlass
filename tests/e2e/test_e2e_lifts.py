@@ -9,8 +9,11 @@ Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme, a light page under a light
 theme, and a light page Dark Reader darkens:
   - a header in the flow holding a fixed header at a z-index of 25 and its
-    mega menu (Figma) stays over a hero at 10 after it once veiled, with
-    no blur;
+    mega menu (Figma): the fixed header gets the veil, not its wrapper (it
+    keeps it once the page scrolls the wrapper away), and its menu stays
+    over a hero at 10 after it once veiled, with no blur;
+  - a header in the flow holding its rows in a fixed div (Le Figaro): the
+    fixed div gets the veil, not the header, and keeps it once scrolled;
   - a static header holding an absolute nav placed by the page, 100% of the
     window wide (Apple), keeps that nav's width;
   - a mega menu shown a while after the pointer came, with no other event,
@@ -57,6 +60,20 @@ html, body {margin:0; background:%(page)s; color:%(text)s}
 <div id="hwrap"><header id="fhead"><nav><a href="#">Products</a> <a href="#">Resources</a></nav>
 <div id="mega" role="menu"><a href="#">Webinars</a> <a href="#">Help center</a></div></header></div>
 <div id="hero"><h1>Hero</h1></div>
+<div id="long">%(lorem)s</div>
+</body></html>""" % {"page": page, "text": text, "lorem": dk.TEXT * 10}
+
+
+def held_page(page, text):
+    return """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:%(page)s; color:%(text)s}
+#owrap {position:relative; height:120px}
+#orows {position:fixed; top:0; left:0; right:0; height:120px}
+#orows nav {height:40px; display:flex; gap:24px; align-items:center}
+#long {height:300vh}
+</style></head><body>
+<header id="owrap"><div id="orows"><nav><a href="#">Menu</a> <a href="#">Rechercher</a></nav>
+<nav><a href="#">Politique</a> <a href="#">Sport</a> <a href="#">Culture</a></nav></div></header>
 <div id="long">%(lorem)s</div>
 </body></html>""" % {"page": page, "text": text, "lorem": dk.TEXT * 10}
 
@@ -187,10 +204,29 @@ class LiftsE2E(unittest.TestCase):
         self.run_cases(lifts_page, self.check_lifted)
 
     def check_lifted(self, b, veil):
-        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hwrap", BAR), "the header not veiled")
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "hwrap", veil), "the header: %r" % b.js(BG, "hwrap"))
+        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "fhead", BAR), "the header not veiled")
+        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "fhead", veil), "the header: %r" % b.js(BG, "fhead"))
+        self.assertFalse(b.js(dk.MARKED, "hwrap", BAR), "the wrapper in the flow veiled")
         self.assertEqual(b.js(TOP_AT, 100, 200), "mega", "the header's menu under the hero")
-        self.assertNotIn("blur(", b.js(BEFORE, "hwrap", "backdropFilter"))
+        self.assertNotIn("blur(", b.js(BEFORE, "fhead", "backdropFilter"))
+        # scrolled, the wrapper gone off the top: the fixed header keeps its veil
+        b.js("window.scrollTo(0, 1500);")
+        time.sleep(SETTLED_S)
+        self.assertTrue(b.js(dk.MARKED, "fhead", BAR), "the scrolled header lost its veil")
+        self.assertEqual(b.js(BG, "fhead"), veil, "the scrolled header")
+
+    def test_held_head(self):
+        self.run_cases(held_page, self.check_held)
+
+    def check_held(self, b, veil):
+        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "orows", BAR), "the fixed rows not veiled")
+        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "orows", veil), "the rows: %r" % b.js(BG, "orows"))
+        self.assertFalse(b.js(dk.MARKED, "owrap", BAR), "the header in the flow veiled")
+        # scrolled, the header gone off the top: the fixed rows keep the veil
+        b.js("window.scrollTo(0, 1500);")
+        time.sleep(SETTLED_S)
+        self.assertTrue(b.js(dk.MARKED, "orows", BAR), "the scrolled rows lost their veil")
+        self.assertFalse(b.js(dk.MARKED, "owrap", BAR), "the scrolled header in the flow veiled")
 
     def test_flat_head(self):
         self.run_cases(flat_page, self.check_flat)

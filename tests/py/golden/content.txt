@@ -1804,7 +1804,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -1821,6 +1821,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -1943,7 +1944,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -1960,6 +1961,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2063,7 +2065,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2080,6 +2082,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2213,7 +2216,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2230,6 +2233,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2344,7 +2348,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2361,6 +2365,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2494,7 +2499,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2511,6 +2516,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2630,7 +2636,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2647,6 +2653,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2764,7 +2771,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2781,6 +2788,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -2879,7 +2887,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -2896,6 +2904,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3024,7 +3033,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3041,6 +3050,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3150,7 +3160,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3167,6 +3177,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3295,7 +3306,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3312,6 +3323,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3441,7 +3453,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3458,6 +3470,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3581,7 +3594,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3598,6 +3611,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3702,7 +3716,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3719,6 +3733,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3853,7 +3868,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -3870,6 +3885,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -3985,7 +4001,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4002,6 +4018,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4136,7 +4153,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4153,6 +4170,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4273,7 +4291,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4290,6 +4308,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4408,7 +4427,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4425,6 +4444,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4524,7 +4544,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4541,6 +4561,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4670,7 +4691,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4687,6 +4708,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4797,7 +4819,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4814,6 +4836,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
@@ -4943,7 +4966,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-fade-pseudo~="before"]:where(&,& *)::before { background-image: var(--browserglass-fade-before) !important; }
   [data-browserglass-fade-pseudo~="after"]:where(&,& *)::after { background-image: var(--browserglass-fade-after) !important; }
   [data-browserglass-filled~="before"]:where(&,& *)::before, [data-browserglass-filled~="after"]:where(&,& *)::after { background-color: transparent !important; box-shadow: none !important; }
-  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+  [data-browserglass-tile]:not([data-browserglass-tile="invert"]):not([data-browserglass-tile="plain"]):not([data-browserglass-tile="back"]):not([data-browserglass-tile="refill"]):not(#browserglass-a):not(#browserglass-b):where(&,& *) {
     filter: none !important; mix-blend-mode: normal !important;
     background-color: rgb(255, 255, 255) !important;
     border-radius: 0 !important;
@@ -4960,6 +4983,7 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
   [data-browserglass-tile="invert"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: invert(0.9) hue-rotate(180deg) !important; mix-blend-mode: normal !important; background-color: transparent !important; }
   [data-browserglass-uninvert]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
   [data-browserglass-tile="plain"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { filter: none !important; }
+  [data-browserglass-tile="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]:where(&,& *) { fill: rgb(247, 249, 255) !important; }
   [data-browserglass-glyph~="self"]:not(#browserglass-a):not(#browserglass-b):where(&,& *), [data-browserglass-glyph~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-glyph~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background-color: currentcolor !important; }
   [data-browserglass-rule]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: rgba(255, 255, 255, 0.25) !important; }
   [data-browserglass-block~="veil"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background-color: var(--browserglass-block) !important; }
