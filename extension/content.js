@@ -1833,6 +1833,36 @@ function tinted(root) {
     && alpha(getComputedStyle(root).backgroundColor) < SOLID;
 }
 
+// Whether `el` hides a large picture of the site's own that it does not
+// hold, shown (one of PICTURES, large), at a point of the window: in
+// `stack`, else at the middle of its part in the window. Out of the
+// window (no hit test), it may once scrolled to when such a picture is
+// fixed: judged then.
+// A fill there is a cover hiding that picture, never a layer of the
+// page's background (Spotify's #121212 sections and black footer over its
+// fixed hero video: cleared, the video played behind the whole page, under
+// its headings and the footer's small links).
+function hidesPicture(el, stack = null) {
+  const shown = (b) => PICTURES.has(b.localName) && !holds(b, el) && large(b) && b.checkVisibility(SHOWN);
+  if (!stack) {
+    const r = el.getBoundingClientRect();
+    const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
+    const left = Math.max(r.left, 0), right = Math.min(r.right, document.documentElement.clientWidth);
+    if (top >= bottom || left >= right)
+      return [...document.querySelectorAll(PICTURE_SELECTOR)].some((b) => shown(b) && fixedIn(b));
+    stack = stackAt((left + right) / 2, (top + bottom) / 2);
+  }
+  const n = stack.indexOf(el);
+  return n >= 0 && stack.slice(n + 1).some(shown);
+}
+
+function fixedIn(el) {
+  for (let e = el; e && e !== document.body; e = up(e))
+    if (getComputedStyle(e).position === "fixed")
+      return true;
+  return false;
+}
+
 function markCanvas() {
   const root = document.documentElement;
   if (off !== false || !root || !document.body)
@@ -1950,11 +1980,17 @@ function markCanvas() {
         // banner, never the page's background
         if (below.some((b) => !holds(b, el)) && pinned(el))
           break;
+        // a cover over a picture of the site's own (hidesPicture), a fixed one
+        // the stack along the bottom edge leaves out included
+        if (hidesPicture(el, at))
+          break;
         const color = getComputedStyle(el).backgroundColor;
         if (alpha(color) >= SOLID && (large(el) || column(el, color)) && !fading(el)) {
-          // the other rows of its column too (pile), in view or not
+          // the other rows of its column too (pile), in view or not, but
+          // one hiding a picture (hidesPicture: Spotify's sections over
+          // its hero video, rows of the section holding it)
           for (const row of pile(el).rows)
-            if (row === el || plain(row, color))
+            if (row === el || (plain(row, color) && !hidesPicture(row)))
               layer(row, color);
           found(stack, n, el);
         } else if (pageBox(el, stack, n)) {
@@ -2111,9 +2147,10 @@ function underPaint(el) {
 // rgb(29, 29, 33) on its rgb(18, 20, 22) page, the solid top of its hero.
 // Their colours are not added to the page's: a band near a band near the
 // page is a card. The way up ends at the first element painting anything
-// else (a white island, a blue band, a card); a box of a page colour on
-// the way (pageBox: an empty ad slot) is glass, CANVAS (FILL), and the
-// walk goes on above it.
+// else (a white island, a blue band, a card) or hiding a picture
+// (hidesPicture: Spotify's sections over its hero video, laid on the
+// section holding it); a box of a page colour on the way (pageBox: an
+// empty ad slot) is glass, CANVAS (FILL), and the walk goes on above it.
 const SECTION_WIDE = 0.9;
 const SECTION_EDGE = 1;
 
@@ -2139,7 +2176,7 @@ function sections(stack, n, layer) {
     const gradient = !bare && (el.hasAttribute(FADE) || fades(style, ours));
     const page = alpha(color) < CLEAR || (alpha(color) >= SOLID && ours(color));
     if (!page || !(bare || gradient) || !(spans(el.getBoundingClientRect(), box, w) || (pageColor(color) && column(el, color)))
-        || style.position === "fixed" || style.position === "sticky")
+        || style.position === "fixed" || style.position === "sticky" || hidesPicture(el, stack))
       break;
     if (gradient)
       fade(el, style, ours);
@@ -4306,7 +4343,8 @@ function veilCard(card, color) {
 // looked at, as the grid looks at the lowest of its stack: one painting an
 // opaque plain colour on the page's side, covering the window or as wide
 // as it or down a page column (large, column), not a picture (MEDIA) and
-// not floating (afloat), is a layer of the page's background: CANVAS, its
+// not floating (afloat) nor a cover over a picture (hidesPicture), is a
+// layer of the page's background: CANVAS, its
 // colour one of the page's. A card or a header on a layer stays (the
 // layer is the outermost), as does a layer marked or a surface kept, and
 // a band that is the site's own bar (siteBand). A low band among those
@@ -4350,7 +4388,8 @@ function markBands(texts) {
     if (!el || el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || MEDIA.has(el.localName))
       continue;
     const color = getComputedStyle(el).backgroundColor;
-    if (alpha(color) >= SOLID && (large(el) || (column(el, color) && !siteBand(el, color))) && !afloat(el)) {
+    if (alpha(color) >= SOLID && (large(el) || (column(el, color) && !siteBand(el, color))) && !afloat(el)
+        && !hidesPicture(el)) {
       pageColors.add(color);
       layerColors.set(el, color);
       mark(el, CANVAS);
@@ -4472,7 +4511,9 @@ function afloat(el) {
 // column made glass, its block of links at the top in its colour: Docker's
 // docs). They show the page's colour, now glass: they get CANVAS too
 // (FILL), or they stay as dark or light bands over the glass (one kept
-// for its text, KEPT, stays the site's: fillBar). They lose it
+// for its text, KEPT, stays the site's: fillBar), never one hiding a
+// picture of the site's own (hidesPicture: Spotify's scrim over its fixed
+// hero video, in its page's colour). They lose it
 // with the page's layers (markCanvas), not when they shrink. The same for
 // an empty ::before or ::after of such an element painting the page's
 // colour (a strip under a sticky header's rounded corners, hiding the
@@ -4532,7 +4573,8 @@ function markFills() {
         continue;
       const style = getComputedStyle(el);
       fade(el, style);
-      if (el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || !pageColors.has(style.backgroundColor))
+      if (el.hasAttribute(CANVAS) || el.hasAttribute(KEPT) || !pageColors.has(style.backgroundColor)
+          || hidesPicture(el))
         continue;
       const r = el.getBoundingClientRect();
       if (!el.firstElementChild && !el.textContent.trim() ? r.width > 0 && r.height > 0

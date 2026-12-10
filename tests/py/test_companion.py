@@ -416,7 +416,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         # a colour still fading (Dark Reader just off) is no layer's yet
         self.assertIn("if (alpha(color) >= SOLID && (large(el) || column(el, color)) && !fading(el)) {\n"
                       "          for (const row of pile(el).rows)\n"
-                      "            if (row === el || plain(row, color))\n"
+                      "            if (row === el || (plain(row, color) && !hidesPicture(row)))\n"
                       "              layer(row, color);", mark)
         # a column built of rows (Watson's clusters): siblings in its
         # colour, as wide, each starting where the one above ends, judged
@@ -1530,6 +1530,18 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("if (below.some((b) => !holds(b, el)) && pinned(el))\n          break;", mark)
         self.assertIn('for (let e = el; e && e !== root; e = up(e))\n      if (position(e) === "fixed")', mark)
         self.assertIn("positions.set(e, value = getComputedStyle(e).position);", mark)
+        # a fill over a large picture of the site's own under it (Spotify's
+        # fixed hero video) is a cover, not the page's background
+        self.assertIn("if (hidesPicture(el, at))\n          break;", mark)
+        self.assertLess(mark.index("hidesPicture(el, at)"), mark.index("layer(row, color);\n          found("))
+        hides = js[js.index("function hidesPicture("):js.index("function markCanvas()")]
+        self.assertIn("PICTURES.has(b.localName) && !holds(b, el) && large(b) && b.checkVisibility(SHOWN)", hides)
+        # out of the window, a fixed picture is under it once scrolled to
+        self.assertIn("some((b) => shown(b) && fixedIn(b))", hides)
+        secs = js[js.index("function sections("):js.index("function pageBox(")]
+        self.assertIn('|| style.position === "fixed" || style.position === "sticky" || hidesPicture(el, stack))\n      break;', secs)
+        bands = js[js.index("function markBands("):]
+        self.assertIn("&& !hidesPicture(el)) {", bands[:bands.index("mark(el, CANVAS)")])
         self.assertLess(mark.index("&& pinned(el))\n          break;"), mark.index("layer(row, color);\n          found("))
         # decided before the tone attribute is painted (no flash of tint)
         upd = js[js.index("function update()"):js.index("function paint()")]

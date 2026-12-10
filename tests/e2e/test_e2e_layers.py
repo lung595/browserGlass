@@ -19,6 +19,8 @@ test_e2e_darken.py. Checked:
     page), under a dark theme and a light one;
   - a fixed left sidebar with its own colour is marked too, a see-through
     fixed bar is not;
+  - sections in an opaque colour over a fixed full-window picture
+    (Spotify's hero video) keep their colour, never a page layer;
   - a tall see-through fixed header at the top holding the site's links
     is marked before any scroll (a header gets the bar's veil), and stays
     marked once content lies under its lower row only (its top row a
@@ -362,6 +364,14 @@ BANNER_PAGE = STYLE + """
 #modal {position:fixed; inset:0; background:rgb(50,40,40); z-index:6; display:none}
 </style></head><body><div id="long">""" + dk.TEXT + """</div>
 <div id="wrap"><form id="consent">Cookies</form></div><div id="modal">Modal</div></body></html>"""
+# A fixed full-window picture (Spotify's hero video, here a canvas) under
+# the page's sections in an opaque colour of their own that hide it once
+# scrolled past it: a cover, not the page's background.
+HERO_PAGE = STYLE + """
+html, body {background:transparent}
+#hero {position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:0}
+#cover {position:relative; z-index:1; margin-top:100vh; height:300vh; background:rgb(18,18,18)}
+</style></head><body><canvas id="hero"></canvas><div id="cover">""" + dk.TEXT + """</div></body></html>"""
 # A light page under the real generic style (BBC): a cookie banner fixed
 # along the bottom, inserted late deep in the page (no pass of the layers
 # follows), its see-through box covered by a dark section of its own
@@ -2536,6 +2546,7 @@ class LayersE2E(unittest.TestCase):
                   "/ink.html": ("text/html; charset=utf-8", INK_PAGE.encode("utf-8")),
                   "/inkroot.html": ("text/html; charset=utf-8", INK_ROOT_PAGE.encode("utf-8")),
                   "/banner.html": ("text/html; charset=utf-8", BANNER_PAGE.encode("utf-8")),
+                  "/hero.html": ("text/html; charset=utf-8", HERO_PAGE.encode("utf-8")),
                   "/tall.html": ("text/html; charset=utf-8", TALL_PAGE.encode("utf-8"))}
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
@@ -2601,6 +2612,17 @@ class LayersE2E(unittest.TestCase):
             self.assertTrue(b.wait_for("return getComputedStyle(document.getElementById('consent')).backgroundColor"
                                        " === arguments[0];", mn.WAIT_TIMEOUT, DARK_SURFACE),
                             "the cookie banner not veiled")
+
+            # sections hiding a fixed hero picture under them keep their
+            # colour: cleared, the picture would show, not the glass
+            b.navigate(srv.url("/hero.html", "dark.test"))
+            b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+            self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                       mn.WAIT_TIMEOUT, tone.LIVE))
+            b.js("window.scrollTo(0, 800); window.dispatchEvent(new Event('resize'));")
+            self.assertFalse(b.wait_for(dk.MARKED, 2.0, "cover", CANVAS), "a cover over a fixed picture marked")
+            self.assertEqual(b.js("return getComputedStyle(document.getElementById('cover')).backgroundColor;"),
+                             "rgb(18, 18, 18)")
 
             b.navigate(srv.url("/l.html", "dark.test"))
             b.js(dk.RUN, self.content_js, self.darkreader_js, [])
