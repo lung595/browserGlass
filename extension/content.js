@@ -2811,7 +2811,11 @@ function markHead(top, w, h, pinned) {
 // across the window, low (BAND_LOW), holding the site's menus, shown, its
 // top HEAD_SLOT of the window's height at most from the page's top. It
 // gets the veil itself, its white container's colour see-through
-// (rowColors), never that container's lighter block veil alone.
+// (rowColors), never that container's lighter block veil alone. Not one
+// holding a fixed header of its own shape (Le Figaro's header.fh, its rows
+// in a fixed div): markHead veils that one, the last one up, and a veil on
+// the header in the flow would scroll off with it, the fixed rows left bare.
+// shortcut: its children only are read; look deeper if a site nests one.
 const HEAD_SLOT = 0.5;
 
 function slotHead(w, h) {
@@ -2821,7 +2825,8 @@ function slotHead(w, h) {
     return null;
   const r = el.getBoundingClientRect();
   const fits = r.width >= 0.6 * w && r.height >= BAR_MIN && r.height <= BAND_LOW * h
-    && r.top + window.scrollY <= HEAD_SLOT * h && /^(static|relative)$/.test(getComputedStyle(el).position);
+    && r.top + window.scrollY <= HEAD_SLOT * h && /^(static|relative)$/.test(getComputedStyle(el).position)
+    && !layered(el).some((c) => getComputedStyle(c).position === "fixed" && headShape(c, w, h, true));
   return fits && siteMenus(el) && el.checkVisibility({visibilityProperty: true, opacityProperty: true}) ? el : null;
 }
 
