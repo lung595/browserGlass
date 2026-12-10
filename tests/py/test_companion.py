@@ -1215,7 +1215,9 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "if (dark.length < TILE_INK * s.inks.length)",
                      # dark ink of one tone inverted, else tiled but an
                      # icon's or one of another origin
-                     "if (oneTone(dark) && oneTone(rest) && rest.length <= dark.length)",
+                     "if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)",
+                     # near-black shading told apart in L*, not contrast
+                     "lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE",
                      "contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT",
                      'return icon || s.far || laidOver(el, r) ? null : "ink";',
                      # laid over a larger picture: that picture is behind it

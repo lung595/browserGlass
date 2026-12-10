@@ -5688,7 +5688,7 @@ function inColor(svg) {
 //   site), else it stays as it is. Dark ink of one tone, the rest of one
 //   tone too (oneTone, its unreadable and its readable part: a black word
 //   mark, a navy pictogram, the black lines of an icon beside its red
-//   accent), is inverted instead ("invert": light ink, no tile, the hues
+//   accent; not shaded in L*, see shaded), is inverted instead ("invert": light ink, no tile, the hues
 //   turned back, so a coloured part keeps its hue), its readable part
 //   no larger than its dark ink (an accent: a mascot's black head round
 //   its large pink face is a picture, inverted the face turns maroon);
@@ -5863,7 +5863,7 @@ function tile(el) {
   if (dark.length < TILE_INK * s.inks.length)
     return null;
   const rest = s.inks.slice(dark.length);
-  if (oneTone(dark) && oneTone(rest) && rest.length <= dark.length)
+  if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)
     return "invert";
   return icon || s.far || laidOver(el, r) ? null : "ink";
 }
@@ -6118,6 +6118,19 @@ function round(el, r) {
 // end (pixels where two colours meet), under MONO_FLAT apart.
 function oneTone(ys) {
   return ys.length <= 2 * MONO_EDGE || contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT;
+}
+
+// Whether sorted dark luminances are shaded: their lightness (CIE L*),
+// MONO_EDGE steps in from each end, MONO_SHADE apart at least. Contrast
+// hardly tells near-blacks apart (L* 3 and 27 read under 1.5:1), so a
+// photo cut out in dark tones (a vinyl, a black box, an avatar's dark
+// shirt) passed for one tone and was inverted; flat ink, its edges
+// smoothed through its alpha, stays within an L* or so.
+const MONO_SHADE = 4;
+
+function shaded(ys) {
+  const lightness = (y) => y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : y * 24389 / 27;
+  return ys.length > 2 * MONO_EDGE && lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE;
 }
 
 // The ink of a picture to tile: the sample of an <img>, the paints of an

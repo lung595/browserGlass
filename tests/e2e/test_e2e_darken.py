@@ -271,7 +271,9 @@ def svg(width, height, body):
 # page (#hero), one fitted in a square box (#fit: tiled whole);
 # see-through black ink of the page's origin (#ink, from /ink.svg) and of a data: URL (#mark), and navy ink (#navy), of one tone
 # (inverted), a black product cut out of its photo (#puck, see-through,
-# shaded grey: tiled), and the same ink from another origin (#far, its
+# shaded grey: tiled; #vinyl, shaded in near-blacks only, under 1.5:1 of
+# contrast: tiled, not inverted; laid on the right below #signed, the
+# shop no taller), and the same ink from another origin (#far, its
 # source set by the test: its pixels cannot be read); a see-through light
 # logo (#sun), an opaque photo filling its frame (#opaque: an editorial
 # one), a product photo shot on white (#shot: opaque, tiled) and a round
@@ -318,6 +320,10 @@ PICTURES = (
                           '<stop offset="1" stop-color="rgb(80,80,80)"/></linearGradient></defs>'
                           '<rect x="10" y="10" width="100" height="60" rx="20" fill="url(#g)"/>'),
      'width="120" height="80"'),
+    ("vinyl", svg(120, 80, '<defs><linearGradient id="v"><stop offset="0" stop-color="black"/>'
+                           '<stop offset="1" stop-color="rgb(40,40,40)"/></linearGradient></defs>'
+                           '<rect x="10" y="10" width="100" height="60" rx="20" fill="url(#v)"/>'),
+     'width="120" height="80" style="position:absolute; top:480px; right:20px; margin:0"'),
     ("far", "", 'width="120" height="40"'),
     ("sun", svg(120, 40, INK_RECT.replace("black", "rgb(255,200,0)")), 'width="120" height="40"'),
     ("opaque", svg(120, 80, SCENE), 'width="120" height="80"'),
@@ -1365,9 +1371,11 @@ class DarkenE2E(unittest.TestCase):
             inner, outer = b.chrome_js(CORNERS, *box, bg.TILE_PAD)
             self.assertGreaterEqual(inner, 250, "a seam at the photo's corners")
             self.assertLess(outer, 128, "the tile's outer corner not rounded")
-            # see-through shaded dark ink on a white tile
-            self.assertTrue(b.wait_for(TILED + " === 'ink';", mn.WAIT_TIMEOUT, "puck", TILE),
-                            "puck: dark ink not tiled: %r" % b.js(TILED, "puck", TILE))
+            # see-through shaded dark ink on a white tile, near-black
+            # shading too (a photo cut out on black: never inverted)
+            for name in ("puck", "vinyl"):
+                self.assertTrue(b.wait_for(TILED + " === 'ink';", mn.WAIT_TIMEOUT, name, TILE),
+                                "%s: dark ink not tiled: %r" % (name, b.js(TILED, name, TILE)))
             # an opaque product photo shot on white, in an absolute box,
             # faded in: on a white tile, as it is (no filter, no blending)
             self.assertTrue(b.wait_for(TILED + " === 'photo';", mn.WAIT_TIMEOUT, "shot", TILE),

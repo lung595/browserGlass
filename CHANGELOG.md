@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- **Photos cut out in dark tones are no longer inverted** on a dark page (a vinyl beside its sleeve, a black box set, an avatar in a dark shirt): their near-black shading read as one tone by contrast, so they were taken for a black logo. Dark ink is now judged one tone by its lightness (CIE L*) too; shaded ink keeps the white tile, or stays as it is when it comes from another site.
+
 ## [1.9.0] - 2026-12-09
 
 ### Changed
