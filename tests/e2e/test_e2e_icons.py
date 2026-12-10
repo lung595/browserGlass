@@ -35,8 +35,10 @@ theme:
     in the document (#far: a long page's far pictures do not use up
     TILE_ELEMENTS).
 Under a dark theme with Dark Reader: a white word mark the site's own
-invert(1) turns black in the header (#fw) gets "plain" (no filter); under
-the light theme it is left alone.
+invert(1) turns black in the header (#fw) gets "plain" (no filter), and a
+black word mark of 48 paths painting the default fill, in a link in an open
+shadow tree in that header (#fed, MeteoSwiss's federal logo), gets
+"invert"; under the light theme both are left alone.
 """
 
 import os
@@ -110,19 +112,28 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 <circle cx="48" cy="16" r="12" fill="#fff"/></svg><span>A two-colour svg logo, a toggle</span></div>
 %(text)s</body></html>""" % {"chevron": CHEVRON, "text": dk.TEXT * 12, "far": '<svg width="8" height="8"></svg>' * 600}
 # A light page's white sticky header: its logo a white picture its own
-# invert(1) turns black (frame.work's class "filter-invert").
+# invert(1) turns black (frame.work's class "filter-invert"), and a black
+# word mark of many paths painting the default fill in a link of an open
+# shadow tree (#fed, MeteoSwiss's federal logo).
 FW_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14px sans-serif}
 #hdr {position:sticky; top:0; z-index:10; height:64px; display:flex; align-items:center; gap:16px; padding:0 16px;
   background:rgb(255,255,255)}
 #fw {filter:invert(1)}
 </style></head><body><header id="hdr"><a href="/"><img id="fw" width="160" height="21" alt="" src="/white.svg"></a>
-<a href="#">Laptops</a></header>%(text)s</body></html>""" % {"text": dk.TEXT * 12}
+<a href="#">Laptops</a><div id="fed"></div></header>
+<script>document.getElementById("fed").attachShadow({mode: "open"}).innerHTML =
+  "<a href='/'><svg width='174' height='50' viewBox='0 0 174 50'>" + "<path d='M0 0h20v8H0z'/>".repeat(48) + "</svg></a>";</script>
+%(text)s</body></html>""" % {"text": dk.TEXT * 12}
 
 # the ink of the slot in #slotted's tree, and the colour it draws its text in
 SLOT = "document.getElementById('slotted').shadowRoot.querySelector('slot')"
 SLOT_INK = "return [%s.getAttribute(arguments[0]), getComputedStyle(%s).color];" % (SLOT, SLOT)
 SLOT_INKED = "return %s.getAttribute(arguments[0]) === 'dark';" % SLOT
+
+# the tile of #fed's word mark, in its shadow tree
+FED = "return document.getElementById('fed').shadowRoot.querySelector('svg').getAttribute(arguments[0]);"
+FED_IS = "return document.getElementById('fed').shadowRoot.querySelector('svg').getAttribute(arguments[0]) === arguments[1];"
 
 AFTER_FILL = ("const el = document.getElementById(arguments[0]);"
               "return [getComputedStyle(el, '::after').backgroundColor, getComputedStyle(el).color];")
@@ -182,6 +193,7 @@ class IconsE2E(unittest.TestCase):
                 b.js("window.scrollBy(0, 10);")
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hdr", bg.ATTR_BAR), "the header no bar")
                 self.assertIsNone(b.js(dk.TILED, "fw", TILE), "a black logo on the light veil tiled")
+                self.assertIsNone(b.js(FED, TILE), "a black word mark on the light veil tiled")
 
     def test_dark(self):
         for name, binary in tone.browsers():
@@ -193,6 +205,7 @@ class IconsE2E(unittest.TestCase):
                 self.assertTrue(b.wait_for(dk.DARKENED, mn.WAIT_TIMEOUT), "not darkened")
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hdr", bg.ATTR_BAR), "the header no bar")
                 self.tiled(b, "fw", "plain")
+                self.assertTrue(b.wait_for(FED_IS, mn.WAIT_TIMEOUT, TILE, "invert"), "the federal word mark: %r" % b.js(FED, TILE))
 
 
 if __name__ == "__main__":

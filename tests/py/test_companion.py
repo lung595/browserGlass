@@ -1254,6 +1254,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE",
                      "contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT",
                      'return icon || s.far && !logo || laidOver(el, r) ? null : "ink";',
+                     # an svg logo in a control on the glass or a bar, its
+                     # label not inked (MeteoSwiss's federal word mark)
+                     "const logo = el.getBoundingClientRect().height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement);",
+                     '!logo && !control.querySelector("[" + INK + "=\\"light\\"]")',
                      # but a small logo of another origin, its dark ink flat grey
                      "const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark)"
                      " && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);",

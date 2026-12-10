@@ -5977,8 +5977,9 @@ function inColor(svg) {
 // as on a Dark Reader page. An icon (ICON_SIDE px at most both ways)
 // is never tiled nor blended: inverted as above, else left as it is. An
 // inline <svg> whose shapes paint dark colours of their own (not its text
-// colour, see markIcons), in a control whose label got light INK, is
-// inverted the same way. A picture nearly as wide as the window (a
+// colour, see markIcons), in a control whose label got light INK, or a
+// logo in a control on the glass or a bar (see drawn), is inverted the
+// same way. A picture nearly as wide as the window (a
 // full-bleed photo) is left alone, and so is one shown through a mask
 // (mask-image: a logo wall paints each logo in its text colour, which Dark
 // Reader lightens, through the logo as a mask, the picture's own pixels
@@ -6451,8 +6452,11 @@ function shaded(ys) {
 }
 
 // The ink of a picture to tile: the sample of an <img>, the paints of an
-// inline <svg> in a control whose label got light INK (as see-through
-// all through), null for anything else or off a dark page. A picture with
+// inline <svg> in a control whose label got light INK, or of a logo in a
+// control, LOGO_SIDE px tall at most, straight on the glass or a bar
+// (onGlass: MeteoSwiss's black federal word mark, its paths painting the
+// default fill, in the header link Dark Reader darkened), as see-through
+// all through, null for anything else or off a dark page. A picture with
 // a filter of its own (not ours) is the site's to show.
 function drawn(el) {
   if (tone !== "dark" || filtered(el))
@@ -6463,7 +6467,8 @@ function drawn(el) {
       || el.parentElement && el.parentElement.closest("svg"))
     return null;
   const control = el.closest(CONTROLS);
-  if (!control || !control.querySelector("[" + INK + "=\"light\"]") || inColor(el))
+  const logo = el.getBoundingClientRect().height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement);
+  if (!control || !logo && !control.querySelector("[" + INK + "=\"light\"]") || inColor(el))
     return null;
   const ys = shapePaints(el).map(luminance).filter((y) => y !== null);
   return ys.length ? {clear: 1, inks: quantiles(ys.sort((a, b) => a - b)), far: true} : null;
