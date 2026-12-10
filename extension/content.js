@@ -4620,7 +4620,8 @@ const INK_ELEMENTS = 1000;
 // text of an open shadow tree is read where its host is (shadows). The
 // veiled layers are read first: a menu the site appends at the end of a
 // long page (Wikipedia's language list, after an article of thousands of
-// text nodes) is past INK_NODES in the page's order.
+// text nodes) is past INK_NODES in the page's order. Each is read once:
+// the other walks skip the bars (roots), whose text would count twice.
 function shownText(near) {
   const shown = [], looked = new Set();
   const show = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT;
@@ -4628,7 +4629,10 @@ function shownText(near) {
   const h = window.innerHeight;
   // shortcut: a fixed descendant inside a far static container is skipped;
   // look inside such containers if a site shows one.
+  const roots = new Set(marked("[" + BAR + "]"));
   const far = {acceptNode(n) {
+    if (roots.has(n))
+      return NodeFilter.FILTER_REJECT;
     if (n.nodeType !== Node.ELEMENT_NODE || n.childElementCount < 4)
       return NodeFilter.FILTER_ACCEPT;
     const r = n.getBoundingClientRect();
@@ -4640,7 +4644,7 @@ function shownText(near) {
       return NodeFilter.FILTER_ACCEPT;
     return NodeFilter.FILTER_REJECT;
   }};
-  const walkers = [document.body, ...marked("[" + BAR + "]")]
+  const walkers = [document.body, ...roots]
     .map((root) => document.createTreeWalker(root, show, far));
   for (let i = 0; walkers.length && i < INK_NODES && shown.length < INK_ELEMENTS;) {
     const n = walkers[walkers.length - 1].nextNode();

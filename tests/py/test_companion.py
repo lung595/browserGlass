@@ -734,6 +734,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         # away, do not count against the elements read
         shown = js[js.index("function shownText("):js.index("function contrast(")]
         self.assertIn("i < INK_NODES && shown.length < INK_ELEMENTS", shown)
+        # each bar is read once, by its own walk: the others skip it
+        self.assertIn("if (roots.has(n))\n      return NodeFilter.FILTER_REJECT;", shown)
+        self.assertIn("const walkers = [document.body, ...roots]", shown)
         self.assertLess(shown.index("if (!n.data.trim())"), shown.index("i++;"))
         self.assertIn("if (near(el) && el.checkVisibility(", shown)
         # a mark taken off with the page's transitions held, the style

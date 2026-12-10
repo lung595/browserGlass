@@ -1,8 +1,10 @@
 """End-to-end: the ink passes while scrolling (liveControl). Text already
 judged is not judged again on each scroll pass, and nothing is rewritten
 when nothing changed; a text whose colour eases keeps its mark until the
-transition ends; text deep in a very long page gets its ink; a :hover
-recolour is still inked. In a real headless Firefox (and LibreWolf with
+transition ends; text deep in a very long page gets its ink; text after a
+bar holding a closed menu of 2100 links gets its ink too (the bar's text
+counted once against INK_NODES, not twice); a :hover recolour is still
+inked. In a real headless Firefox (and LibreWolf with
 BG_LIBREWOLF).
 
     BG_E2E=1 python3 -B -m unittest discover -s tests/e2e -p 'test_e2e_inkpasses.py' -v
@@ -38,6 +40,14 @@ DEEP_PAGE = (rd.HEAD % dict(rd.DARK, style=".g{color:%s} p{margin:0}" % GREY) + 
              + "".join("<section>" + "".join('<p>Line %d of the page</p><p>Another line</p><p class="g">Line %d</p>'
                                              % (i, i) for i in range(k * 10, k * 10 + 10)) + "</section>"
                        for k in range(200)) + "</main></body></html>")
+# a fixed bar over the top holding a closed menu of 2100 links, before
+# the grey line in the page's order
+BAR_PAGE = (rd.HEAD % dict(rd.DARK, style=".g{color:%s} #bar{position:fixed;top:0;left:0;right:0;height:48px;"
+                           "background:rgb(30,34,40)} #menu{display:none} main{padding-top:64px}" % GREY)
+            + '<header id="bar"><a href="#">Home</a><ul id="menu">'
+            + "".join('<li><a href="#">Language %d</a></li>' % i for i in range(2100))
+            + '</ul></header><main><p class="g" id="g0">Grey text after the bar.</p>' + rd.TEXT * 5
+            + "</main></body></html>")
 HOVER_PAGE = (rd.HEAD % dict(rd.DARK, style="#card{width:300px; padding:20px} #card:hover p{color:%s}" % GREY)
               + '<main><div id="card"><p id="hovered">A card that dims on hover.</p></div>' + rd.TEXT * 20
               + "</main></body></html>")
@@ -107,6 +117,14 @@ class InkPassesE2E(unittest.TestCase):
             b.js("window.scrollTo(0, document.documentElement.scrollHeight);")
             self.assertTrue(b.wait_for(IN_VIEW_INKED, mn.WAIT_TIMEOUT, INK), "text deep in the page not inked")
         self.run_page(DEEP_PAGE, check)
+
+    def test_bar_counted_once(self):
+        def check(b):
+            self.assertTrue(b.js("return document.getElementById('bar').hasAttribute(arguments[0]);", bg.ATTR_BAR),
+                            "the header not a bar")
+            self.assertTrue(b.wait_for("return document.getElementById('g0').hasAttribute(arguments[0]);",
+                                       mn.WAIT_TIMEOUT, INK), "the grey text after the bar not inked")
+        self.run_page(BAR_PAGE, check)
 
     def test_hover_recolour(self):
         def check(b):
