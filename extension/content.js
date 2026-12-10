@@ -4745,6 +4745,11 @@ function contrast(a, b) {
 // absolutely positioned child (and that child's covering children), as
 // buttons often are. The text over it sits on that face, not on what is
 // behind the element. Faces are looked for once per element and pass.
+// A child that is all its parent holds (no other element, no text) lies
+// over nothing there and is no face: next/image's `fill` markup, an
+// absolute <img> filling a position: relative wrapper (Gymshark's black
+// word mark on its dark bar), read its parent's face as itself, a
+// picture, and the logo on a picture was never inverted.
 const FACE = 0.8;
 const FACE_KIDS = 16;
 const FACE_DEPTH = 2;
@@ -4872,7 +4877,7 @@ function face(p) {
       if (value !== undefined)
         break;
     }
-    if (value === undefined && p !== document.body && p.childElementCount <= FACE_KIDS)
+    if (value === undefined && p !== document.body && p.childElementCount <= FACE_KIDS && !onlyKid(p))
       for (const kid of p.children) {
         const position = getComputedStyle(kid).position;
         if ((position === "absolute" || position === "fixed") && covers(r, kid) && !dimsWindow(kid, r)) {
@@ -4884,6 +4889,11 @@ function face(p) {
   }
   faces.set(p, value);
   return value;
+}
+
+function onlyKid(p) {
+  return p.childElementCount === 1
+    && ![...p.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
 }
 
 // The area a pseudo-element's background colour paints, in px²: its box

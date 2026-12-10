@@ -1358,6 +1358,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ('for (const pseudo of ["::before", "::after"])',
                      '(position === "absolute" || position === "fixed") && covers(r, kid)',
                      "p.childElementCount <= FACE_KIDS", "faces.set(p, value);",
+                     # a child that is all its parent holds is no face
+                     # (Gymshark's word mark filling its span)
+                     "!onlyKid(p)", "return p.childElementCount === 1",
                      "if (MEDIA.has(el.localName))\n    return null;",
                      # a layer at opacity 0 (a hover state) is no face
                      'parseFloat(s.opacity) < CLEAR',

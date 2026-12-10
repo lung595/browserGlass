@@ -183,7 +183,10 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 # text colour is animated, as theme switches often are. A QR code drawn
 # for its light page (#qr: black modules on a see-through background) on
 # a box its dark theme turns dark (#qrbox, Shop's "Scan the QR code"),
-# laid top right (the page no taller): its modules turn light.
+# laid top right (the page no taller): its modules turn light. So do
+# those of a copy filling a position: relative wrapper, absolute
+# (#qrfill, next/image's `fill` markup, Gymshark's word mark), laid
+# left of it: the wrapper is no picture under the code.
 QR = "data:image/svg+xml," + urllib.parse.quote(
     '<svg xmlns="http://www.w3.org/2000/svg" width="94" height="94">'
     '<path d="M0 0h28v28H0zM8 8v12h12V8zM66 0h28v28H66zM74 8v12h12V8zM0 66h28v28H0zM8 74v12h12V74z'
@@ -192,10 +195,14 @@ QR = "data:image/svg+xml," + urllib.parse.quote(
 NATIVE_PAGE = """<!doctype html><html class="app"><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); transition: color 2s}
 html.dark, html.dark body {background:rgb(17,17,17); color:rgb(230,230,230)}
-#qrbox {position:absolute; top:20px; right:20px; padding:13px; background:rgb(255,255,255)}
-html.dark #qrbox {background:rgb(18,18,18)}
+#qrbox, .qrbox {position:absolute; top:20px; right:20px; padding:13px; background:rgb(255,255,255)}
+html.dark #qrbox, html.dark .qrbox {background:rgb(18,18,18)}
 #qr {display:block}
-</style></head><body>""" + TEXT + '<div id="qrbox"><img id="qr" src="' + QR + '" width="94" height="94"></div></body></html>'
+#fillbox {right:150px}
+#fill {display:block; position:relative; width:94px; height:94px}
+#qrfill {position:absolute; inset:0; width:100%; height:100%}
+</style></head><body>""" + TEXT + '<div id="qrbox"><img id="qr" src="' + QR + '" width="94" height="94"></div>' \
+    + '<div id="fillbox" class="qrbox"><span id="fill"><img id="qrfill" src="' + QR + '"></span></div></body></html>'
 CLASSES = "return document.documentElement.className;"
 
 # A light page whose own dark theme turns its text light, so it is kept,
@@ -1800,8 +1807,9 @@ class DarkenE2E(unittest.TestCase):
             self.assertGreater(tone.luminance(tone.rgba(text)), 0.179, text)
             # the QR code drawn for the light page, on its box now dark:
             # its black modules turn light, the whole code inverted
-            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "qr", TILE, "invert"),
-                            "QR code left black on its dark box: %s" % b.js(TILED, "qr", TILE))
+            for name in ("qr", "qrfill"):
+                self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, name, TILE, "invert"),
+                                "QR code left black on its dark box: %s" % b.js(TILED, name, TILE))
             # a light theme takes it back, the page's own class kept
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return document.documentElement.className === 'app'"
