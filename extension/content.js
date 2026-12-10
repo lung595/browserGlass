@@ -1283,11 +1283,14 @@ function labelColor(el) {
 }
 
 // The opaque fill a part of `el` ("self", "before", "after") paints over
-// it, null if none.
+// it, null if none. A pseudo-element's size is the area its background
+// paints (clipArea): an inline one, a badge beside a white button's black
+// label, reads its width as "auto", whose NaN no size test rejected, and
+// paints behind its own line of text only, never the whole control.
 function brandFill(el, r, part) {
   const style = getComputedStyle(el, part === "self" ? null : "::" + part);
   if (part !== "self" && (style.content === "none" || style.display === "none"
-      || parseFloat(style.width) * parseFloat(style.height) < FACE * r.width * r.height))
+      || clipArea(style) < FACE * r.width * r.height))
     return null;
   const fill = style.backgroundColor;
   return style.backgroundImage === "none" && alpha(fill) >= SOLID ? fill : null;

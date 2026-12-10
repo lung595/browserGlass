@@ -629,7 +629,9 @@ return document.elementsFromPoint(b.left + b.width / 2, (b.top + a.bottom) / 2)
 # .lt-button--text), which Dark Reader fills with its own colour:
 # see-through again. Left alone: a pale button (#pale, low chroma), a
 # light grey one and a light blue one under a dark label (#grey, GitHub's
-# secondary button; #tint), a banner link wider than a button (#banner), a
+# secondary button; #tint), a white button whose inline ::before paints a
+# small red badge (#badge: an inline pseudo-element reads its size as
+# "auto", no fill of the button), a banner link wider than a button (#banner), a
 # coloured link with no label (#dot), a button whose label does not read
 # on it (#faint), a see-through tab the page fills once darkened (#tab).
 # A crimson button easing its colours (#ease, letemps.ch's subscribe
@@ -673,6 +675,8 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #teal {background:rgb(126,201,197); color:rgb(20,20,20); padding:10px 20px}
 #grey {background:rgb(246,248,250); color:rgb(36,41,47); border:1px solid rgb(208,215,222); padding:10px 20px}
 #tint {background:rgb(219,234,254); color:rgb(30,58,138); border:0; padding:10px 20px}
+#badge {background:rgb(255,255,255); color:rgb(0,0,0); border:0; padding:10px 20px}
+#badge::before {content:"•"; background:rgb(238,0,0)}
 #top {position:fixed; top:0; left:0; right:0; height:60px; background:rgb(255,255,255)}
 #black {background:rgb(26,26,26); color:rgb(255,255,255); padding:10px 20px}
 .lt-button {background-color:var(--c-button-background); color:rgb(20,20,20); border:0; padding:10px}
@@ -692,7 +696,7 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <button id="violet" type="button">Get Proton for free</button>
 <input id="send" type="submit" value="Send"></p>
 <p><button id="pale" type="button">Pale</button> <a id="dot" href="#"></a>
-<button id="faint" type="button">Faint</button></p>
+<button id="faint" type="button">Faint</button> <button id="badge" type="button">Subscribe</button></p>
 <a id="banner" href="#">A large banner in a brand colour</a>""" + QR_DIV + QR_SVG + """</div></body></html>"""
 BRAND = bg.ATTR_BRAND
 # The colours of a white and a black module of a QR code, and of its box.
@@ -1706,7 +1710,7 @@ class DarkenE2E(unittest.TestCase):
             # left alone: a pale button, light grey and light blue ones, a
             # banner, a link with no label, a label that does not read on
             # its fill
-            for name in ("pale", "grey", "tint", "banner", "dot", "faint"):
+            for name in ("pale", "grey", "tint", "banner", "dot", "faint", "badge"):
                 self.assertFalse(b.js(MARKED, name, BRAND), name + " kept as a brand button")
             self.assertNotEqual(b.js(PART_BG, "pale", None), "rgb(232, 240, 254)")
             # QR codes drawn with divs and as an <svg>: black on white, as drawn
