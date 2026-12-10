@@ -1309,7 +1309,11 @@ function chroma(color) {
 // a picture, that ancestor no page layer and at most PICTURE_H windows
 // tall (not a page-wide texture), or a picture laid under it up to
 // PICTURE_DEPTH parents up (pictureIn: Stripe's bento cards, a dark heading
-// over a white artwork beside it), gets BRAND "text" and its colour inline
+// over a white artwork beside it), or beside an absolute layer holding it
+// at any depth, as behind() reads it (layerOverPicture: frame.work's promo
+// cards, their headings, copy and "Learn more" buttons up to six parents
+// deep in a layer over the card's light photo), gets BRAND "text" and its
+// colour inline
 // (BRAND_INK): the glass styles paint it back. The picture's background
 // image and filter are remembered (pictured): once Dark Reader changes
 // them (a large light picture hidden, a small one inverted), the mark goes
@@ -1339,7 +1343,8 @@ function pictureOwner(el, boxes) {
   const start = clipped(getComputedStyle(el)) ? up(el) : el;
   for (let p = start, i = 0; p && p !== document.body && p !== document.documentElement; p = up(p), i++) {
     const style = getComputedStyle(p);
-    const owner = picture(style) ? p : i <= PICTURE_DEPTH ? pictureIn(p, start, boxes) : null;
+    const owner = picture(style) ? p : (i <= PICTURE_DEPTH ? pictureIn(p, start, boxes) : null)
+      || (style.position === "absolute" && p.parentElement ? pictureIn(p.parentElement, start, boxes) : null);
     if (owner)
       return owner.hasAttribute(CANVAS) || owner.getBoundingClientRect().height > PICTURE_H * window.innerHeight
         ? null : owner;
