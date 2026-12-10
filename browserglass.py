@@ -7241,7 +7241,7 @@ def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None, r
                or (p in replace and backup["prefs_original"][p] != v)}
     if not missing:
         return
-    backup["prefs_original"].update(copy.deepcopy(missing))
+    before = len(warnings)
     meta = os.path.join(backup_folder(sdir, pid), BACKUP_META)
     try:
         doc = json.loads(read_text(meta))
@@ -7258,6 +7258,10 @@ def _backup_add_originals(sdir, pid, backup, originals, warnings, family=None, r
         reason = _oserror_text(exc) if isinstance(exc, OSError) else "unreadable"
         warnings.append(make_warning(WARN_BACKUP_FAILED, "%s not updated: %s"
                                      % (BACKUP_META, reason), family, pid))
+    # Recorded only once meta.json holds them (no warning): the record alone
+    # decides, so a failed write is tried again at the next sync.
+    if len(warnings) == before:
+        backup["prefs_original"].update(copy.deepcopy(missing))
 
 
 def _companion_plan(ctx, profile, record, fresh, prefs_text):
@@ -7392,7 +7396,7 @@ def _backup_mark(sdir, pid, backup, key, value, warnings, family=None):
     state.json."""
     if backup is None or backup[key] == value:
         return
-    backup[key] = value
+    before = len(warnings)
     meta = os.path.join(backup_folder(sdir, pid), BACKUP_META)
     try:
         doc = json.loads(read_text(meta))
@@ -7403,6 +7407,9 @@ def _backup_mark(sdir, pid, backup, key, value, warnings, family=None):
         reason = _oserror_text(exc) if isinstance(exc, OSError) else "unreadable"
         warnings.append(make_warning(WARN_BACKUP_FAILED, "%s not updated: %s"
                                      % (BACKUP_META, reason), family, pid))
+    # As in _backup_add_originals: a failed write is tried again next sync.
+    if len(warnings) == before:
+        backup[key] = value
 
 
 def native_manifest_path(env=None):

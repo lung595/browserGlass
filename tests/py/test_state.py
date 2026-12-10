@@ -218,6 +218,31 @@ class BackupTest(StateCase):
         with self.assertRaises(OSError):
             bg.backup_take(self.sdir, "0123456789ab", path, texts)
 
+    def test_meta_write_failure_is_retried(self):
+        # A meta.json we could not write (read-only, ENOSPC) is written at
+        # the next sync: the record kept in state.json must not claim it.
+        pid = "0123456789ab"
+        path, texts = self.profile({"user.js": ('user_pref("a", 1);\n', 0o644)})
+        record = bg.backup_take(self.sdir, pid, path, texts, {})
+        meta = os.path.join(bg.backup_folder(self.sdir, pid), "meta.json")
+        originals = {"xpinstall.signatures.required": {"value": "true"}}
+        os.chmod(meta, 0o400)
+        warnings = []
+        bg._backup_add_originals(self.sdir, pid, record, originals, warnings)
+        bg._backup_mark(self.sdir, pid, record, "ext_dir", True, warnings)
+        self.assertEqual([w["code"] for w in warnings], ["read_only", "read_only"])
+        os.chmod(meta, 0o600)
+        warnings = []
+        bg._backup_add_originals(self.sdir, pid, record, originals, warnings)
+        bg._backup_mark(self.sdir, pid, record, "ext_dir", True, warnings)
+        self.assertEqual(warnings, [])
+        with open(meta) as f:
+            doc = json.load(f)
+        self.assertEqual(doc["prefs_original"], originals)
+        self.assertTrue(doc["ext_dir"])
+        self.assertEqual(record["prefs_original"], originals)
+        self.assertTrue(record["ext_dir"])
+
     def test_incomplete_backup_is_taken_again(self):
         # A hard stop before meta.json: nothing was written to the profile
         # yet, so the half-made folder protects nothing and is redone.
