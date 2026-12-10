@@ -205,6 +205,20 @@ html.dark #qrbox, html.dark .qrbox {background:rgb(18,18,18)}
     + '<div id="fillbox" class="qrbox"><span id="fill"><img id="qrfill" src="' + QR + '"></span></div></body></html>'
 CLASSES = "return document.documentElement.className;"
 
+# A light page whose ".dark" tokens turn its text light but its white
+# headline over a picture dark (Gymshark's hero on its video, the tokens
+# made for its cards and menus): a theme only part made, not kept; Dark
+# Reader darkens the page instead.
+PART_DARK_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
+.dark body {color:rgb(230,230,230)}
+#hero {height:300px; background:url("data:image/svg+xml,""" + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="rgb(40,44,48)"/></svg>') \
+    + """") center/cover}
+#hero h2 {margin:0; padding:100px 40px; color:rgb(255,255,255)}
+.dark #hero h2 {color:rgb(13,16,18)}
+</style></head><body><div id="hero"><h2 id="head">New in: the lifting collection</h2></div>""" + TEXT + "</body></html>"
+
 # A light page whose own dark theme turns its text light, so it is kept,
 # then shows dark text of its own (#late, an inline colour the ".dark"
 # scope does not change): the theme is taken back and the page
@@ -1094,6 +1108,22 @@ class DarkenE2E(unittest.TestCase):
                 self.check_blocks(binary)
                 self.check_brands(binary)
                 self.check_panel(binary)
+
+    def test_part_dark(self):
+        # its own dark theme darkens the headline over its picture: not
+        # kept, Dark Reader instead, the headline light
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name):
+                routes = {"/h.html": ("text/html; charset=utf-8", PART_DARK_PAGE.encode("utf-8"))}
+                with mn.TestServer(routes) as srv, \
+                        mn.Browser(content_css=stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
+                    tone.set_scheme(b, True)
+                    b.navigate(srv.url("/h.html", "light.test"))
+                    self.run_content(b)
+                    self.assertTrue(b.wait_for(DARKENED), "not darkened")
+                    self.assertNotIn("dark", b.js(CLASSES).split(), "a part-made dark theme kept")
+                    head = b.js("return getComputedStyle(document.getElementById('head')).color;")
+                    self.assertGreater(tone.luminance(tone.rgba(head)), 0.179, head)
 
     def test_hidden_load(self):
         # a tab loaded in the background: no layer judged against Dark

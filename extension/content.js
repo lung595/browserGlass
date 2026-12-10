@@ -238,6 +238,9 @@ const ENOUGH_TEXT = 200;
 const RESIZE_MEASURES = 20;
 let sampled = 0;
 let resizeMeasures = 0;
+// The text parents the last measure read, each with its luminance (null:
+// not shown): nativeDark() compares them before and after its marks.
+let voted = new Map();
 
 // Text on a card: inside an element below the body that paints an opaque
 // background colour of its own and is not a layer of the page's
@@ -575,6 +578,7 @@ function measure() {
   };
   if (document.body) {
     const parents = new Map(), cards = new Map(), pictures = new Map();
+    voted = parents;
     let read = 0, walked = 0;
     // tallies the text under root; with menus, the site's menus and the
     // dialogs (overlay) met on the way are skipped whole (a portal's
@@ -907,7 +911,10 @@ function setStyle(el, name, value, priority = "") {
 
 // Turns on the page's own dark theme if it has one: the marks are set, the
 // tone measured at once (transitions held, so the colours are the final
-// ones), and kept only if the text turned light; true then. Else they go
+// ones), and kept only if the text turned light and no light text laid
+// over a picture turned dark (onPicture: Gymshark's tokens darken its
+// white hero headline on its video, a theme made for its cards and menus
+// only); true then. Else they go
 // with the transitions held too: the page's colours are back at once, not
 // easing back from those of its dark theme while the brand buttons are
 // read (markBrands: a crimson button kept coral).
@@ -915,13 +922,15 @@ function nativeDark() {
   const root = document.documentElement;
   native = {classes: NATIVE_CLASSES.filter((c) => !root.classList.contains(c)),
     attrs: NATIVE_ATTRS.map(([name]) => [name, root.getAttribute(name)])};
+  const before = voted, pictures = new Map();
   steady(() => {
     root.classList.add(...NATIVE_CLASSES);
     for (const [name, value] of NATIVE_ATTRS)
       root.setAttribute(name, value);
     measure();
   });
-  if (tone === "dark")
+  const turned = (p, y) => y > 0.179 && voted.get(p) != null && voted.get(p) <= 0.179 && onPicture(p, pictures);
+  if (tone === "dark" && ![...before].some(([p, y]) => turned(p, y)))
     return true;
   steady(() => {
     nativeRestore();
