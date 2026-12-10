@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **QR codes drawn with page elements stay readable on darkened pages** (a "Scan to pay" code built from divs, table cells or an inline SVG): Dark Reader turned their white cells near-black beside the black ones, or the whole code light on dark. A square, text-free black-and-white grid now keeps the colours the page drew it in.
 - **QR codes stay readable on a site's own dark theme turned on by Browser Glass** (Shop's "Scan the QR code"): a code drawn black on a see-through background, for the light page, lay black on the box that theme darkens. Its modules now turn light, the whole code inverted, as on pages Dark Reader darkens.
 - **Photos cut out in dark tones are no longer inverted** on a dark page (a vinyl beside its sleeve, a black box set, an avatar in a dark shirt): their near-black shading read as one tone by contrast, so they were taken for a black logo. Dark ink is now judged one tone by its lightness (CIE L*) too; shaded ink keeps the white tile, or stays as it is when it comes from another site.
 

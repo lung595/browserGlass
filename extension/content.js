@@ -993,6 +993,7 @@ function darken() {
     unkeep();
     markBrands();
     markPictured();
+    markCodes();
     DarkReader.setFetchMethod(fetchStylesheet);
     DarkReader.enable(theme, DR_FIXES);
     restyleFull = true;
@@ -1176,7 +1177,8 @@ const BRAND_LIGHT = 0.5;
 const BRAND_READ = 3;
 const BRAND_ELEMENTS = 1000;
 const UNFILLED = "clear";
-const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]"]};
+const CODE = "code";
+const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]", "[" + BRAND + "~=" + CODE + "] *"]};
 let clears = new Map();
 
 function markBrands() {
@@ -1357,6 +1359,64 @@ function unpicture() {
     if (el.getAttribute("style") === "")
       el.removeAttribute("style");
   }
+}
+
+// A QR code drawn with elements (a grid of divs, a table's cells, an
+// inline <svg> of rects or of paths) keeps the colours the page gave it:
+// Dark Reader darkens its white cells and leaves the black ones black (a
+// grid of divs turned near-black on black, 1.1:1, unreadable), and turns
+// an <svg> one light on dark (a "Scan to pay" page). Just before Dark
+// Reader runs, a square box (within QR_SQUARE) at least QR_SIDE px wide,
+// with no text, whose cells (the backgrounds of its elements, the fills
+// and strokes of an <svg>'s shapes, a path counting one per subpath)
+// paint near-black (BRAND_DARK) or near-white (WHITE_Y) only, QR_CELLS
+// dark ones at least, gets BRAND "self code": its fill (its own, else that
+// of the band it sits on, else white: a code drawn on the page itself)
+// and its colour inline (BRAND_FILL, BRAND_INK), and Dark Reader leaves
+// the inline colours of the box and all inside it alone (DR_FIXES). A
+// code drawn as a picture (<img>, <canvas>) is a picture (markTiles).
+// shortcut: a code drawn once the page is darkened, or coloured from a
+// style sheet, is not kept; read the page's own colours then if a site
+// needs it.
+const CODES = "div, table, svg";
+const CODE_SHAPES = "rect, path, circle, polygon, use";
+const QR_SIDE = 64;
+const QR_SQUARE = 0.25;
+const QR_CELLS = 50;
+
+function markCodes() {
+  for (const el of document.body ? document.body.querySelectorAll(CODES) : []) {
+    const r = el.getBoundingClientRect();
+    if (r.width < QR_SIDE || Math.abs(r.width - r.height) > QR_SQUARE * r.width
+        || el.parentElement.closest("[" + BRAND + "]") || el.localName !== "svg" && el.textContent.trim()
+        || darkCells(el) < QR_CELLS)
+      continue;
+    const style = getComputedStyle(el);
+    el.setAttribute(BRAND, "self " + CODE);
+    setStyle(el, BRAND_FILL, alpha(style.backgroundColor) >= SOLID ? style.backgroundColor
+      : bandColor(el) || "rgb(255, 255, 255)");
+    setStyle(el, BRAND_INK, style.color);
+  }
+}
+
+// The near-black cells of a box drawn in near-black and near-white only,
+// 0 when it paints any other colour.
+function darkCells(el) {
+  const svg = el.localName === "svg";
+  let dark = 0;
+  for (const cell of [el, ...el.querySelectorAll(svg ? CODE_SHAPES : "*")]) {
+    const style = getComputedStyle(cell);
+    for (const paint of svg && cell !== el ? [style.fill, style.stroke] : [style.backgroundColor]) {
+      if (paint === "none" || alpha(paint) === 0)
+        continue;
+      const y = luminance(paint);
+      if (y === null || y > BRAND_DARK && y < WHITE_Y)
+        return 0;
+      if (y <= BRAND_DARK)
+        dark += cell.localName === "path" ? (cell.getAttribute("d") || "").split(/[Mm]/).length - 1 : 1;
+    }
+  }
+  return dark;
 }
 
 function unmarkBrands() {

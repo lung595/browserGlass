@@ -876,9 +876,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const BRAND = "%s";' % bg.ATTR_BRAND, js)
         self.assertIn('const BRAND_FILL = "%s";' % bg.BRAND_FILL, js)
         self.assertIn('const BRAND_INK = "%s";' % bg.BRAND_INK, js)
-        self.assertIn('const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]"]};', js)
+        self.assertIn('const DR_FIXES = {ignoreInlineStyle: ["[" + BRAND + "]", "[" + BRAND + "~=" + CODE + "] *"]};', js)
         darken = js[js.index("function darken()"):js.index("function markBrands(")]
         self.assertLess(darken.index("markBrands();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
+        # a QR code drawn with elements keeps its colours the same way
+        self.assertLess(darken.index("markCodes();"), darken.index("DarkReader.enable(theme, DR_FIXES);"))
         self.assertLess(darken.index("DarkReader.disable();"), darken.index("unmarkBrands();"))
         layers = bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1)
         self.assertIn('[%s~="before"]::before' % bg.ATTR_BRAND, layers)

@@ -616,6 +616,27 @@ return document.elementsFromPoint(b.left + b.width / 2, (b.top + a.bottom) / 2)
 # A crimson button easing its colours (#ease, letemps.ch's subscribe
 # button) that a ".dark" token scope turns coral under a dark label, while
 # the page's own dark theme is tried and taken back: its own colours kept.
+# A QR code drawn with divs on a white box (#qrdiv) and one drawn as an
+# <svg> of rects (#qrsvg), laid at the top right over the text, which
+# Dark Reader turns near-black on black and light on dark: kept black on
+# white.
+def qr_dark(x, y):
+    """Whether module (x, y) of a 21 by 21 code is dark: three finder
+    patterns, a timing row and column, a scatter of data."""
+    for fx, fy in ((0, 0), (14, 0), (0, 14)):
+        if 0 <= x - fx < 7 and 0 <= y - fy < 7:
+            return max(abs(x - fx - 3), abs(y - fy - 3)) != 2
+    return (x == 6 or y == 6) and (x + y) % 2 == 0 or x > 7 and y > 7 and (x * 7 + y * 3) % 5 == 0
+
+
+QR_DIV = ('<div id="qrdiv" style="position:absolute; top:70px; right:130px; background:#fff; padding:8px;'
+          ' display:grid; grid-template-columns:repeat(21, 4px)">'
+          + "".join('<div style="height:4px; background:%s"></div>' % ("#000" if qr_dark(x, y) else "#fff")
+                    for y in range(21) for x in range(21)) + "</div>")
+QR_SVG = ('<svg id="qrsvg" width="100" height="100" viewBox="-2 -2 25 25" style="position:absolute; top:70px; right:10px">'
+          '<rect x="-2" y="-2" width="25" height="25" fill="#fff"/>'
+          + "".join('<rect x="%d" y="%d" width="1" height="1" fill="#000"/>' % (x, y)
+                    for y in range(21) for x in range(21) if qr_dark(x, y)) + "</svg>")
 BRAND_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 :root {--gelb: #FFCC00}
@@ -653,8 +674,14 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <input id="send" type="submit" value="Send"></p>
 <p><button id="pale" type="button">Pale</button> <a id="dot" href="#"></a>
 <button id="faint" type="button">Faint</button></p>
-<a id="banner" href="#">A large banner in a brand colour</a></div></body></html>"""
+<a id="banner" href="#">A large banner in a brand colour</a>""" + QR_DIV + QR_SVG + """</div></body></html>"""
 BRAND = bg.ATTR_BRAND
+# The colours of a white and a black module of a QR code, and of its box.
+QR_COLORS = """const box = document.getElementById(arguments[0]);
+const paint = (el) => box.localName === 'svg' ? getComputedStyle(el).fill : getComputedStyle(el).backgroundColor;
+const cells = [...box.querySelectorAll(box.localName === 'svg' ? 'rect' : 'div')];
+return [paint(box.localName === 'svg' ? cells[0] : box), paint(cells.find((el) => /255/.test(paint(el)))),
+        paint(cells.find((el) => paint(el) === 'rgb(0, 0, 0)')), getComputedStyle(box).filter];"""
 
 # Controls Dark Reader leaves without contrast to what holds them. A
 # tracking field (Swiss Post's): a floating label laid over its input,
@@ -1650,6 +1677,11 @@ class DarkenE2E(unittest.TestCase):
             for name in ("pale", "grey", "tint", "banner", "dot", "faint"):
                 self.assertFalse(b.js(MARKED, name, BRAND), name + " kept as a brand button")
             self.assertNotEqual(b.js(PART_BG, "pale", None), "rgb(232, 240, 254)")
+            # QR codes drawn with divs and as an <svg>: black on white, as drawn
+            for name in ("qrdiv", "qrsvg"):
+                self.assertEqual(b.js(TILED, name, BRAND), "self code", name)
+                self.assertEqual(b.js(QR_COLORS, name),
+                                 ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(0, 0, 0)", "none"], name)
             # a light theme: the page's own colours, no mark or inline style left
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"
