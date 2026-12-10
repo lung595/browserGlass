@@ -1126,8 +1126,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('const TILE = "%s";' % bg.ATTR_TILE, js)
         self.assertTrue(bg.ATTR_TILE.startswith("data-browserglass-"))
         rule = bg._TILE_RULE.format(dark="0, 0, 0")
-        for part in ('[%s]:not([%s="invert"]):not([%s="plain"]):not([%s="back"]):not(#browserglass-a):not(#browserglass-b) {'
-                     % (bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE),
+        for part in ('[%s]:not([%s="invert"]):not([%s="plain"]):not([%s="back"]):not([%s="refill"])'
+                     ':not(#browserglass-a):not(#browserglass-b) {'
+                     % (bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE, bg.ATTR_TILE),
                      # a logo whose white part is lost on the light veil: a dark backing
                      '[%s="back"]:not(#browserglass-a):not(#browserglass-b) {' % bg.ATTR_TILE,
                      "background-color: rgb(0, 0, 0) !important;",
@@ -1159,6 +1160,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                       % (bg.ATTR_TILE, bg.TILE_INVERT),
                       bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         self.assertGreater(bg.TILE_INVERT, 0.5)
+        # a dark word mark Dark Reader lit in part: its shapes in the light ink
+        self.assertIn('[%s="refill"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill] '
+                      '{ fill: rgb(255, 255, 255) !important; }' % bg.ATTR_TILE,
+                      bg._CONTENT_LAYERS.format(dark="0, 0, 0", light="255, 255, 255", nav=1))
         # on a bar veiled light, white ink follows the labels' dark ink
         # (inverted), and a picture the site whitened loses its filter
         self.assertIn('[%s="plain"]:not(#browserglass-a):not(#browserglass-b) { filter: none !important; }'
@@ -1183,11 +1188,15 @@ class ExtensionSourcesTest(unittest.TestCase):
         # its light fill attribute, darkened by Dark Reader, one tone
         refill = js[js.index("function refilled("):js.index("function rawInk(")]
         self.assertIn('const DR_FILL = "data-darkreader-inline-fill";', js)
+        self.assertIn('const DR_FILL_VAR = "--darkreader-inline-fill";', js)
         for part in ("!shape.hasAttribute(DR_FILL)",
                      "if (bg === null || bg > DARK_BG)",
-                     "y < bg || contrast(y, bg) < INK_RATIO",
-                     "|| contrast(shown, bg) >= INK_RATIO)",
-                     "return own.length > 0 && oneTone(own.sort((a, b) => a - b));"):
+                     # Dark Reader's fill, not the one "refill" paints
+                     "shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));",
+                     "if (own.length === 0 || !oneTone(own.sort((a, b) => a - b)))",
+                     # lit in part: all in the light ink
+                     'return lit < own.length ? "refill" : null;',
+                     'return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO ? "invert" : null;'):
             self.assertIn(part, refill)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("removeAttribute(TILE)", ink)
@@ -1203,7 +1212,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const light = r.height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement) ? lightInk(el) : null;",
                      "if (light === \"back\" || light !== null && grey(el))\n    return light;",
                      # a light logo Dark Reader darkened on its dark page
-                     'if (darkened && refilled(el))\n    return "invert";',
+                     "const refill = darkened ? refilled(el) : null;\n  if (refill !== null)\n    return refill;",
                      "if (masked)\n    return null;",
                      # a small icon painted as a background picture or
                      # through a mask in an inked bar

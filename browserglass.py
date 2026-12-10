@@ -2034,7 +2034,9 @@ _CONTENT_DARKEN = (
 #   the dark of the theme, its colours untouched. On a dark background, a
 #   white logo the site's own filter turns black gets "plain". A light logo
 #   of one tone whose fill Dark Reader darkened against its dark page is
-#   inverted back to light ink;
+#   inverted back to light ink; one Dark Reader lit in part, one tone
+#   written (a small path lit, a large one kept dark), gets "refill": all
+#   the shapes it filled painted in the light ink;
 # - an inline SVG logo Dark Reader inverts, its shapes painted light by a
 #   style sheet Dark Reader lightened (ATTR_UNINVERT): no filter, so the
 #   light ink is not turned dark again;
@@ -2096,10 +2098,12 @@ NAV_BAR_VAR = "--browserglass-nav"
 BLOCK_VAR = "--browserglass-block"
 _INK_SELECTOR = "[" + ATTR_INK + "=\"%s\"]:not(#browserglass-a):not(#browserglass-b)"
 _TILE_SELECTOR = ("[" + ATTR_TILE + "]:not([" + ATTR_TILE + "=\"invert\"]):not([" + ATTR_TILE + "=\"plain\"])"
-                  ":not([" + ATTR_TILE + "=\"back\"]):not(#browserglass-a):not(#browserglass-b)")
+                  ":not([" + ATTR_TILE + "=\"back\"]):not([" + ATTR_TILE + "=\"refill\"]):not(#browserglass-a)"
+                  ":not(#browserglass-b)")
 _BACK_SELECTOR = "[" + ATTR_TILE + "=\"back\"]:not(#browserglass-a):not(#browserglass-b)"
 _INVERT_SELECTOR = "[" + ATTR_TILE + "=\"invert\"]:not(#browserglass-a):not(#browserglass-b)"
 _PLAIN_SELECTOR = "[" + ATTR_TILE + "=\"plain\"]:not(#browserglass-a):not(#browserglass-b)"
+_REFILL_SELECTOR = "[" + ATTR_TILE + "=\"refill\"]:not(#browserglass-a):not(#browserglass-b) [data-darkreader-inline-fill]"
 _RULE_SELECTOR = "[" + ATTR_RULE + "]:not(#browserglass-a):not(#browserglass-b)"
 _BLOCK_SELECTOR = "[" + ATTR_BLOCK + "~=\"%s\"]:not(#browserglass-a):not(#browserglass-b)"
 _UNINVERT_SELECTOR = "[" + ATTR_UNINVERT + "]:not(#browserglass-a):not(#browserglass-b)"
@@ -2177,6 +2181,7 @@ _CONTENT_LAYERS = (
     " mix-blend-mode: normal !important; background-color: transparent !important; }}\n"
     + "  " + _UNINVERT_SELECTOR + " {{ filter: none !important; }}\n"
     + "  " + _PLAIN_SELECTOR + " {{ filter: none !important; }}\n"
+    + "  " + _REFILL_SELECTOR + " {{ fill: rgb({light}) !important; }}\n"
     + "  " + _GLYPH_SELECTOR + " {{ background-color: currentcolor !important; }}\n"
     + "  " + _RULE_SELECTOR + " {{ background-color: rgba(255, 255, 255, " + str(RULE_OPACITY) + ") !important; }}\n"
     + "  " + _BLOCK_SELECTOR % "veil" + " {{ background-color: var(" + BLOCK_VAR + ") !important; }}\n"

@@ -5948,7 +5948,8 @@ function placed(value, room) {
 // How a picture is tiled: "blend" (multiplied), "ink" (dark ink),
 // "invert" (dark ink of one tone, an icon; light ink on a bar veiled
 // light), "plain" (its filter gone, see lightInk), "back" (a dark backing,
-// see backed), "photo" (shot on white) or null.
+// see backed), "refill" (its shapes in the light ink, see refilled),
+// "photo" (shot on white) or null.
 // A tile changes the picture's own background and blending: what is behind
 // it is read from its parent, and a picture tiled for its blending stays
 // so (its blending is the tile's now). Never taken off and set again in
@@ -5959,8 +5960,9 @@ function tile(el) {
   const masked = getComputedStyle(el).maskImage !== "none";
   if (r.width >= TILE_WIDE * window.innerWidth || masked && PICTURES.has(el.localName))
     return null;
-  if (darkened && refilled(el))
-    return "invert";
+  const refill = darkened ? refilled(el) : null;
+  if (refill !== null)
+    return refill;
   if (inkedBar(el))
     return lightInk(el, true);
   const light = r.height <= LOGO_SIDE && onGlass(el.parentElement || document.documentElement) ? lightInk(el) : null;
@@ -6150,32 +6152,46 @@ function oneHue(tints) {
 // fill="#fff") goes near-black on the dark glass. An inline <svg> on a
 // dark background whose painted shapes all carry Dark Reader's fill
 // (DR_FILL), their own fill attribute light (written) and of one tone,
-// reading against that background while the fill shown does not, gets
-// "invert": its ink light again.
+// reading against that background while the fill Dark Reader shows
+// (DR_FILL_VAR) does not, gets "invert": its ink light again. When Dark
+// Reader shows some of those shapes readable and the others not (one tone
+// written, whatever it is), as it does for a word mark of a small and a
+// large path (Allbirds' fill="#212121": its dot lit, the rest kept dark on
+// the pill it darkened), the svg gets "refill" instead: all its shapes
+// in the light ink (_CONTENT_LAYERS), as inverting would turn the lit
+// one dark.
 const DR_FILL = "data-darkreader-inline-fill";
+const DR_FILL_VAR = "--darkreader-inline-fill";
 
 function refilled(el) {
   if (el.localName !== "svg" || el.hasAttribute(DR_INVERT) || el.parentElement && el.parentElement.closest("svg"))
-    return false;
+    return null;
   const bg = behind(el.parentElement || document.documentElement);
   if (bg === null || bg > DARK_BG)
-    return false;
+    return null;
   const own = [];
+  let lit = 0;
   for (const shape of el.querySelectorAll(SHAPES)) {
     if (shape.closest(UNPAINTED))
       continue;
     const style = getComputedStyle(shape);
     if (style.stroke !== "none" && alpha(style.stroke) >= CLEAR)
-      return false;
+      return null;
     if (style.fill === "none" || alpha(style.fill) < CLEAR)
       continue;
-    const y = luminance(written(shape.getAttribute("fill"))), shown = luminance(style.fill);
-    if (!shape.hasAttribute(DR_FILL) || y === null || shown === null || y < bg || contrast(y, bg) < INK_RATIO
-        || contrast(shown, bg) >= INK_RATIO)
-      return false;
+    // Dark Reader's fill, not the one "refill" paints over it
+    const y = luminance(written(shape.getAttribute("fill"))), shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));
+    if (!shape.hasAttribute(DR_FILL) || y === null || shown === null)
+      return null;
     own.push(y);
+    if (contrast(shown, bg) >= INK_RATIO)
+      lit++;
   }
-  return own.length > 0 && oneTone(own.sort((a, b) => a - b));
+  if (own.length === 0 || !oneTone(own.sort((a, b) => a - b)))
+    return null;
+  if (lit > 0)
+    return lit < own.length ? "refill" : null;
+  return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO ? "invert" : null;
 }
 
 // An opaque colour as a page writes it ("#fff", "white"), as rgb(), null
