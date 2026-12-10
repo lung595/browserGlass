@@ -1307,7 +1307,9 @@ function chroma(color) {
 // is (1.07:1). Just before Dark Reader runs, a text shown (shownText, the
 // whole page) whose first ancestor up to the body painting anything paints
 // a picture, that ancestor no page layer and at most PICTURE_H windows
-// tall (not a page-wide texture), gets BRAND "text" and its colour inline
+// tall (not a page-wide texture), or a picture laid under it up to
+// PICTURE_DEPTH parents up (pictureIn: Stripe's bento cards, a dark heading
+// over a white artwork beside it), gets BRAND "text" and its colour inline
 // (BRAND_INK): the glass styles paint it back. The picture's background
 // image and filter are remembered (pictured): once Dark Reader changes
 // them (a large light picture hidden, a small one inverted), the mark goes
@@ -1320,8 +1322,9 @@ let pictured = new Map();
 function markPictured() {
   pictured = new Map();
   const shown = (el) => el.getBoundingClientRect().width > 0;
+  const boxes = new Map();
   for (const el of document.body ? shownText(shown) : []) {
-    const owner = pictureOwner(el);
+    const owner = pictureOwner(el, boxes);
     if (!owner || el.hasAttribute(BRAND))
       continue;
     el.setAttribute(BRAND, PICTURED);
@@ -1330,18 +1333,35 @@ function markPictured() {
   }
 }
 
-// The ancestor painting a picture a text sits on, null if it sits on a
-// plain colour first.
-function pictureOwner(el) {
+// The ancestor painting a picture a text sits on, or the picture laid
+// under it, null if it sits on a plain colour first.
+function pictureOwner(el, boxes) {
   const start = clipped(getComputedStyle(el)) ? up(el) : el;
-  for (let p = start; p && p !== document.body && p !== document.documentElement; p = up(p)) {
+  for (let p = start, i = 0; p && p !== document.body && p !== document.documentElement; p = up(p), i++) {
     const style = getComputedStyle(p);
-    if (picture(style))
-      return p.hasAttribute(CANVAS) || p.getBoundingClientRect().height > PICTURE_H * window.innerHeight ? null : p;
+    const owner = picture(style) ? p : i <= PICTURE_DEPTH ? pictureIn(p, start, boxes) : null;
+    if (owner)
+      return owner.hasAttribute(CANVAS) || owner.getBoundingClientRect().height > PICTURE_H * window.innerHeight
+        ? null : owner;
     if (alpha(style.backgroundColor) >= OWN_BG)
       return null;
   }
   return null;
+}
+
+// A picture in `box` beside `el` whose box takes in that of `el`, null if
+// none: an <img>, <picture>, <video> or <canvas> (CARD_MEDIA; not an
+// <svg>, whose colours Dark Reader changes) laid under the text, found by
+// its box, not by a hit test, which skips one with pointer-events: none
+// (Stripe's bento cards: the heading's layer and the artwork under it).
+// `boxes` keeps the pictures' boxes of each `box` for one pass.
+function pictureIn(box, el, boxes = new Map()) {
+  const r = el.getBoundingClientRect();
+  if (!boxes.has(box))
+    boxes.set(box, [...box.querySelectorAll(CARD_MEDIA)].map((p) => [p, p.getBoundingClientRect()]));
+  const hit = boxes.get(box).find(([p, b]) => b.left <= r.left && b.right >= r.right && b.top <= r.top
+    && b.bottom >= r.bottom && !holds(p, el) && !holds(el, p));
+  return hit ? hit[0] : null;
 }
 
 function pictureLook(el) {
@@ -5042,11 +5062,13 @@ function glassUnder(ink) {
 // the box until it plays, its poster set late). The text was drawn for
 // that picture, not for the glass. A layer the hit test skips
 // (pointer-events: none: Allbirds' hero headline, its layer over the
-// photo missing from the stack) counts as passed from the top.
+// photo missing from the stack) counts as passed from the top; a picture
+// beside it the hit test skips too is found by its box (pictureIn:
+// Stripe's bento cards, the artwork under the heading's layer).
 function layerOverPicture(layer, el) {
   const under = beneath(layer, el, true);
   return under !== null && (PICTURES.has(under.localName) || picture(getComputedStyle(under)))
-    || inPlayer(layer);
+    || inPlayer(layer) || !!layer.parentElement && pictureIn(layer.parentElement, el) !== null;
 }
 
 function inPlayer(layer) {
