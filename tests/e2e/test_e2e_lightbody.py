@@ -8,7 +8,8 @@ Two pages, each a white body with dark text (no dark version declared):
   - /shop.html on plain.test (the generic style, clearing sections and
     headers as the bundled one does): a hero of white lines over a photo,
     a white headline in a layer laid over an <img> (#hero, frame.work's
-    hero: it keeps its white, not inked dark on the light glass) and black
+    hero: it keeps its white, not inked dark on the light glass; #unhit,
+    the same in a layer with pointer-events: none, Allbirds' hero) and black
     sections of white text, more text than the page's own;
   - /brand.html on brand.test, whose dedicated site style clears the
     body, the header and the sections whatever the marks (as the bundled
@@ -51,12 +52,15 @@ h1{color:rgb(0,0,0)} .white{color:rgb(255,255,255);padding:16px}
 SHOP_PAGE = HEAD + """
 .hero{background:url("%s") center/cover;height:320px} .black{background:rgb(0,0,0)}
 .stage{position:relative} .stage img{display:block;width:100%%;height:320px}
-.over{position:absolute;inset:0;z-index:2}
+.over{position:absolute;inset:0;z-index:2} .unhit{pointer-events:none}
+.stage.side{position:absolute;top:120px;right:0;width:400px} .side img{height:200px}
 </style></head><body><header><a id="logo" href="/">shop</a><a href="#">Laptops</a></header>
 <main><h1 id="title">A light shop</h1><p>Some dark text on the white page.</p>
 <section class="hero white">%s</section>
 <div class="stage"><img src="%s" alt=""><div class="over white"><h2 id="hero">White headline in a layer over a photo</h2>
-</div></div>""" % (PHOTO, WHITE_LINES * 2, PHOTO) + (
+</div></div>
+<div class="stage side"><img src="%s" alt=""><div class="over unhit white"><h2 id="unhit">White headline in a layer no hit test meets</h2>
+</div></div>""" % (PHOTO, WHITE_LINES * 2, PHOTO, PHOTO) + (
     '<section class="black white">' + WHITE_LINES * 2 + "</section>") * 4 + "</main></body></html>"
 BRAND_PAGE = HEAD + """
 .green{background:rgb(11,114,97)} .purple{background:rgb(46,36,89)} .red{background:rgb(167,33,69)}
@@ -131,7 +135,8 @@ class LightBodyE2E(unittest.TestCase):
                         self.assertLess(tone.luminance(tone.rgba(b.js(INK_OF, name))), 0.05, name)
                     if path == "/shop.html":
                         # a layer over a photo: the white drawn for the photo stays
-                        self.assertGreater(tone.luminance(tone.rgba(b.js(INK_OF, "hero"))), 0.9)
+                        for name in ("hero", "unhit"):
+                            self.assertGreater(tone.luminance(tone.rgba(b.js(INK_OF, name))), 0.9, name)
                     # the theme switched live: the dark one keeps the text's
                     # tone, the light one comes back light
                     tone.set_scheme(b, True)

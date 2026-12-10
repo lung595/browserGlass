@@ -4943,9 +4943,11 @@ function glassUnder(ink) {
 // photo), or a video player's: a box holding a <video> as large as it
 // (YouTube's control bar, laid in the player; the video is moved out of
 // the box until it plays, its poster set late). The text was drawn for
-// that picture, not for the glass.
+// that picture, not for the glass. A layer the hit test skips
+// (pointer-events: none: Allbirds' hero headline, its layer over the
+// photo missing from the stack) counts as passed from the top.
 function layerOverPicture(layer, el) {
-  const under = beneath(layer, el);
+  const under = beneath(layer, el, true);
   return under !== null && (PICTURES.has(under.localName) || picture(getComputedStyle(under)))
     || inPlayer(layer);
 }
@@ -5034,13 +5036,14 @@ function inBar(el) {
 // What is painted under a see-through fixed or sticky layer at the middle
 // of `el` (in it): the topmost element there below the layer, not one of
 // its ancestors (their background is the walk's next step), null if none
-// or out of the window.
-function beneath(layer, el) {
+// or out of the window; with `unhit`, a layer with pointer-events: none
+// is passed before the first element (layerOverPicture only).
+function beneath(layer, el, unhit = false) {
   const r = el.getBoundingClientRect();
   const x = r.left + r.width / 2, y = r.top + r.height / 2;
   if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight)
     return null;
-  let passed = false;
+  let passed = unhit && getComputedStyle(layer).pointerEvents === "none";
   for (const e of stackAt(x, y)) {
     if (holds(layer, e))
       passed = true;

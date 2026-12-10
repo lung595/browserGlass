@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **White headlines over a hero photo stay white when the site lets clicks pass through them** (Allbirds' "Gifts they'll actually wear."): under the light theme their layer, with `pointer-events: none`, was missing from the hit test, so the text was read as lying on the glass and inked near-black on the dark photo. Such a layer is now seen over the picture under it.
 - **A white pill in a sticky header keeps its fill** (Allbirds): the box holding the site's dark links and logo was taken for the page's background and made glass, so the links stood on the photos, tiles and footer scrolled under it. A box of a sticky header laid over the page is never one of its layers.
 - **Sections hiding a site's background video keep their colour** (Spotify Premium): their dark fill and footer were turned to glass, so the fixed hero video played behind the whole page, under the headings and the footer's small links. A fill over a large picture or video of the site's own is no longer the page's background.
 - **QR codes drawn with page elements stay readable on darkened pages** (a "Scan to pay" code built from divs, table cells or an inline SVG): Dark Reader turned their white cells near-black beside the black ones, or the whole code light on dark. A square, text-free black-and-white grid now keeps the colours the page drew it in.
