@@ -143,7 +143,9 @@ the list). Checked:
     word mark on the dark page; the mark is inverted back to light ink,
     while a small white icon Dark Reader keeps light is left alone; a dark
     word mark (Allbirds) whose small path Dark Reader lights and large path
-    keeps dark gets "refill", all of it in the light ink.
+    keeps dark gets "refill", all of it in the light ink; a white word
+    mark whose paths inherit the svg's fill="var(...)" (The Guardian) is
+    inverted too.
 """
 
 import json
@@ -449,14 +451,19 @@ FILTER = "return getComputedStyle(document.getElementById(arguments[0])).filter;
 # white icon painting fill="#fff" (Dark Reader keeps it light). A dark word
 # mark (Allbirds' fill="#212121") of a small path, which Dark Reader lights
 # as text, and a large one, which it keeps dark as a background (#duo).
+# A white word mark whose paths inherit the <svg>'s
+# fill="var(--nav-text)" (The Guardian's masthead, #inherit).
 REFILLED_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 header {background:rgb(0,53,128); color:rgb(255,255,255); height:64px; display:flex; align-items:center; gap:16px}
 header a {color:inherit}
+header {--nav-text:#FFFFFF}
 </style></head><body><header><a href="/"><svg id="mark" width="144" height="24" fill="none" viewBox="0 0 144 24">
 <path d="M0 4 H60 V20 H0 Z" fill="#fff"/><path d="M70 4 H144 V20 H70 Z" fill="#fff"/></svg></a>
 <svg id="duo" width="74" height="24" fill="none" viewBox="0 0 74 24"><path d="M0 0 H3 V3 H0 Z" fill="#212121"/>
 <path d="M4 4 H74 V20 H4 Z" fill="#212121"/></svg>
+<svg id="inherit" width="144" height="24" fill="var(--nav-text)" viewBox="0 0 144 24"><path d="M0 4 H60 V20 H0 Z"/>
+<path d="M70 4 H144 V20 H70 Z"/></svg>
 <a href="#">List your property</a><a href="#" aria-label="Help"><svg id="help" width="24" height="24"
  viewBox="0 0 24 24"><path d="M4 4 H20 V20 H4 Z" fill="#fff"/></svg></a></header>
 <main>""" + TEXT * 4 + "</main></body></html>"
@@ -1537,6 +1544,10 @@ class DarkenE2E(unittest.TestCase):
             self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "mark", TILE, "invert"),
                             "white word mark Dark Reader darkened left dark: %r" % b.js(TILED, "mark", TILE))
             self.assertEqual(b.js(FILTER, "mark"), "invert(%s) hue-rotate(180deg)" % bg.TILE_INVERT)
+            # the same mark, its paths inheriting the svg's var() fill
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "inherit", TILE, "invert"),
+                            "white word mark of an inherited var() fill left dark: %r"
+                            % b.js(TILED, "inherit", TILE))
             # the small icon Dark Reader keeps light stays as it is
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             self.assertFalse(b.js(MARKED, "help", TILE), "a light icon inverted")

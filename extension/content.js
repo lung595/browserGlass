@@ -6235,7 +6235,11 @@ function oneHue(tints) {
 // large path (Allbirds' fill="#212121": its dot lit, the rest kept dark on
 // the pill it darkened), the svg gets "refill" instead: all its shapes
 // in the light ink (_CONTENT_LAYERS), as inverting would turn the lit
-// one dark.
+// one dark. A shape without a fill attribute of its own paints that of
+// the nearest element above it in the svg (fillOwner), when its fill is
+// that element's: The Guardian's white word mark sets
+// fill="var(--masthead-nav-link-text)" and Dark Reader's fill on the <svg>
+// alone, its paths inheriting both, the var() read on that element.
 const DR_FILL = "data-darkreader-inline-fill";
 const DR_FILL_VAR = "--darkreader-inline-fill";
 
@@ -6256,8 +6260,11 @@ function refilled(el) {
     if (style.fill === "none" || alpha(style.fill) < CLEAR)
       continue;
     // Dark Reader's fill, not the one "refill" paints over it
-    const y = luminance(written(shape.getAttribute("fill"))), shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));
-    if (!shape.hasAttribute(DR_FILL) || y === null || shown === null)
+    const owner = fillOwner(shape, el, style);
+    const y = luminance(written(owner && owner.getAttribute("fill").replace(/^var\((--[\w-]+)\)$/,
+      (_, name) => getComputedStyle(owner).getPropertyValue(name).trim())));
+    const shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));
+    if (!owner || !owner.hasAttribute(DR_FILL) || y === null || shown === null)
       return null;
     own.push(y);
     if (contrast(shown, bg) >= INK_RATIO)
@@ -6268,6 +6275,13 @@ function refilled(el) {
   if (lit > 0)
     return lit < own.length ? "refill" : null;
   return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO ? "invert" : null;
+}
+
+// The element in an svg `el` whose fill attribute a shape paints: the
+// shape, or the nearest one above it with the same computed fill; null.
+function fillOwner(shape, el, style) {
+  const owner = shape.closest("[fill]");
+  return owner && el.contains(owner) && (owner === shape || getComputedStyle(owner).fill === style.fill) ? owner : null;
 }
 
 // An opaque colour as a page writes it ("#fff", "white"), as rgb(), null

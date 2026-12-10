@@ -1189,7 +1189,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         refill = js[js.index("function refilled("):js.index("function rawInk(")]
         self.assertIn('const DR_FILL = "data-darkreader-inline-fill";', js)
         self.assertIn('const DR_FILL_VAR = "--darkreader-inline-fill";', js)
-        for part in ("!shape.hasAttribute(DR_FILL)",
+        for part in ("if (!owner || !owner.hasAttribute(DR_FILL) || y === null || shown === null)",
+                     # a fill inherited from the svg, its var() read there
+                     "const owner = fillOwner(shape, el, style);",
                      "if (bg === null || bg > DARK_BG)",
                      # Dark Reader's fill, not the one "refill" paints
                      "shown = luminance(written(style.getPropertyValue(DR_FILL_VAR).trim()));",
