@@ -839,7 +839,8 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ("for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {",
                      "r.width > GLYPH_BOX || r.height > GLYPH_BOX",
                      "!el.closest(CONTROLS)",
-                     "Math.min(w, h) > THIN || Math.max(w, h) > GLYPH_BOX",
+                     "Math.min(w, h) > THIN && !masked || Math.max(w, h) > GLYPH_BOX",
+                     'const masked = part === "self" && URL_IMAGE.test(style.maskImage);',
                      "contrast(paint, bg) < INK_RATIO && contrast(text, bg) >= INK_RATIO"):
             self.assertIn(part, mark)
 

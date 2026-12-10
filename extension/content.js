@@ -6485,7 +6485,10 @@ function uninverted(svg) {
 // empty element near the window, GLYPH_BOX px at most both ways, inside a
 // button or a link (or in a box that small: a menu button made of a <div>),
 // whose parts (itself, its ::before, its ::after) paint a plain colour
-// THIN px thick at most and GLYPH_BOX long at most, are ink: a part that
+// THIN px thick at most and GLYPH_BOX long at most, are ink, and so is the
+// element itself painting through a url() mask, however thick (Wikipedia's
+// 20 px menu, bookmark and page-tools icons, their #202122 turned a dark
+// grey on the dark glass), what is behind read from its parent: a part that
 // reads under INK_RATIO against what is behind, while the text colour
 // would read, is named in GLYPH and painted in the text colour. A thin rule
 // of the page (a separator, wider, outside any control) and a coloured
@@ -6522,12 +6525,13 @@ function glyph(el, r, part) {
     return false;
   const w = part === "self" ? r.width : parseFloat(style.width);
   const h = part === "self" ? r.height : parseFloat(style.height);
-  if (!(w > 0 && h > 0) || Math.min(w, h) > THIN || Math.max(w, h) > GLYPH_BOX
+  const masked = part === "self" && URL_IMAGE.test(style.maskImage);
+  if (!(w > 0 && h > 0) || Math.min(w, h) > THIN && !masked || Math.max(w, h) > GLYPH_BOX
       || style.backgroundImage !== "none" || alpha(style.backgroundColor) < OWN_BG
       || parseFloat(style.opacity) < CLEAR)
     return false;
   const thin = Math.min(r.width, r.height) <= THIN;
-  const bg = behind(thin ? el.parentElement || document.documentElement : el);
+  const bg = behind(thin || masked ? el.parentElement || document.documentElement : el);
   const paint = luminance(style.backgroundColor), text = luminance(style.color);
   return bg !== null && paint !== null && text !== null && alpha(style.color) >= CLEAR
     && contrast(paint, bg) < INK_RATIO && contrast(text, bg) >= INK_RATIO;

@@ -72,7 +72,8 @@ the list). Checked:
     inverted; a light theme takes the mark off;
   - glyphs drawn with a background that Dark Reader darkens (a menu
     button's bars: an empty span and its ::before and ::after; bars in a
-    small box) are painted in the text colour, which reads on the glass;
+    small box; an icon painted through a mask) are painted in the text
+    colour, which reads on the glass;
     a wide rule, a separator in a line of text, a thick pill and a bar
     that still reads are not glyphs; thin rules in a neutral colour Dark
     Reader leaves without contrast (the wide rule, a vertical separator
@@ -479,7 +480,9 @@ header {--nav-text:#FFFFFF}
 # darkens, painted in the page's navy text colour, as boursorama.com draws
 # its menu button: an empty <span> 26x3 and its ::before and ::after, in a
 # <button> (#burger); three empty <i> bars in a small <div> (#bars, no
-# control). Dark Reader darkens them as backgrounds. Left alone: a thin rule
+# control); a 20 px icon in a link painting its colour, from a custom
+# property, through a url() mask (#masked, Wikipedia's bookmark icon).
+# Dark Reader darkens them as backgrounds. Left alone: a thin rule
 # of the page in its light grey (#rule, wide), a short separator in a
 # line of text (#sep, outside any control), a coloured pill in a link
 # (#pill, thicker), and a bar in a light accent colour that still reads
@@ -505,10 +508,12 @@ button {color:inherit; background:none; border:0; padding:0; width:40px; height:
 #pill {display:inline-block; width:20px; height:8px; border-radius:4px; background-color:rgb(26,46,69)}
 #accent {display:inline-block; width:20px; height:3px; background-color:rgb(255,200,0)}
 #divider {display:inline-block; width:1px; height:70px; background-color:rgb(209,213,219)}
+#masked {display:inline-block; width:20px; height:20px; --icon:rgb(26,46,69); background-color:var(--icon);
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1 3h18v2H1zm0 6h18v2H1zm0 6h18v2H1z'/%3E%3C/svg%3E")}
 </style></head><body><div id="wrap"><header>
 <button type="button"><span class="box"><span id="burger"></span></span></button>
 <div id="bars"><i id="bar1"></i><i></i><i></i></div>
-<a href="#"><span id="pill"></span></a><a href="#"><span id="accent"></span></a>
+<a href="#"><span id="pill"></span></a><a href="#"><span id="accent"></span></a><a href="#"><span id="masked"></span></a>
 <div id="divider"></div><span>The federal council</span>
 </header><div id="rule"></div><p>Markets<span id="sep"></span>News</p>""" + TEXT + """</div></body></html>"""
 GLYPH = bg.ATTR_GLYPH
@@ -1588,7 +1593,10 @@ class DarkenE2E(unittest.TestCase):
                                        " === 'self before after';", mn.WAIT_TIMEOUT, GLYPH),
                             "menu bars not marked: %r" % b.js(TILED, "burger", GLYPH))
             self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "bar1", GLYPH), "bars in a box not marked")
-            for name, part in (("burger", None), ("burger", "::before"), ("burger", "::after"), ("bar1", None)):
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "masked", GLYPH, "self"),
+                            "mask icon not marked: %r" % b.js(TILED, "masked", GLYPH))
+            for name, part in (("burger", None), ("burger", "::before"), ("burger", "::after"), ("bar1", None),
+                               ("masked", None)):
                 paint = b.js(PART_BG, name, part)
                 self.assertEqual(paint, b.js(PART_COLOR, name, part), (name, part))
                 self.assertGreaterEqual(tone.contrast(paint, glass), 2, (name, part, paint, glass))
@@ -1606,7 +1614,7 @@ class DarkenE2E(unittest.TestCase):
                 self.assertEqual(paint[:3], (255, 255, 255), name)
                 shown = tuple(paint[3] * c + (1 - paint[3]) * g for c, g in zip(paint[:3], tone.rgba(glass)[:3]))
                 self.assertGreaterEqual(tone.contrast("rgb%r" % (shown,), glass), 1.5, (name, shown, glass))
-            for name in ("pill", "accent", "bar1", "burger"):
+            for name in ("pill", "accent", "bar1", "burger", "masked"):
                 self.assertFalse(b.js(MARKED, name, RULE), name + " marked as a rule")
             # a light theme: the page's own rules
             tone.set_scheme(b, False)
