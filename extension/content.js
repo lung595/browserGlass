@@ -6464,17 +6464,7 @@ function uninverted(svg) {
   const bg = behind(svg.parentElement || document.documentElement);
   if (bg === null || bg > DARK_BG)
     return false;
-  const ys = [];
-  for (const shape of svg.querySelectorAll(SHAPES)) {
-    if (shape.closest(UNPAINTED))
-      continue;
-    const style = getComputedStyle(shape);
-    for (const paint of [style.fill, style.stroke]) {
-      const y = luminance(paint);
-      if (y !== null && alpha(paint) >= CLEAR)
-        ys.push(y);
-    }
-  }
+  const ys = shapePaints(svg).map(luminance).filter((y) => y !== null);
   const read = ys.filter((y) => y > bg && contrast(y, bg) >= INK_RATIO).length;
   return ys.length > 0 && read >= UNINVERT_READ * ys.length;
 }

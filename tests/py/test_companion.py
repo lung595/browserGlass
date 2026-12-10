@@ -814,8 +814,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                      'everywhere("svg[" + DR_INVERT + "]")',
                      "if (r.width * r.height > INVERT_LARGE)",
                      "if (bg === null || bg > DARK_BG)",
-                     "if (shape.closest(UNPAINTED))",
-                     "[style.fill, style.stroke]",
+                     "shapePaints(svg).map(luminance).filter((y) => y !== null)",
                      "y > bg && contrast(y, bg) >= INK_RATIO",
                      "ys.length > 0 && read >= UNINVERT_READ * ys.length"):
             self.assertIn(part, mark)
