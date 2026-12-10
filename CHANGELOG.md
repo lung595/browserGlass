@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **A sync stopped hard while writing to the state folder no longer leaves its temporary file there until uninstall** (a render cache entry of about 1.8 MB in `render/`): only the profile, niri and companion folders were swept of stale temporary files. `render/`, `pending/` and `backup/<profile>/` are now swept too.
 - **A sync after many exclusion list edits no longer renders the page style twice**: the render cache kept the last written renders, so the style with no exclusion, read back by every edit, was dropped after six edits and rendered again (about 0.5 s). A render read back now counts as recent.
 - **Text after a bar holding a long closed menu is judged again** (a header with a hidden list of thousands of links): the bar's text was read twice, once by its own walk and once in the page's order, so it used up the 4000 text nodes read for the ink before the content after it. Each bar is now read once.
 - **The white tile of a fitted product photo placed from the right or bottom edge sits around the photo again** (`object-fit: contain` with `object-position: right 10px bottom 20px`): the offset computes to `calc(100% - 10px)`, which was read as centred, so the tile covered the wrong part of the photo's box. A `calc()` of % and px is now read as written.

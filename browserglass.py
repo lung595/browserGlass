@@ -5542,7 +5542,7 @@ _STALE_TMP = re.compile(
     + r"(?:userChrome\.css|userContent\.css|user\.js|prefs\.js|dms-glass-chrome\.css|"
     r"dms-glass-content\.css|config\.kdl|dms-browser-glass\.kdl|state\.json|state-dirs\.json|"
     r"native-dirs\.json|meta\.json|"
-    r"[0-9a-f]{12}\.json|browserglass@companion\.xpi|browserglass\.json|native-host)"
+    r"[0-9a-f]{12}\.json|[0-9a-f]{64}\.json|browserglass@companion\.xpi|browserglass\.json|native-host)"
     r"\.[a-z0-9_]{8}" + re.escape(TMP_SUFFIX))
 # One user_pref line of prefs.js / user.js: name and raw value literal.
 _PREF_LINE = re.compile(r'\s*user_pref\(\s*"((?:[^"\\\n]|\\.)*)"\s*,\s*(.*?)\s*\)\s*;\s*')
@@ -7890,6 +7890,14 @@ def cmd_sync(args, env):
         rule_needed, lock_states = _h1_rule_needed(ctx, active)
         niri_changed = _sync_niri(ctx, rule_needed)
         _remove_v0_cache(env, warnings)
+        # Our own subfolders too: render/, pending/ and backup/<pid>/ hold
+        # files write_if_changed() writes, a render entry ~1.8 MB.
+        try:
+            pids = [name for name in os.listdir(os.path.join(sdir, BACKUP_DIR)) if _PID.fullmatch(name)]
+        except OSError:
+            pids = []
+        ctx["folders"].update([os.path.join(sdir, RENDER_DIR), pending_folder(sdir)]
+                              + [backup_folder(sdir, pid) for pid in pids])
         sweep_stale_tmp(ctx["folders"])
         # The push follows the writes (a browser that restarts meanwhile
         # loads the new files) and comes before state.json is saved, under
