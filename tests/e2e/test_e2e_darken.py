@@ -147,7 +147,7 @@ the list). Checked:
     word mark (Allbirds) whose small path Dark Reader lights and large path
     keeps dark gets "refill", all of it in the light ink; a white word
     mark whose paths inherit the svg's fill="var(...)" (The Guardian) is
-    inverted too.
+    inverted too, and so is a navy word mark in a link (stripe.com).
 """
 
 import json
@@ -475,7 +475,9 @@ FILTER = "return getComputedStyle(document.getElementById(arguments[0])).filter;
 # mark (Allbirds' fill="#212121") of a small path, which Dark Reader lights
 # as text, and a large one, which it keeps dark as a background (#duo).
 # A white word mark whose paths inherit the <svg>'s
-# fill="var(--nav-text)" (The Guardian's masthead, #inherit).
+# fill="var(--nav-text)" (The Guardian's masthead, #inherit). A navy word
+# mark in a link on the white page (stripe.com's fill="#061b31"), which
+# Dark Reader keeps dark as a background (#navy), laid apart below the header.
 REFILLED_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 header {background:rgb(0,53,128); color:rgb(255,255,255); height:64px; display:flex; align-items:center; gap:16px}
@@ -489,6 +491,8 @@ header {--nav-text:#FFFFFF}
 <path d="M70 4 H144 V20 H70 Z"/></svg>
 <a href="#">List your property</a><a href="#" aria-label="Help"><svg id="help" width="24" height="24"
  viewBox="0 0 24 24"><path d="M4 4 H20 V20 H4 Z" fill="#fff"/></svg></a></header>
+<a href="/" style="position:absolute; top:80px; right:16px"><svg id="navy" width="144" height="24" fill="none"
+ viewBox="0 0 144 24"><path d="M0 4 H60 V20 H0 Z" fill="#061b31"/><path d="M70 4 H144 V20 H70 Z" fill="#061b31"/></svg></a>
 <main>""" + TEXT * 4 + "</main></body></html>"
 
 
@@ -1611,6 +1615,9 @@ class DarkenE2E(unittest.TestCase):
             self.assertEqual(len(set(fills)), 1, fills)
             self.assertGreater(tone.luminance(tone.rgba(fills[0])), 0.5, fills)
             self.assertEqual(b.js(FILTER, "duo"), "none")
+            # a navy word mark in a link Dark Reader keeps dark: inverted
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "navy", TILE, "invert"),
+                            "dark word mark Dark Reader kept dark left so: %r" % b.js(TILED, "navy", TILE))
 
     def check_glyphs(self, binary):
         routes = {"/g.html": ("text/html; charset=utf-8", GLYPH_PAGE.encode("utf-8"))}

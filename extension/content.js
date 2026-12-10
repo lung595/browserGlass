@@ -6298,7 +6298,12 @@ function oneHue(tints) {
 // the nearest element above it in the svg (fillOwner), when its fill is
 // that element's: The Guardian's white word mark sets
 // fill="var(--masthead-nav-link-text)" and Dark Reader's fill on the <svg>
-// alone, its paths inheriting both, the var() read on that element.
+// alone, its paths inheriting both, the var() read on that element. Dark
+// ink written for a light header Dark Reader darkened is kept dark the
+// same way (stripe.com's navy word mark, fill="#061b31", near-black on
+// the dark bar): an svg in a link, LOGO_SIDE px tall at most (a logo, not
+// a dark drawing), none of its shapes lit, gets "invert" whatever its own
+// tone.
 const DR_FILL = "data-darkreader-inline-fill";
 const DR_FILL_VAR = "--darkreader-inline-fill";
 
@@ -6333,7 +6338,8 @@ function refilled(el) {
     return null;
   if (lit > 0)
     return lit < own.length ? "refill" : null;
-  return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO ? "invert" : null;
+  return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO
+    || el.closest("a[href]") && el.getBoundingClientRect().height <= LOGO_SIDE ? "invert" : null;
 }
 
 // The element in an svg `el` whose fill attribute a shape paints: the

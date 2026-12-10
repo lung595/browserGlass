@@ -1213,7 +1213,9 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "if (own.length === 0 || !oneTone(own.sort((a, b) => a - b)))",
                      # lit in part: all in the light ink
                      'return lit < own.length ? "refill" : null;',
-                     'return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO ? "invert" : null;'):
+                     'return own[0] >= bg && contrast(own[0], bg) >= INK_RATIO\n'
+                     # dark ink of a logo in a link, kept dark (stripe.com)
+                     '    || el.closest("a[href]") && el.getBoundingClientRect().height <= LOGO_SIDE ? "invert" : null;'):
             self.assertIn(part, refill)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("removeAttribute(TILE)", ink)
