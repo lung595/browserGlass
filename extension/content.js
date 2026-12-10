@@ -6002,10 +6002,13 @@ function markTiles(near) {
 
 // The icons a bar with dark INK paints on an empty element at most
 // ICON_SIDE px, as its background picture or as its background colour
-// through a mask (SRF's chevrons: a white caret in a span), tiled as its
-// pictures are (lightInk: the filter comes before the mask), and the
-// elements of that kind marked before (their mark taken off once they no
-// longer are).
+// through a mask (SRF's chevrons: a white caret in a span), and the logos
+// it paints as the background picture of an element with no text and no
+// picture inside, LOGO_SIDE px tall at most (the Arch wiki's white "arch"
+// beside its blue "linux", archlogo.svg on a div holding an empty link),
+// tiled as its pictures are (lightInk: the filter comes before the mask),
+// and the elements of that kind marked before (their mark taken off once
+// they no longer are).
 const URL_IMAGE = /^url\("?([^"]+)"?\)$/;
 
 function barIcons() {
@@ -6014,12 +6017,15 @@ function barIcons() {
     if (!bar.querySelector("[" + INK + "=\"dark\"]"))
       continue;
     for (const el of bar.querySelectorAll("*")) {
-      if (PICTURES.has(el.localName) || el.firstElementChild || el.textContent.trim() || found.includes(el))
+      if (PICTURES.has(el.localName) || el.textContent.trim() || found.includes(el))
         continue;
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      if (r.width && r.width <= ICON_SIDE && r.height <= ICON_SIDE
-          && (URL_IMAGE.test(style.backgroundImage) || URL_IMAGE.test(style.maskImage)))
+      const icon = !el.firstElementChild && r.width <= ICON_SIDE && r.height <= ICON_SIDE
+        && (URL_IMAGE.test(style.backgroundImage) || URL_IMAGE.test(style.maskImage));
+      const logo = r.height <= LOGO_SIDE && URL_IMAGE.test(style.backgroundImage)
+        && !el.querySelector([...PICTURES].join());
+      if (r.width && (icon || logo))
         found.push(el);
     }
   }
@@ -6225,8 +6231,9 @@ function lightInk(el, bar = false) {
 // (python.org's white word mark beside its blue and yellow snake, made
 // for a dark header): BACK_INK of its ink at least, light grey (under
 // MONO_CHROMA) and lost, gets "back", a dark backing; its colours stay.
-// A picture is read by its pixels, and a colour logo whose white is a
-// smaller part (PyPI's) stays as it is. An inline svg is read by the
+// A picture, an <img> or a bar's background picture (the Arch wiki's
+// logo, see barIcons), is read by its pixels, and a colour logo whose
+// white is a smaller part (PyPI's) stays as it is. An inline svg is read by the
 // boxes of its shapes (svgBacked). An icon (ICON_SIDE px at most both
 // ways) is never backed: the backing's pad would dwarf it (GNOME's
 // Discourse, a 10 px calendar emoji in a category badge, its pale grey
@@ -6234,7 +6241,7 @@ function lightInk(el, bar = false) {
 function backed(el, raw, lost) {
   if (el.localName === "svg")
     return svgBacked(el, lost);
-  if (el.localName !== "img")
+  if (getComputedStyle(el).maskImage !== "none")
     return null;
   const grey = raw.inks.filter((y, i) => lost(y) && raw.tints[i] < MONO_CHROMA);
   return grey.length >= BACK_INK * raw.inks.length ? "back" : null;

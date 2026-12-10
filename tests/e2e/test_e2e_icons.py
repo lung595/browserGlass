@@ -13,6 +13,9 @@ theme:
   - an <img> logo whose white part is lost on the veil beside a blue and
     a yellow part (#py in the header, #py2 on the page) gets a dark
     backing ("back"), its colours untouched;
+  - the same logo as the background picture of a div holding an empty
+    link in the header (#arch, the Arch wiki's archlogo.svg) gets "back"
+    too;
   - an inline svg in pale blue and white in the header (#mdn) is inverted;
   - a button whose ::after paints a white mask chevron (#chev) is inked
     dark, the chevron in its ink;
@@ -82,6 +85,7 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 </style></head><body><div id="far">%(far)s</div><header id="hdr"><img id="py" width="145" height="41" alt="" src="/py.svg">
 <svg id="mdn" width="83" height="24" viewBox="0 0 83 24"><path d="M0 2h20v20H0z" fill="rgb(164,206,254)"/>
 <path d="M26 6h34v16H26z" fill="#fff"/><path d="M64 20h18v2H64z" fill="rgb(164,206,254)"/></svg>
+<div id="arch" style="width:145px; height:41px; background:url(/py.svg)"><p style="margin:0"><a href="/"></a></p></div>
 <a id="lnk" href="#">Docs</a><button id="chev" type="button">HTML</button>
 <div id="box"><div id="scrim"></div><button type="button"><span id="menu">menu</span></button></div></header>
 <div class="row"><img id="py2" width="145" height="41" alt="" src="/py.svg"><span>A colour logo on the page</span>
@@ -139,7 +143,7 @@ class IconsE2E(unittest.TestCase):
                 b.js(dk.RUN, self.content_js, self.darkreader_js, [])
                 self.assertTrue(b.wait_for(dk.TONE_IS, mn.WAIT_TIMEOUT, bg.ATTR_TONE, "light"), "the tone")
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hdr", bg.ATTR_BAR), "the header no bar")
-                for el, kind in (("py", "back"), ("py2", "back"), ("mdn", "invert"), ("acct", "invert"),
+                for el, kind in (("py", "back"), ("py2", "back"), ("arch", "back"), ("mdn", "invert"), ("acct", "invert"),
                                  ("ars", "back")):
                     self.tiled(b, el, kind)
                 self.assertTrue(b.wait_for(dk.TILED_IS, mn.WAIT_TIMEOUT, "chev", INK, "dark"),
