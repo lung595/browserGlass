@@ -22,7 +22,10 @@ theme:
   - an inline svg logo, an orange disc beside a wide white path on the
     page's glass (#ars, Ars Technica's), gets the dark backing too;
   - a colour logo whose white part is small (#color), and a toggle's
-    white knob within its blue pill (#toggle), are left alone.
+    white knob within its blue pill (#toggle), are left alone;
+  - all of these are judged behind 600 svgs far below the window earlier
+    in the document (#far: a long page's far pictures do not use up
+    TILE_ELEMENTS).
 Under a dark theme with Dark Reader: a white word mark the site's own
 invert(1) turns black in the header (#fw) gets "plain" (no filter); under
 the light theme it is left alone.
@@ -70,7 +73,8 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
   mask-image:url("%(chevron)s"); mask-size:contain}
 #scrim {position:fixed; inset:0; background:rgb(31,31,31); visibility:hidden; opacity:0.5}
 .row {display:flex; align-items:center; gap:8px; margin:16px}
-</style></head><body><header id="hdr"><img id="py" width="145" height="41" alt="" src="/py.svg">
+#far {position:absolute; top:40000px; left:0}
+</style></head><body><div id="far">%(far)s</div><header id="hdr"><img id="py" width="145" height="41" alt="" src="/py.svg">
 <svg id="mdn" width="83" height="24" viewBox="0 0 83 24"><path d="M0 2h20v20H0z" fill="rgb(164,206,254)"/>
 <path d="M26 6h34v16H26z" fill="#fff"/><path d="M64 20h18v2H64z" fill="rgb(164,206,254)"/></svg>
 <a id="lnk" href="#">Docs</a><button id="chev" type="button">HTML</button>
@@ -84,7 +88,7 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 <path d="M20 50h100v44H20zM160 50h270v44H160z" fill="#fff"/></svg>
 <svg id="toggle" width="64" height="32" viewBox="0 0 64 32"><rect width="64" height="32" rx="16" fill="#1a73e8"/>
 <circle cx="48" cy="16" r="12" fill="#fff"/></svg><span>A two-colour svg logo, a toggle</span></div>
-%(text)s</body></html>""" % {"chevron": CHEVRON, "text": dk.TEXT * 12}
+%(text)s</body></html>""" % {"chevron": CHEVRON, "text": dk.TEXT * 12, "far": '<svg width="8" height="8"></svg>' * 600}
 # A light page's white sticky header: its logo a white picture its own
 # invert(1) turns black (frame.work's class "filter-invert").
 FW_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>

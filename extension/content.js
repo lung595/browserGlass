@@ -1501,8 +1501,10 @@ function marked(selector) {
 }
 
 // The elements matching `selector` in the body and in the shadow trees
-// met (the passes over icons, pictures and glyphs: their budgets count
-// them all).
+// met (the passes over icons, pictures and glyphs, which keep those near
+// the window before counting them against their budgets: a long page's
+// thousands of far pictures would use them up, and its footer logos or a
+// QR code near the window late in the document were never judged).
 function everywhere(selector) {
   const found = [...document.body.querySelectorAll(selector)];
   for (const tree of shadows)
@@ -5432,9 +5434,9 @@ function markInk() {
   inline();
   markTiles(near);
   markUninverted(near);
-  const empty = everywhere(":empty");
-  markGlyphs(near, empty);
-  markRules(near, empty);
+  const empty = everywhere(":empty").filter(near);
+  markGlyphs(empty);
+  markRules(empty);
 }
 
 // The marks markInk sets, all taken off: on an excluded page, and at once
@@ -5828,12 +5830,12 @@ function shownSelects(near) {
 // and the like) all paint its colour, under INK_RATIO against what is
 // behind it, gets INK, and its shapes follow the readable colour like the
 // labels beside it. One Dark Reader inverts is left to markUninverted; at
-// most TILE_ELEMENTS are looked at.
+// most TILE_ELEMENTS near the window are looked at, far ones not counted.
 function markIcons(near) {
-  const svgs = everywhere("svg:not([" + DR_INVERT + "])");
+  const svgs = everywhere("svg:not([" + DR_INVERT + "])").filter(near);
   for (let i = 0; i < svgs.length && i < TILE_ELEMENTS; i++) {
     const svg = svgs[i];
-    if (!near(svg) || svg.parentElement && svg.parentElement.closest("svg") || !inColor(svg))
+    if (svg.parentElement && svg.parentElement.closest("svg") || !inColor(svg))
       continue;
     const fg = luminance(getComputedStyle(svg).color);
     const bg = behind(up(svg) || document.documentElement);
@@ -5873,7 +5875,9 @@ function inColor(svg) {
 // a white tile (TILE), as shops show product photos in a dark theme: a
 // white background and a white margin TILE_PAD wide drawn by a shadow
 // (the layout stays), round corners, no blending, no filter. Two kinds,
-// checked as the text is, at most TILE_ELEMENTS pictures near the window:
+// checked as the text is, at most TILE_ELEMENTS pictures near the window
+// (far ones not counted: Wikipedia's long lists, 2000 flags and more
+// before the footer's badges):
 // - a picture blended with multiply (or darken) into its background: a
 //   site wipes out the white of a product photo or a logo that way, and on
 //   a dark background the picture turns dark or black on black;
@@ -5938,11 +5942,9 @@ const MONO_EDGE = 2;
 const MONO_FLAT = 1.5;
 
 function markTiles(near) {
-  const pictures = [...everywhere("img, svg, canvas"), ...barIcons()];
+  const pictures = [...everywhere("img, svg, canvas"), ...barIcons()].filter(near);
   for (let i = 0; i < pictures.length && i < TILE_ELEMENTS; i++) {
     const el = pictures[i];
-    if (!near(el))
-      continue;
     const kind = tile(el);
     if (kind === null)
       el.removeAttribute(TILE);
@@ -6481,16 +6483,17 @@ function uninverted(svg) {
 // of the page (a separator, wider, outside any control) and a coloured
 // pill (thicker) are left alone. The marks stay once set (the text colour
 // reads in every theme) and go with the page's (an excluded page); at most
-// GLYPH_ELEMENTS empty elements are looked at.
+// GLYPH_ELEMENTS empty elements near the window are looked at, far ones
+// not counted.
 const GLYPH_BOX = 48;
 const GLYPH_ELEMENTS = 2000;
 const CONTROLS = "button, a[href], [role=button], summary, label";
 
-function markGlyphs(near, empty) {
+function markGlyphs(empty) {
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
     const r = el.getBoundingClientRect();
-    if (r.width > GLYPH_BOX || r.height > GLYPH_BOX || MEDIA.has(el.localName) || !near(el))
+    if (r.width > GLYPH_BOX || r.height > GLYPH_BOX || MEDIA.has(el.localName))
       continue;
     const box = el.parentElement && el.parentElement.getBoundingClientRect();
     if (!el.closest(CONTROLS) && !(box && box.width <= GLYPH_BOX && box.height <= GLYPH_BOX))
@@ -6535,7 +6538,7 @@ const RULE_THIN = 2;
 const RULE_LONG = 8;
 const RULE_READ = 1.6;
 
-function markRules(near, all) {
+function markRules(all) {
   if (!darkened) {
     for (const el of marked("[" + RULE + "]"))
       el.removeAttribute(RULE);
@@ -6545,7 +6548,7 @@ function markRules(near, all) {
   const empty = all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH));
   for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {
     const el = empty[i];
-    if (!MEDIA.has(el.localName) && near(el) && rule(el))
+    if (!MEDIA.has(el.localName) && rule(el))
       el.setAttribute(RULE, "");
   }
 }

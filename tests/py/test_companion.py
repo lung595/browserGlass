@@ -832,10 +832,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("::after { background-color: currentcolor !important; }", layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(GLYPH)", ink)
-        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(near, empty);"))
+        self.assertLess(ink.index("markUninverted(near);"), ink.index("markGlyphs(empty);"))
         mark = js[js.index("function markGlyphs("):js.index("function sample(")]
         # the :empty elements, read once for the glyphs and the rules
-        self.assertIn('const empty = everywhere(":empty");', ink)
+        self.assertIn('const empty = everywhere(":empty").filter(near);', ink)
         for part in ("for (let i = 0; i < empty.length && i < GLYPH_ELEMENTS; i++) {",
                      "r.width > GLYPH_BOX || r.height > GLYPH_BOX",
                      "!el.closest(CONTROLS)",
@@ -856,7 +856,7 @@ class ExtensionSourcesTest(unittest.TestCase):
                       % (bg.ATTR_RULE, bg.RULE_OPACITY), layers)
         ink = js[js.index("function markInk()"):js.index("function markTiles(")]
         self.assertIn("el.removeAttribute(RULE)", ink)
-        self.assertLess(ink.index("markGlyphs(near, empty);"), ink.index("markRules(near, empty);"))
+        self.assertLess(ink.index("markGlyphs(empty);"), ink.index("markRules(empty);"))
         mark = js[js.index("function markRules("):js.index("function sample(")]
         for part in ("if (!darkened) {",
                      "all.filter((el) => !el.hasAttribute(RULE) && !el.hasAttribute(GLYPH))",
@@ -1205,6 +1205,8 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("markTiles(near);", ink)
         mark = js[js.index("function markTiles("):js.index("function sample(")]
         for part in ("i < pictures.length && i < TILE_ELEMENTS",
+                     # far pictures not counted against the budget
+                     '[...everywhere("img, svg, canvas"), ...barIcons()].filter(near);',
                      # nor a picture shown through a mask (a logo wall's
                      # logos painted in the text colour)
                      "if (r.width >= TILE_WIDE * window.innerWidth || masked && PICTURES.has(el.localName))",
