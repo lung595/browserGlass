@@ -2759,15 +2759,20 @@ function inertBars(pinned) {
 // component's in its shadow tree), shown. Its rows across it in a colour
 // of their own (a promo strip, a brand row, a white nav row) are
 // see-through with the bar's (rowColors, fillBar): one veil; its buttons
-// and logos keep their colours.
+// and logos keep their colours. A fixed header is the last one up: the
+// wrapper in the flow it sits in (Figma's, its placeholder) scrolls off
+// with the page, the header stays, bare glass under a veil gone.
 const heads = new Set();
 
 function markHead(top, w, h, pinned) {
   let pick = null, menus = false;
   for (let el = top; el && el !== document.body && el !== document.documentElement; el = up(el)) {
     menus = menus || siteChrome(el);
-    if (headShape(el, w, h, pinned(el)))
+    if (headShape(el, w, h, pinned(el))) {
       pick = el;
+      if (getComputedStyle(el).position === "fixed")
+        break;
+    }
   }
   if (!pick || pick.hasAttribute(BAR) || floats.has(pick) || !(menus || siteMenus(pick) || linkRow(pick))
       || !pick.checkVisibility({visibilityProperty: true, opacityProperty: true}))

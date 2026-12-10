@@ -9,8 +9,9 @@ Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme, a light page under a light
 theme, and a light page Dark Reader darkens:
   - a header in the flow holding a fixed header at a z-index of 25 and its
-    mega menu (Figma) stays over a hero at 10 after it once veiled, with
-    no blur;
+    mega menu (Figma): the fixed header gets the veil, not its wrapper (it
+    keeps it once the page scrolls the wrapper away), and its menu stays
+    over a hero at 10 after it once veiled, with no blur;
   - a static header holding an absolute nav placed by the page, 100% of the
     window wide (Apple), keeps that nav's width;
   - a mega menu shown a while after the pointer came, with no other event,
@@ -187,10 +188,16 @@ class LiftsE2E(unittest.TestCase):
         self.run_cases(lifts_page, self.check_lifted)
 
     def check_lifted(self, b, veil):
-        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "hwrap", BAR), "the header not veiled")
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "hwrap", veil), "the header: %r" % b.js(BG, "hwrap"))
+        self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "fhead", BAR), "the header not veiled")
+        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "fhead", veil), "the header: %r" % b.js(BG, "fhead"))
+        self.assertFalse(b.js(dk.MARKED, "hwrap", BAR), "the wrapper in the flow veiled")
         self.assertEqual(b.js(TOP_AT, 100, 200), "mega", "the header's menu under the hero")
-        self.assertNotIn("blur(", b.js(BEFORE, "hwrap", "backdropFilter"))
+        self.assertNotIn("blur(", b.js(BEFORE, "fhead", "backdropFilter"))
+        # scrolled, the wrapper gone off the top: the fixed header keeps its veil
+        b.js("window.scrollTo(0, 1500);")
+        time.sleep(SETTLED_S)
+        self.assertTrue(b.js(dk.MARKED, "fhead", BAR), "the scrolled header lost its veil")
+        self.assertEqual(b.js(BG, "fhead"), veil, "the scrolled header")
 
     def test_flat_head(self):
         self.run_cases(flat_page, self.check_flat)

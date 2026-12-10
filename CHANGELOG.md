@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **A fixed header inside a wrapper in the flow keeps its veil once the page scrolls** (Figma's, its menus over the page's pictures and headings): the veil went on the wrapper, which scrolled off with the page, while the header's own white rows were cleared as rows of it, so the header was bare glass. A fixed header now gets the veil itself.
 - **Text in an element with no box of its own is readable again on a recoloured dialog** (Ars Technica's consent dialog, its paragraphs black on the dark bar): text whose element is `display: contents` was taken for hidden, so it was never inked. It is now judged by the nearest element above it that has a box.
 - **A sync stopped hard while writing to the state folder no longer leaves its temporary file there until uninstall** (a render cache entry of about 1.8 MB in `render/`): only the profile, niri and companion folders were swept of stale temporary files. `render/`, `pending/` and `backup/<profile>/` are now swept too.
 - **A sync after many exclusion list edits no longer renders the page style twice**: the render cache kept the last written renders, so the style with no exclusion, read back by every edit, was dropped after six edits and rendered again (about 0.5 s). A render read back now counts as recent.
