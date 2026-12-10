@@ -1245,7 +1245,8 @@ class ExtensionSourcesTest(unittest.TestCase):
                      # off Dark Reader's pages and the dark themes the marks
                      # turned on, only on the glass
                      "bg === null || bg > DARK_BG || !blended && !darkened && !native && !onGlass(parent)",
-                     "if (dark.length < TILE_INK * s.inks.length)",
+                     # a small logo, its dark ink flat grey, needs less of it
+                     "if (dark.length < (logo ? LOGO_INK : TILE_INK) * s.inks.length)",
                      # dark ink of one tone inverted, else tiled but an
                      # icon's or one of another origin
                      "if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)",

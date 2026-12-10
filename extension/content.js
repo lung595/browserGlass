@@ -5944,7 +5944,9 @@ function inColor(svg) {
 //   another origin stays as it is: a shop's photos; but a logo, LOGO_SIDE
 //   px tall at most, whose dark ink is flat grey, under MONO_CHROMA each,
 //   gets the tile: a partner's dark grey word beside its coloured dots,
-//   Agoda's and OpenTable's in booking.com's footer);
+//   Agoda's and OpenTable's in booking.com's footer; for such a logo
+//   LOGO_INK of dark ink is enough, its word smaller than its colours:
+//   NVIDIA's black word beside its green eye in PyPI's sponsor wall);
 // - on a page Dark Reader darkens, an opaque <img> shot on white: its
 //   outer ring of pixels near white (WHITE_Y) for at least TILE_FRAME of
 //   it, as a shop's product photos are (a JPEG whose white is baked in),
@@ -5976,6 +5978,7 @@ const TILE_ELEMENTS = 500;
 const ICON_SIDE = 32;
 const TILE_WIDE = 0.9;
 const TILE_INK = 0.4;
+const LOGO_INK = 0.3;
 const BACK_INK = 0.5;
 const TILE_CLEAR = 0.1;
 const TILE_FRAME = 0.8;
@@ -6124,12 +6127,12 @@ function tile(el) {
   if (shot)
     return "photo";
   const dark = s.inks.filter((y) => contrast(y, bg) < INK_RATIO);
-  if (dark.length < TILE_INK * s.inks.length)
+  const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark) && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);
+  if (dark.length < (logo ? LOGO_INK : TILE_INK) * s.inks.length)
     return null;
   const rest = s.inks.slice(dark.length);
   if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)
     return "invert";
-  const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark) && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);
   return icon || s.far && !logo || laidOver(el, r) ? null : "ink";
 }
 
