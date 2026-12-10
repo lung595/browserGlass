@@ -4652,6 +4652,10 @@ const INK_ELEMENTS = 1000;
 // long page (Wikipedia's language list, after an article of thousands of
 // text nodes) is past INK_NODES in the page's order. Each is read once:
 // the other walks skip the bars (roots), whose text would count twice.
+// A text slotted straight into a shadow host is read on its slot, which
+// gives it the colour of the tree it is drawn in, not on the host
+// (MeteoSwiss's "Toutes les autorités fédérales", dark on its mch-link,
+// white in the link's tree, lost on the bar's light veil).
 function shownText(near) {
   const shown = [], looked = new Set();
   const show = NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT;
@@ -4689,7 +4693,7 @@ function shownText(near) {
       }
       continue;
     }
-    const el = n.parentElement;
+    const el = n.assignedSlot || n.parentElement;
     if (!n.data.trim())
       continue;
     i++;
@@ -5877,8 +5881,11 @@ function shownSelects(near) {
 // text is: an <svg> near the window whose painted shapes (not in <defs>
 // and the like) all paint its colour, under INK_RATIO against what is
 // behind it, gets INK, and its shapes follow the readable colour like the
-// labels beside it. One Dark Reader inverts is left to markUninverted; at
-// most TILE_ELEMENTS near the window are looked at, far ones not counted.
+// labels beside it. A <use> of a sprite counts as a shape painting its
+// computed fill (MeteoSwiss's white sprite icons beside its top bar's
+// labels, an svg holding a <use> only). One Dark Reader inverts is left
+// to markUninverted; at most TILE_ELEMENTS near the window are looked at,
+// far ones not counted.
 function markIcons(near) {
   const svgs = everywhere("svg:not([" + DR_INVERT + "])").filter(near);
   for (let i = 0; i < svgs.length && i < TILE_ELEMENTS; i++) {
@@ -5894,9 +5901,9 @@ function markIcons(near) {
 
 // The paints of an svg's shapes: their computed fill and stroke, shown
 // (not none, not see-through), outside <defs> and the like.
-function shapePaints(svg) {
+function shapePaints(svg, shapes = SHAPES) {
   const all = [];
-  for (const shape of svg.querySelectorAll(SHAPES)) {
+  for (const shape of svg.querySelectorAll(shapes)) {
     if (shape.closest(UNPAINTED))
       continue;
     const style = getComputedStyle(shape);
@@ -5915,7 +5922,7 @@ function inColor(svg) {
   if (svg.querySelectorAll(SHAPES).length > ICON_SHAPES)
     return false;
   const color = getComputedStyle(svg).color;
-  const all = shapePaints(svg);
+  const all = shapePaints(svg, SHAPES + ", use");
   return all.length > 0 && all.every((paint) => paint === color);
 }
 

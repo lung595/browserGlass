@@ -21,6 +21,10 @@ theme:
     dark, the chevron in its ink;
   - a white ligature icon (#menu) in a box holding a hidden dark scrim
     over the window is inked dark, not light;
+  - a white svg holding only a <use> of a sprite symbol (#sprite) is
+    inked dark, and so is a text slotted straight into a host whose own
+    colour is dark, drawn white in its open shadow tree (#slotted: its
+    slot), MeteoSwiss's top bar;
   - a 24 px svg in a grey under 3:1 with a white part (#acct) is inverted;
   - an inline svg logo, an orange disc beside a wide white path on the
     page's glass (#ars, Ars Technica's), gets the dark backing too;
@@ -82,12 +86,18 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 #scrim {position:fixed; inset:0; background:rgb(31,31,31); visibility:hidden; opacity:0.5}
 .row {display:flex; align-items:center; gap:8px; margin:16px}
 #far {position:absolute; top:40000px; left:0}
+.sp {fill:currentColor}
+#slotted {color:rgb(31,41,55)}
 </style></head><body><div id="far">%(far)s</div><header id="hdr"><img id="py" width="145" height="41" alt="" src="/py.svg">
 <svg id="mdn" width="83" height="24" viewBox="0 0 83 24"><path d="M0 2h20v20H0z" fill="rgb(164,206,254)"/>
 <path d="M26 6h34v16H26z" fill="#fff"/><path d="M64 20h18v2H64z" fill="rgb(164,206,254)"/></svg>
 <div id="arch" style="width:145px; height:41px; background:url(/py.svg)"><p style="margin:0"><a href="/"></a></p></div>
 <a id="lnk" href="#">Docs</a><button id="chev" type="button">HTML</button>
-<div id="box"><div id="scrim"></div><button type="button"><span id="menu">menu</span></button></div></header>
+<div id="box"><div id="scrim"></div><button type="button"><span id="menu">menu</span></button></div>
+<svg id="sprite" class="sp" width="16" height="16"><use href="#dot"/></svg><span id="slotted">Federal</span></header>
+<svg width="0" height="0" style="position:absolute"><symbol id="dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></symbol></svg>
+<script>document.getElementById("slotted").attachShadow({mode: "open"}).innerHTML =
+  "<a href='#' style='color:rgb(255,255,255)'><span><slot></slot></span></a>";</script>
 <div class="row"><img id="py2" width="145" height="41" alt="" src="/py.svg"><span>A colour logo on the page</span>
 <img id="emoji" width="10" height="10" alt="" src="/emoji.svg"><span>GUADEC</span></div>
 <div class="row"><img id="color" width="145" height="41" alt="" src="/color.svg">
@@ -108,6 +118,11 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 #fw {filter:invert(1)}
 </style></head><body><header id="hdr"><a href="/"><img id="fw" width="160" height="21" alt="" src="/white.svg"></a>
 <a href="#">Laptops</a></header>%(text)s</body></html>""" % {"text": dk.TEXT * 12}
+
+# the ink of the slot in #slotted's tree, and the colour it draws its text in
+SLOT = "document.getElementById('slotted').shadowRoot.querySelector('slot')"
+SLOT_INK = "return [%s.getAttribute(arguments[0]), getComputedStyle(%s).color];" % (SLOT, SLOT)
+SLOT_INKED = "return %s.getAttribute(arguments[0]) === 'dark';" % SLOT
 
 AFTER_FILL = ("const el = document.getElementById(arguments[0]);"
               "return [getComputedStyle(el, '::after').backgroundColor, getComputedStyle(el).color];")
@@ -153,6 +168,10 @@ class IconsE2E(unittest.TestCase):
                 self.assertEqual(fill, color, "the chevron not in the ink")
                 self.assertTrue(b.wait_for(dk.TILED_IS, mn.WAIT_TIMEOUT, "menu", INK, "dark"),
                                 "the menu icon: %r" % b.js(dk.TILED, "menu", INK))
+                self.assertTrue(b.wait_for(dk.TILED_IS, mn.WAIT_TIMEOUT, "sprite", INK, "dark"),
+                                "the sprite icon: %r" % b.js(dk.TILED, "sprite", INK))
+                self.assertTrue(b.wait_for(SLOT_INKED, mn.WAIT_TIMEOUT, INK), "the slotted text: %r" % b.js(SLOT_INK, INK))
+                self.assertNotEqual(b.js(SLOT_INK, INK)[1], "rgb(255, 255, 255)", "the slotted text still white")
                 b.js("window.scrollBy(0, 10);")
                 self.assertIsNone(b.js(dk.TILED, "color", TILE), "a colour logo tiled")
                 self.assertIsNone(b.js(dk.TILED, "toggle", TILE), "a toggle's white knob backed")
