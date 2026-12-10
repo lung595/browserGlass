@@ -31,8 +31,6 @@ Item {
     property string pluginDir: ""
     property string manifest: ""
     property string script: ""
-    // True once the sweep ran (tests read it)
-    property bool swept: false
 
     visible: false
     width: 0
@@ -90,7 +88,6 @@ Item {
         });
         if (!proc)
             return false;
-        sweep.swept = true;
         return true;
     }
 
