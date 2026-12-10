@@ -719,6 +719,19 @@ header {position:sticky; top:0; height:0; z-index:50}
 # from it once the layer is glass).
 PILL_LAYER_PAGE = PILL_PAGE.replace('<div id="long">', '<div id="page" style="background:rgb(255,255,255)"><div id="long">').replace(
     "</div></body>", "</div></div></body>")
+# A light page whose footer strip (python.org's) fades from dark blue into
+# the page's white: the white made see-through, its light-blue copyright
+# line at the foot stands on the light glass and is inked; a white row at
+# its top, on the dark blue, keeps its colour.
+FOOT_FADE_PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
+html, body {margin:0; background:transparent; color:rgb(20,20,20)}
+#page {background:rgb(255,255,255); min-height:300vh}
+#foot {height:100px; background-image:linear-gradient(rgb(30,65,94) 10%, rgb(255,255,255) 90%)}
+#foot p {margin:0; position:relative}
+#links {top:4px; color:rgb(255,255,255)}
+#copy {top:45px; color:rgb(117,168,211)}
+</style></head><body><div id="page"><div id="foot"><p id="links">Help &amp; General Contact</p>
+<p id="copy">Copyright 2001-2026</p></div>""" + dk.TEXT + """</div></body></html>"""
 # The fading list on a dark page by design, into the page's own colour.
 DARK_FADE_PAGE = (LIGHT_GLASS_PAGE.replace("color:rgb(20,20,20)", "color:rgb(235,235,235)")
                   .replace("rgba(255,255,255,0)", "rgba(18,20,22,0)").replace("rgba(255,255,255,0.5)", "rgba(18,20,22,0.5)")
@@ -1671,7 +1684,8 @@ class LayersE2E(unittest.TestCase):
         routes = {"/g.html": ("text/html; charset=utf-8", LIGHT_GLASS_PAGE.encode("utf-8")),
                   "/d.html": ("text/html; charset=utf-8", DARK_FADE_PAGE.encode("utf-8")),
                   "/pill.html": ("text/html; charset=utf-8", PILL_PAGE.encode("utf-8")),
-                  "/pill-layer.html": ("text/html; charset=utf-8", PILL_LAYER_PAGE.encode("utf-8"))}
+                  "/pill-layer.html": ("text/html; charset=utf-8", PILL_LAYER_PAGE.encode("utf-8")),
+                  "/foot.html": ("text/html; charset=utf-8", FOOT_FADE_PAGE.encode("utf-8"))}
         after = "return getComputedStyle(document.getElementById(arguments[0]), '::after').backgroundImage"
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
@@ -1723,6 +1737,16 @@ class LayersE2E(unittest.TestCase):
                                   ("rgb(255, 255, 255)", "rgba(247, 249, 255, 0.95)"))
                 if page == "/pill-layer.html":
                     self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "page", CANVAS), "the white layer not glass")
+
+            # a footer strip fading from dark blue into the page's white:
+            # the light-blue line at its see-through foot inked, the white
+            # row on its dark top left alone
+            b.navigate(srv.url("/foot.html", "light.test"))
+            b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+            self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "foot", "data-browserglass-fade"), "the strip not faded")
+            self.assertTrue(b.wait_for(dk.TILED + " === 'dark';", mn.WAIT_TIMEOUT, "copy", INK),
+                            "a light-blue line at the strip's see-through foot not inked: %r" % b.js(dk.TILED, "copy", INK))
+            self.assertIsNone(b.js(dk.TILED, "links", INK), "the white row on the strip's dark top inked")
 
             # the same fade on a dark page into its own colour
             tone.set_scheme(b, True)

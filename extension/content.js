@@ -4871,7 +4871,18 @@ function behind(el, follow = true, worst = false, ink = false) {
     const own = face(p);
     if (own !== undefined)
       return underTints(own, tints);
-    if (picture(style))
+    // a page gradient made see-through (FADE) is read where the text sits,
+    // over what shows through it, not as a picture
+    const fill = p.hasAttribute(FADE) ? fadeAt(style, p, el) : null;
+    if (fill) {
+      const [y, a] = fill;
+      if (a >= SOLID)
+        return underTints(y, tints);
+      if (a > 0) {
+        const under = behind(up(p) || root, follow, worst, ink);
+        return underTints(under === null ? null : mixed(y, a, under), tints);
+      }
+    } else if (picture(style))
       return underTints(null, tints);
     const a = alpha(style.backgroundColor);
     if (a >= OWN_BG && !(ink && a < SOLID && !p.hasAttribute(BAR)))
@@ -4896,6 +4907,71 @@ function behind(el, follow = true, worst = false, ink = false) {
     }
   }
   return underTints(glassUnder(ink), tints);
+}
+
+// What a gradient made see-through (FADE) paints at the middle of `el`
+// ([luminance, alpha], its stops mixed premultiplied as the browser
+// does), for a single linear gradient down or up its box: python.org's
+// footer strip, dark blue fading to the glass, its light-blue links and
+// copyright line read as on a picture and left lost on the light glass.
+// Null for any other gradient, still read as a picture.
+const DOWN = /^(to bottom|180deg)$/;
+const UP = /^(to top|0deg)$/;
+
+function fadeAt(style, p, el) {
+  const m = /^linear-gradient\((.*)\)$/.exec(style.backgroundImage);
+  if (!m)
+    return null;
+  const args = split(m[1]);
+  const color = (arg) => (arg.match(PAINT) || [/^transparent\b/.test(arg) ? "transparent" : null])[0];
+  let down = true;
+  if (color(args[0]) === null) {
+    down = DOWN.test(args[0]);
+    if (!down && !UP.test(args[0]))
+      return null;
+    args.shift();
+  }
+  const box = p.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const stops = [];
+  for (const arg of args) {
+    const c = color(arg);
+    const rgb = c === "transparent" ? [0, 0, 0] : c && channels(c);
+    if (!rgb)
+      return null;
+    const at = arg.replace(c, "").trim().split(/\s+/).filter(Boolean);
+    for (const pos of at.length ? at : [null]) {
+      const t = pos === null ? null : pos.endsWith("%") ? parseFloat(pos) / 100
+        : pos.endsWith("px") ? parseFloat(pos) / box.height : NaN;
+      if (Number.isNaN(t))
+        return null;
+      stops.push({rgb, a: alpha(c), t});
+    }
+  }
+  if (stops.length < 2)
+    return null;
+  // stops with no place: the ends at 0 and 1, the others spread between
+  // their neighbours; none before the one above it
+  stops[0].t ??= 0;
+  stops[stops.length - 1].t ??= 1;
+  for (let i = 1, last = 0; i < stops.length; i++)
+    if (stops[i].t !== null) {
+      for (let j = last + 1; j < i; j++)
+        stops[j].t = stops[last].t + (stops[i].t - stops[last].t) * (j - last) / (i - last);
+      last = i;
+    }
+  for (let i = 1; i < stops.length; i++)
+    stops[i].t = Math.max(stops[i].t, stops[i - 1].t);
+  const y = (r.top + r.height / 2 - box.top) / box.height;
+  const t = down ? y : 1 - y;
+  const i = stops.findIndex((s) => s.t >= t);
+  const [s, e] = i < 0 ? [stops[stops.length - 1], stops[stops.length - 1]] : i === 0 ? [stops[0], stops[0]]
+    : [stops[i - 1], stops[i]];
+  const k = e.t > s.t ? (t - s.t) / (e.t - s.t) : 1;
+  const a = s.a + (e.a - s.a) * k;
+  if (a <= 0)
+    return [0, 0];
+  const [cr, cg, cb] = s.rgb.map((v, n) => (v * s.a * (1 - k) + e.rgb[n] * e.a * k) / a / 255);
+  return [rgbLuminance(linear(cr), linear(cg), linear(cb)), a];
 }
 
 // Whether `kid` is a table's caption (display: table-caption: Wikipedia's

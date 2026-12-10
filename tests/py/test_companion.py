@@ -1274,7 +1274,12 @@ class ExtensionSourcesTest(unittest.TestCase):
             self.assertIn(part, icons)
         behind = js[js.index("function behind(el, follow = true, worst = false, ink = false)"):js.index("function markInk()")]
         # an image behind the text: no guess
-        self.assertIn("if (picture(style))\n      return underTints(null, tints);", behind)
+        self.assertIn("} else if (picture(style))\n      return underTints(null, tints);", behind)
+        # a page gradient made see-through (FADE): read where the text
+        # sits, over what shows through it (python.org's footer strip)
+        self.assertIn("const fill = p.hasAttribute(FADE) ? fadeAt(style, p, el) : null;", behind)
+        self.assertIn("return underTints(under === null ? null : mixed(y, a, under), tints);", behind)
+        self.assertIn("const t = down ? y : 1 - y;", behind)
         self.assertIn("const glass = glassOver(null);", behind)
         # a translucent root over the glass, mixed in sRGB as the browser does
         self.assertIn("linear(a * encoded(own) + (1 - a) * encoded(g))", behind)
