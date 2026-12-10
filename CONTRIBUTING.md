@@ -141,6 +141,7 @@ browserGlass/
 │   ├── logic.js                 # pure daemon logic (argv, settings JSON, status, toasts)
 │   ├── launcher.js              # pure launcher logic (query parsing, items, toasts)
 │   ├── keeper.js                # creates the sweep process outside the plugin's context
+│   ├── qmlutils.js              # findSettings(): DMS's settings lookup, for SliderRow and SiteList
 │   ├── UninstallSweep.qml       # uninstall when the plugin folder is deleted
 │   ├── SweepProcess.qml         # the sweep's Process
 │   ├── StatusBlock.qml          # status (settings page)

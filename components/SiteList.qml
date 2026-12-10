@@ -2,6 +2,7 @@ import QtQuick
 import qs.Common
 import qs.Widgets
 import qs.DCommon.Widgets
+import "qmlutils.js" as QmlUtils
 
 // The dedicated site styles (`sites --json`, cached by the daemon) with a
 // search field and one switch each. A switched-off style's name goes to the
@@ -62,13 +63,7 @@ Column {
     }
 
     function _settings() {
-        let item = list.parent;
-        while (item) {
-            if (item.saveValue !== undefined && item.loadValue !== undefined)
-                return item;
-            item = item.parent;
-        }
-        return null;
+        return QmlUtils.findSettings(list.parent);
     }
 
     // Strings or {name} objects (logic.js accepts both); kept as names
