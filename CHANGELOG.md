@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **The white tile of a fitted product photo placed from the right or bottom edge sits around the photo again** (`object-fit: contain` with `object-position: right 10px bottom 20px`): the offset computes to `calc(100% - 10px)`, which was read as centred, so the tile covered the wrong part of the photo's box. A `calc()` of % and px is now read as written.
 - **Mask icons are readable again on darkened pages** (Wikipedia's menu, bookmark and page-tools icons): Dark Reader darkened the colour they paint through their mask to a dark grey, lost on the dark bar and glass. An empty icon of 48 px at most in a button or link, painting through a `url()` mask in a colour that no longer reads, is now drawn in its text colour.
 - **A small emoji on the light glass no longer gets a black plate** (the 10 px calendar emoji in a GNOME Discourse category badge): its pale grey body was read as a two-colour logo's lost white part and given the dark backing, whose pad made a black blob twice its size touching the label. An icon of 32 px or less is never backed now.
 - **Small partner logos from another site are readable again on darkened pages** (Agoda's and OpenTable's in booking.com's footer): their dark grey word was lost on the dark page beside their coloured dots, since a picture from another origin was never put on a white tile. A logo no taller than 96 px whose dark part is flat grey now gets the tile.

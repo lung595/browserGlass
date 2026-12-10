@@ -6016,12 +6016,17 @@ function fitted(el) {
   const dw = w - nw * k, dh = h - nh * k;
   if (dw < 1 && dh < 1)
     return null;
-  const [x, y] = style.objectPosition.split(" ").map((v, i) => placed(v, i ? dh : dw));
+  // split on the spaces outside calc(): an offset from the right or bottom
+  // edge computes to calc(100% - 10px)
+  const [x, y] = style.objectPosition.split(/ (?![^(]*\))/).map((v, i) => placed(v, i ? dh : dw));
   return [y, dw - x, dh - y, x].map((v) => Math.max(0, Math.round(v)));
 }
 
-// An object-position value along a side with `room` px to spare.
+// An object-position value along a side with `room` px to spare: px, %,
+// or a calc() of both, the sum of its terms.
 function placed(value, room) {
+  if (value.startsWith("calc("))
+    return value.slice(5, -1).replace(/ - /g, " + -").split(" + ").reduce((sum, t) => sum + placed(t, room), 0);
   const n = parseFloat(value);
   if (isNaN(n))
     return room / 2;

@@ -57,7 +57,8 @@ the list). Checked:
     black square under 24 px, thin black lines with a red accent 24 px
     square, whatever the share of red, a black one blended with multiply);
     an opaque product photo shot on white (a JPEG, in an absolute box,
-    faded in once loaded) is on a white tile too;
+    faded in once loaded) is on a white tile too, around the photo as
+    shown, also when placed from its box's right and bottom edges;
     left alone: a photo as wide as the page, the same ink from another
     origin (its pixels cannot be read), a light logo, an opaque photo
     filling its frame, a shaded round avatar, a round avatar shot on white,
@@ -1463,6 +1464,16 @@ class DarkenE2E(unittest.TestCase):
             self.assertLess(b.chrome_js(BRIGHTEST, *band), 128, "the tile over the empty band")
             photo = [box[0] + 2, box[1] + 22, 10, 6]
             self.assertGreaterEqual(b.chrome_js(BRIGHTEST, *photo), 250, "the photo's white not shown")
+            # placed by offsets from the right and bottom edges (computed
+            # as calc(100% - 10px)): 30 px above it, 10 px below
+            b.js("document.head.insertAdjacentHTML('beforeend', '<style>#shot {object-position:right 0px bottom 10px}</style>');"
+                 "document.getElementById('shot').dispatchEvent(new Event('load'));")
+            self.assertTrue(b.wait_for("const s = document.getElementById('shot').style;"
+                                       "return s.getPropertyValue(arguments[0]) === '30px';",
+                                       mn.WAIT_TIMEOUT, bg.TILE_SIDES[0]), "offset photo's sides not set")
+            self.assertEqual(b.js("const s = document.getElementById('shot').style;"
+                                  "return arguments[0].map((name) => s.getPropertyValue(name));",
+                                  list(bg.TILE_SIDES)), ["30px", "0px", "10px", "0px"])
             # a multiplied photo fitted in its box: tiled whole (the white
             # card it was blended into)
             self.assertTrue(b.wait_for(TILED + " === 'blend';", mn.WAIT_TIMEOUT, "fit", TILE), "fit not tiled")
