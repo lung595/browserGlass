@@ -1524,6 +1524,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("if (fetching) {\n    restyleWaits = true;\n    return;\n  }", restyle)
         self.assertIn("if (!fetching && restyleWaits) {", fetcher)
         self.assertIn("adoptedStyleSheets.wrappedJSObject", restyle)
+        # the steps between the full walks read each known tree's sheets
+        # once, never walking into it (each nested tree met once per ancestor)
+        self.assertIn("else if (host.shadowRoot)\n        adopted(host.shadowRoot, left);\n  }", restyle)
+        self.assertEqual(restyle.count("undarkened("), 3)
         for method in (".filter(", ".find(", ".forEach(", ".map("):
             self.assertNotIn(method, restyle[restyle.index("function undarkened("):])
         self.assertLess(restyle.index("DarkReader.disable();"), restyle.index("DarkReader.enable(theme, DR_FIXES);"))

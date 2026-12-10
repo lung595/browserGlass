@@ -1101,8 +1101,10 @@ function adopted(tree, found) {
 
 // The full walk of the document runs on the first and last step of a
 // settle and on the first restyle after Dark Reader started; the steps in
-// between look in the shadow trees already known (a tree attached later
-// is met by the next full walk).
+// between read only the sheets of the shadow trees already known, each
+// tree once, never walking into them (a walk there met the trees nested in
+// it again, once per ancestor; a tree attached later is met by the next
+// full walk).
 const shadowHosts = new Set();
 let restyleFull = true;
 
@@ -1118,10 +1120,8 @@ function restyle() {
     for (const host of shadowHosts)
       if (!host.isConnected)
         shadowHosts.delete(host);
-      else if (host.shadowRoot) {
+      else if (host.shadowRoot)
         adopted(host.shadowRoot, left);
-        undarkened(host.shadowRoot, left);
-      }
   }
   if (!left.length)
     return;
