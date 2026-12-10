@@ -328,7 +328,10 @@ def svg(width, height, body):
 # below #screen (the page no taller), and a wide, short picture of thin
 # black strokes (#tagline: Wikipedia's tagline, 140 by 11 px, whose
 # strokes drawn 8 px high are too faint to count: inverted), laid on the
-# right below #vinyl.
+# right below #vinyl, and a grey shield beside white strokes, more white
+# than grey (#burst: DuckDuckGo's shield-burst-dark.svg, drawn for a dark
+# page: left alone, a white tile would hide its strokes), laid on the right
+# beside #vinyl.
 INK_RECT = '<rect x="10" y="10" width="100" height="20" fill="black"/>'
 INK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40">' + INK_RECT + '</svg>'
 PHOTO = svg(120, 80, '<rect width="120" height="80" fill="white"/>'
@@ -388,6 +391,10 @@ PICTURES = (
     ("tagline", svg(140, 11, "".join('<rect x="%d" y="2" width="0.6" height="7" fill="black"/>' % (2 + 4 * i)
                                      for i in range(34))),
      'width="140" height="11" style="position:absolute; top:580px; right:20px; margin:0"'),
+    ("burst", svg(80, 80, '<path d="M30 20 A20 20 0 0 0 30 60 Z" fill="rgb(68,68,68)"/>'
+                          + "".join('<rect x="40" y="%d" width="32" height="6" fill="white"/>' % y
+                                    for y in (12, 26, 40, 54, 68))),
+     'width="80" height="80" style="position:absolute; top:480px; right:160px; margin:0"'),
 )
 # A see-through shaded drawing (the ink of #puck) peeking over the edge of
 # a larger opaque picture (#screen, an editorial screenshot): what is
@@ -1554,9 +1561,10 @@ class DarkenE2E(unittest.TestCase):
                 self.assertEqual(look, ["invert(%s) hue-rotate(180deg)" % bg.TILE_INVERT, "rgba(0, 0, 0, 0)", "none"], name)
             # left as they are: a full-bleed photo, a picture of another
             # origin (unreadable), a light logo, an opaque photo filling
-            # its frame, a shaded avatar, a round one shot on white
+            # its frame, a shaded avatar, a round one shot on white, grey
+            # ink beside more white ink (lost on a white tile)
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
-            for name in ("hero", "far", "sun", "opaque", "avatar", "round"):
+            for name in ("hero", "far", "sun", "opaque", "avatar", "round", "burst"):
                 self.assertFalse(b.js(MARKED, name, TILE), name + " tiled")
             # a logo painted through its mask in the text colour Dark
             # Reader lightens (its own pixels pushed out of its box): its
@@ -1573,7 +1581,9 @@ class DarkenE2E(unittest.TestCase):
             b.js("document.getElementById('late').src = arguments[0];", PHOTO)
             self.assertTrue(b.wait_for(TILED + " === 'blend';", 3.0, "late", TILE),
                             "multiplied photo loaded late not tiled")
-            # a light theme: the page's own white, no tile left
+            # a light theme: the page's own white, no tile left (#burst,
+            # drawn for a dark page, gone: a site serves its light one)
+            b.js("document.getElementById('burst').remove();")
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"
                                        " && !document.querySelector('[' + arguments[0] + ']');",

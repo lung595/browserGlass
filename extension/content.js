@@ -6011,6 +6011,10 @@ function inColor(svg) {
 //   Agoda's and OpenTable's in booking.com's footer; for such a logo
 //   LOGO_INK of dark ink is enough, its word smaller than its colours:
 //   NVIDIA's black word beside its green eye in PyPI's sponsor wall);
+//   one whose readable part is mostly near white (WHITE_Y), more of it
+//   than of its dark ink, is left alone: drawn for a dark page, its white
+//   would be lost on the tile (DuckDuckGo's shield-burst-dark.svg, a grey
+//   shield half beside white strokes);
 // - on a page Dark Reader darkens, an opaque <img> shot on white: its
 //   outer ring of pixels near white (WHITE_Y) for at least TILE_FRAME of
 //   it, as a shop's product photos are (a JPEG whose white is baked in),
@@ -6198,6 +6202,8 @@ function tile(el) {
   const rest = s.inks.slice(dark.length);
   if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)
     return "invert";
+  if (rest.filter((y) => y >= WHITE_Y).length > dark.length)
+    return null;
   return icon || s.far && !logo || laidOver(el, r) ? null : "ink";
 }
 
