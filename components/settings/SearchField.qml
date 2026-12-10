@@ -15,7 +15,6 @@ Item {
     signal released
 
     readonly property bool typed: view.query !== ""
-    readonly property string text: input.text
     // Set from the field's focus signal: DMS 2.0.0 has no `inputFocused` yet
     property bool fieldFocus: false
     readonly property string hintText: typed ? I18n.trFor("browserGlass", "Esc clears") : view.compact ? "/" : I18n.trFor("browserGlass", "Ctrl+F or /")
