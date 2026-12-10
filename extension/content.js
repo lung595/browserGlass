@@ -1902,7 +1902,7 @@ function markCanvas() {
     : (clear(root) || tinted(root)) && clear(document.body);
   glassPage = glass;
   for (const el of marked("[" + CANVAS + "]"))
-    if (!glass || (!large(el) && !tall(el) && !wide(el) && el.getAttribute(CANVAS) !== FILL)) {
+    if (!glass || (!wide(el) && !tall(el) && el.getAttribute(CANVAS) !== FILL)) {
       el.removeAttribute(CANVAS);
       // its pseudo-element painted it (underPaint); markFills' are on bars
       if (!/^(fixed|sticky)$/.test(getComputedStyle(el).position))
@@ -1926,7 +1926,7 @@ function markCanvas() {
   // a see-through element painted by a pseudo-element of its own
   // (underPaint): a layer, that pseudo-element see-through (FILLED)
   const painter = (el) => {
-    if (!(large(el) || wide(el) || tall(el)) || pinned(el))
+    if (!(wide(el) || tall(el)) || pinned(el))
       return false;
     const paint = underPaint(el);
     if (!paint || !(large(el) || column(el, paint.color)))

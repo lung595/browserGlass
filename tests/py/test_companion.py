@@ -543,7 +543,9 @@ class ExtensionSourcesTest(unittest.TestCase):
             self.assertIn(name, js[js.index("const NOT_FILLS"):js.index("function markFills()")])
         # fills keep their mark while small, and go with the page's layers
         mark = js[js.index("function markCanvas()"):js.index("function markFills()")]
-        self.assertIn("if (!glass || (!large(el) && !tall(el) && !wide(el) && el.getAttribute(CANVAS) !== FILL))", mark)
+        self.assertIn("if (!glass || (!wide(el) && !tall(el) && el.getAttribute(CANVAS) !== FILL))", mark)
+        # large() implies wide(): neither test reads it, wide() first spares tall()'s pile()
+        self.assertIn("if (!(wide(el) || tall(el)) || pinned(el))", mark)
         # every pass that marks the bars marks the fills after them
         for at in [i for i in range(len(js)) if js.startswith("markBars();", i)]:
             self.assertTrue(js[at:].split("\n", 2)[1].strip() == "markFills();", js[at - 80:at + 40])
