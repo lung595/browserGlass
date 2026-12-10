@@ -26,7 +26,10 @@ page under a light theme, and a light page Dark Reader darkens:
   - a dropdown placed from an empty 0x0 anchor inside a card, at a high
     z-index, its fill made see-through by a site style (DuckDuckGo's
     translation language list): the veil, never bare glass over the
-    card's text.
+    card's text;
+  - the cookie dialog's dark text in a display: contents element, with
+    no box of its own (Ars Technica's consent dialog): inked light on
+    the dark veil.
 """
 
 import os
@@ -105,6 +108,12 @@ html, body {margin:0; background:rgb(18,20,22); color:rgb(235,235,235)}
 <a href="#">Three</a></div></nav>
 <nav class="nav"><button id="item2">Resources</button><div class="menu" id="menu2"><a href="#">Blog</a>
 <a href="#">Guides</a></div></nav></header><div style="height:300vh">""" + dk.TEXT * 10 + """</div></body></html>"""
+# The cookie dialog's text in a display: contents element, with no box of
+# its own (Ars Technica's consent dialog).
+CONTENTS_PAGE = DARK_PAGE.replace(
+    "<p>We use cookies to improve your experience.</p>",
+    '<div><div id="part" style="display:contents; color:rgb(20,20,20)">We use cookies to improve your experience.'
+    '</div></div>')
 # A menu shown on hover holding an entry whose flyout shows on :hover too
 # (no DOM change), its text dark on the menu's dark veil.
 FLYOUT_PAGE = MENUS_PAGE.replace(
@@ -290,6 +299,24 @@ class FloatsE2E(unittest.TestCase):
                 self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "list", VEILS["dark"]),
                                 "the dropdown's veil: %r" % b.js(BG, "list"))
                 self.assertFalse(b.js(dk.MARKED, "card", BAR), "the card veiled")
+
+    def test_contents_text(self):
+        routes = {"/c.html": ("text/html; charset=utf-8", CONTENTS_PAGE.encode("utf-8"))}
+        for name, binary in tone.browsers():
+            with self.subTest(browser=name), mn.TestServer(routes) as srv, \
+                    mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
+                tone.set_scheme(b, True)
+                b.navigate(srv.url("/c.html", "dark.test"))
+                b.js(dk.RUN, self.content_js, self.darkreader_js, [])
+                self.assertTrue(b.wait_for("return document.documentElement.hasAttribute(arguments[0]);",
+                                           mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
+                b.js(OPEN, "wrap", "flex")
+                self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "box", VEILS["dark"]),
+                                "the dialog's veil: %r" % b.js(BG, "box"))
+                color = "return getComputedStyle(document.getElementById('part')).color;"
+                self.assertTrue(b.wait_for(color[:-1] + " !== 'rgb(20, 20, 20)';", mn.WAIT_TIMEOUT),
+                                "the dialog's text left dark on the veil: %r" % b.js(color))
+                self.assertGreater(tone.luminance(tone.rgba(b.js(color))), 0.5, b.js(color))
 
     def move(self, b, element_id):
         b.send("WebDriver:PerformActions", {"actions": [{"type": "pointer", "id": "mouse",

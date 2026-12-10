@@ -4666,7 +4666,15 @@ function shownText(near) {
     if (!el || looked.has(el))
       continue;
     looked.add(el);
-    if (near(el) && el.checkVisibility({visibilityProperty: true, opacityProperty: true}))
+    // a display: contents element has no box of its own: its text is
+    // judged near and shown by the nearest ancestor that has one, its own
+    // visibility still read (Ars Technica's consent dialog, whose
+    // paragraphs sit in such elements, stayed black on the dark bar)
+    let box = el;
+    while (box && getComputedStyle(box).display === "contents")
+      box = up(box);
+    if (box && near(box) && box.checkVisibility({visibilityProperty: true, opacityProperty: true})
+        && (box === el || getComputedStyle(el).visibility === "visible"))
       shown.push(el);
   }
   return shown;

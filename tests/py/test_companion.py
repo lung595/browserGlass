@@ -738,7 +738,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("if (roots.has(n))\n      return NodeFilter.FILTER_REJECT;", shown)
         self.assertIn("const walkers = [document.body, ...roots]", shown)
         self.assertLess(shown.index("if (!n.data.trim())"), shown.index("i++;"))
-        self.assertIn("if (near(el) && el.checkVisibility(", shown)
+        self.assertIn("if (box && near(box) && box.checkVisibility(", shown)
         # a mark taken off with the page's transitions held, the style
         # attribute put back after one flush, once the marks are set
         self.assertIn('el.style.setProperty("transition", "none", "important");', mark)
