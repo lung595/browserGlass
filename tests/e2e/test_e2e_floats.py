@@ -140,6 +140,20 @@ FRAMES_TO_BAR = ("const item = document.getElementById(arguments[0]), menu = doc
                  "    if (n < 120) requestAnimationFrame(step);"
                  "  });"
                  "}, {once: true});")
+# window.__passes: the hover's float passes (floatsPass, told by the stack
+# of its hit tests) run from the hover of arguments[0] until the late pass
+# is due (FLOAT_LATE_MS, arguments[1])
+FLOAT_PASSES = ("const item = document.getElementById(arguments[0]), hits = document.elementsFromPoint;"
+                "const late = arguments[1]; let start = 0, counted = false; window.__passes = 0;"
+                "document.elementsFromPoint = function (...a) {"
+                "  if (start && !counted && performance.now() - start < late"
+                "      && /\\bfloatsPass@/.test(new Error().stack)) {"
+                "    window.__passes++; counted = true; queueMicrotask(() => { counted = false; });"
+                "  }"
+                "  return hits.apply(this, a);"
+                "};"
+                "item.addEventListener('pointerover', () => { start = performance.now(); }, {once: true});")
+FLOAT_LATE_MS = 500
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
 class FloatsE2E(unittest.TestCase):
@@ -217,7 +231,8 @@ class FloatsE2E(unittest.TestCase):
 
     def test_next_menu(self):
         # the pointer from one menu of the header to the next within
-        # 200 ms: the second menu veiled within 2 frames of the hover
+        # 200 ms: the second menu veiled within 2 frames of the hover, by
+        # one float pass (the one waiting for the gap not run as well)
         routes = {"/m.html": ("text/html; charset=utf-8", MENUS_PAGE.encode("utf-8"))}
         for name, binary in tone.browsers():
             with self.subTest(browser=name), mn.TestServer(routes) as srv, \
@@ -230,10 +245,13 @@ class FloatsE2E(unittest.TestCase):
                 self.move(b, "item1")
                 self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "menu1", BAR), "the first menu not veiled")
                 b.js(FRAMES_TO_BAR, "item2", "menu2", BAR)
+                b.js(FLOAT_PASSES, "item2", FLOAT_LATE_MS)
                 self.move(b, "item2")
                 self.assertTrue(b.wait_for("return window.__frames !== undefined;", mn.WAIT_TIMEOUT),
                                 "the second menu never veiled")
                 self.assertLessEqual(b.js("return window.__frames;"), 2, "the second menu veiled late")
+                time.sleep(1)
+                self.assertEqual(b.js("return window.__passes;"), 1, "float passes for one hover")
 
     def test_nested_flyout(self):
         # the pointer inside a veiled menu onto an entry opening a :hover

@@ -6748,7 +6748,10 @@ function loaded(e) {
 // first request after a quiet time runs in the next frame, the next ones once
 // the gap is over (a timer, then a frame; no frame polling). The gap grows
 // with the time a pass takes (GAP_COST times it): a slow computer spends a
-// third of its time on them at most, not all of it.
+// third of its time on them at most, not all of it. A pass run at once
+// (timed called directly: a hover menu just opened, a tab shown, a tone
+// flipped) serves the request waiting for its gap, whose timer and frame
+// are dropped (unqueue): it ran twice in one gap otherwise.
 const GAP_COST = 3;
 
 function throttled(state, run) {
@@ -6764,8 +6767,14 @@ function throttled(state, run) {
     }, wait);
 }
 
+function unqueue(state) {
+  clearTimeout(state.timer);
+  cancelAnimationFrame(state.frame);
+  state.timer = state.frame = 0;
+}
+
 function timed(state, run) {
-  state.frame = 0;
+  unqueue(state);
   const start = performance.now();
   run();
   const end = performance.now();
@@ -7179,12 +7188,15 @@ function asleep() {
 
 // A tab shown: what waited runs in the next frame, after Dark Reader's own
 // listener swapped its fallback for the real styles, before the first
-// paint; while the fallback is still there, a frame later (DR_TRIES).
+// paint; while the fallback is still there, a frame later (DR_TRIES). The
+// ink pass queued while hidden (a frame Firefox holds for a hidden tab)
+// is dropped: it would run first in that frame, against the fallback.
 const DR_TRIES = 3;
 
 function tabShown() {
   if (document.hidden || !(hiddenSkipped || pendingScheme))
     return;
+  unqueue(inkState);
   let tries = 0;
   requestAnimationFrame(function wake() {
     if (document.querySelector(".darkreader--fallback") && ++tries < DR_TRIES) {
