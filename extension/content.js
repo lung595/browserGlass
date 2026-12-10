@@ -306,8 +306,9 @@ function panel(el) {
 // Text drawn over a picture (an <img>, a <video>, a <canvas>, an <svg> or
 // a background image sized to cover its box, not a texture nor an icon,
 // under its middle: a shop's white headlines on its banners) is read on
-// the picture, as on a card, a dialog's scrim laid over both aside. One hit test per element in the window, at
-// most PICTURE_TESTS elements per measure. Text out of the window cannot
+// the picture, as on a card, in the tone's vote and by the ink (inkText),
+// a dialog's scrim laid over both aside. One hit test per element in the
+// window, at most PICTURE_TESTS elements per measure. Text out of the window cannot
 // be hit tested: it is on a picture when, up to PICTURE_DEPTH parents up
 // (not past a layer of the page or a card), a parent shows a background
 // image sized to cover or holds a picture whose box takes in the text's
@@ -5472,6 +5473,7 @@ function markInk() {
       el.removeAttribute(INK);
     }
   faces = new Map();
+  inkPictures = new Map();
   const fadesSeen = new Set();
   for (const el of rootFading ? [] : texts) {
     if (fresh(el))
@@ -5550,7 +5552,15 @@ function unmarkInk() {
 // (GLASS_CHROMA at least: watson.ch's pink language link, its active
 // state) that reads on the veil: only grey labels, drawn for a white
 // header, are lost over a light section. A colour of its own on the glass
-// is shaded (shadeInk), never inked to the tone.
+// is shaded (shadeInk), never inked to the tone. Text the layout lays
+// over a picture in a box beside its own (Gymshark's white hero headline
+// over its playing video, the video and the text in static sibling boxes
+// of the hero): behind, walking up its ancestors, reads the glass, but it
+// is read on the picture, as in the tone's vote (onPicture, its tests
+// shared by a pass in inkPictures), and keeps its colour; text in a bar is
+// read on the bar's veil as ever.
+let inkPictures = new Map();
+
 function inkText(el, style) {
   if (!inks(style).some((c) => luminance(c) !== null))
     return;
@@ -5588,6 +5598,8 @@ function inkText(el, style) {
   // a faded text inked to the tone stays faded: on the glass or a fill of
   // its own it is shaded to read instead
   const backed = glass || onFill(host);
+  if ((lost || dim) && glass && !inBar(el) && onPicture(el, inkPictures))
+    return;
   if (lost && !(own && glass) && (op === 1 || !backed)) {
     inkFrom.set(el, style.color);
     el.setAttribute(INK, bare > 0.179 ? "dark" : "light");

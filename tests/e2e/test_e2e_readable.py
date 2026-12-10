@@ -25,6 +25,10 @@ glass at 0.7 under it):
   display: contents wrapper with a white background it never paints
   (Notion's nds-island in its agents preview card): the heading reads on
   the card and keeps its light colour (no INK "dark").
+- /hero.html, light theme: a hero laid out as a grid, a dark picture and the
+  white headline in two static boxes on the same cell (Gymshark's headline
+  over its playing video): the headline is read on the picture, not on the
+  light glass, and keeps its white (no INK "dark").
 - /caption.html, both themes: a selection with the browser's default
   colours gets the readable ones of the style (SELECTION_FILL, white).
 """
@@ -76,6 +80,13 @@ ISLAND_PAGE = (HEAD % dict(DARK, style=".card{background:rgb(24,26,29);padding:2
                            ".island{display:contents;background-color:rgb(255,255,255)}")
                + '<main><div class="card"><div class="island"><h3 id="island">Acme HQ</h3></div></div>'
                + TEXT * 10 + "</main></body></html>")
+DUSK = ("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='200'>"
+        "<rect width='600' height='200' fill='rgb(20,24,28)'/></svg>")
+HERO_PAGE = (HEAD % dict(LIGHT, style=".hero{display:grid} .hero > div{grid-area:1/1}"
+                         ".hero img{display:block;width:100%;height:200px} .words{padding:40px;color:rgb(255,255,255)}")
+             + '<main><div class="hero"><div><img width="600" height="200" alt="" src="' + DUSK + '"></div>'
+             + '<div class="words"><h2 id="hero">New in: the collection</h2></div></div>'
+             + TEXT * 10 + "</main></body></html>")
 # the passes after the marks: long enough for markInk to have run again
 PASSES_S = 2.5
 INK_OF = "return document.getElementById(arguments[0]).getAttribute(arguments[1]);"
@@ -124,7 +135,8 @@ class ReadableE2E(unittest.TestCase):
         routes = {"/caption.html": CAPTION_PAGE,
                   "/light-button.html": HEAD % dict(LIGHT, style=BUTTON_STYLE) + BUTTON_BODY,
                   "/dark-button.html": HEAD % dict(DARK, style=BUTTON_STYLE) + BUTTON_BODY,
-                  "/menu.html": MENU_PAGE, "/faded.html": FADED_PAGE, "/island.html": ISLAND_PAGE}
+                  "/menu.html": MENU_PAGE, "/faded.html": FADED_PAGE, "/island.html": ISLAND_PAGE,
+                  "/hero.html": HERO_PAGE}
         routes = {k: ("text/html; charset=utf-8", v.encode("utf-8")) for k, v in routes.items()}
         prefs = tone.browser_prefs()
         prefs.update(mn.test_host_prefs(list(tone.HOSTS)))
@@ -149,6 +161,9 @@ class ReadableE2E(unittest.TestCase):
             with self.subTest(page="/island.html"):
                 self.open(b, url("/island.html"), True)
                 self.assertIsNone(b.js(INK_OF, "island", bg.ATTR_INK))
+            with self.subTest(page="/hero.html"):
+                self.open(b, url("/hero.html"), False)
+                self.assertIsNone(b.js(INK_OF, "hero", bg.ATTR_INK))
             with self.subTest(page="/faded.html"):
                 self.open(b, url("/faded.html"), True)
                 self.assertIsNotNone(b.js(INK_OF, "op6", bg.ATTR_UNFADE))
