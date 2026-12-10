@@ -816,7 +816,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         for part in ("if (!darkened || !el.hasAttribute(DR_INVERT))",
                      'everywhere("svg[" + DR_INVERT + "]")',
                      "if (r.width * r.height > INVERT_LARGE)",
-                     "if (bg === null || bg > DARK_BG)",
+                     "if (bg > DARK_BG)",
+                     # over a picture: the light paint the fill attributes write
+                     "own.every((y) => y > DARK_BG)",
+                     "if (!owner || owner.hasAttribute(DR_FILL))",
+                     "if (written(value) !== style.fill)",
                      "shapePaints(svg).map(luminance).filter((y) => y !== null)",
                      "y > bg && contrast(y, bg) >= INK_RATIO",
                      "ys.length > 0 && read >= UNINVERT_READ * ys.length"):

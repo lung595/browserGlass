@@ -440,6 +440,10 @@ LOADED = "return [...document.images].every((i) => !i.src || i.complete);"
 # sheet (next.ink's .next-logo path { fill: var(--color-text) }), which
 # Dark Reader lightens: its ink is light already, the invert must go.
 # #plain's dark fills come from its attributes only: the invert stays.
+# Over a dark photo, in a layer laid on it (Stripe's case-study cards):
+# #lit's shapes paint fill="var(--card-logo, #000)", the card's --card-logo
+# white, as the page wrote it: the invert must go; #lit-styled's light ink
+# is the sheet's Dark Reader lightened: the invert stays.
 LOGO_PATHS = ('<path d="M2 2h40v24H2z" fill="#242424"/><path d="M50 2h40v24H50z" fill="#242424"/>'
               '<path class="accent" d="M96 2h16v24H96z" fill="#4F62FF"/>')
 LOGO = '<svg id="%s" class="%s" width="115" height="29" viewBox="0 0 115 29" fill="none" xmlns="http://www.w3.org/2000/svg">' + LOGO_PATHS + '</svg>'
@@ -450,8 +454,19 @@ header {position:fixed; top:0; left:0; right:0; height:60px; background:rgb(255,
 .styled-logo path {fill: var(--color-text)}
 .styled-logo .accent {fill: rgb(79, 98, 255)}
 main {padding-top:80px}
+.cards {display:flex; gap:16px}
+.card {position:relative; width:300px; height:160px; --card-logo:#fff}
+.card img {display:block; width:100%; height:100%}
+.card div {position:absolute; left:16px; bottom:16px}
 </style></head><body><header>""" + LOGO % ("styled", "styled-logo") + LOGO % ("plain", "plain-logo") + \
-    "</header><main>" + TEXT * 4 + "</main></body></html>"
+    "</header><main><div class=\"cards\">" + "".join(
+        '<div class="card"><img alt="" src="%s"><div>%s</div></div>' % (
+            svg(300, 160, '<rect width="300" height="160" fill="rgb(30,40,50)"/>'), logo)
+        for logo in (LOGO.replace("%s", "lit", 1).replace("%s", "card-logo", 1).replace(
+            LOGO_PATHS, LOGO_PATHS.replace('fill="#242424"', 'fill="var(--card-logo, #000)"').replace(
+                'fill="#4F62FF"', 'fill="var(--card-logo, #000)"')),
+                     LOGO % ("lit-styled", "styled-logo"))) + \
+    "</div>" + TEXT * 4 + "</main></body></html>"
 FILTER = "return getComputedStyle(document.getElementById(arguments[0])).filter;"
 # A light page's blue header in the flow (booking.com): a white word mark
 # whose paths, wider than a small icon, paint fill="#fff", which Dark
@@ -1542,6 +1557,16 @@ class DarkenE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             self.assertFalse(b.js(MARKED, "plain", UNINVERT), "a dark logo left dark")
             self.assertIn("invert(1)", b.js(FILTER, "plain"))
+            # over a photo: the white the page wrote shown as it is; the
+            # light of a sheet Dark Reader lightened still inverted
+            for name in ("lit", "lit-styled"):
+                self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, name, "data-darkreader-inline-invert"),
+                                name + " not inverted by Dark Reader")
+            self.assertTrue(b.wait_for(MARKED, mn.WAIT_TIMEOUT, "lit", UNINVERT),
+                            "a white logo over a photo inverted to dark")
+            self.assertEqual(b.js(FILTER, "lit"), "none")
+            self.assertFalse(b.js(MARKED, "lit-styled", UNINVERT), "a sheet-lit logo over a photo uninverted")
+            self.assertIn("invert(1)", b.js(FILTER, "lit-styled"))
             # a light theme: Dark Reader and the mark gone
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return !document.querySelector('style.darkreader')"

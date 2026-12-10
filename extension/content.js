@@ -6480,7 +6480,13 @@ function onGlass(el) {
 // again, a dark logo on the dark background. Such an svg, on a dark
 // background, whose shapes' paint (their computed fill and stroke, not
 // in <defs> and the like) is lighter and reads against it (INK_RATIO) as
-// it is for at least UNINVERT_READ of it, gets UNINVERT: no filter. One over
+// it is for at least UNINVERT_READ of it, gets UNINVERT: no filter. Over a
+// picture (behind reads no colour) the logo was drawn for that picture,
+// which Dark Reader leaves alone: it gets UNINVERT when every shape paints
+// a light colour (over DARK_BG) written in its own fill attribute, a var()
+// read there (Stripe's white customer logos on its case-study photos,
+// fill="var(--caseStudyLogoColor, #000)" set to #fff): a light paint from
+// a style sheet may be one Dark Reader lightened, and stays inverted. One over
 // INVERT_LARGE px (a large light picture, which Dark Reader dims on
 // purpose) stays as it is. The mark goes with the invert, with the
 // darkening (a light theme) and with the page's marks.
@@ -6506,11 +6512,44 @@ function uninverted(svg) {
   if (r.width * r.height > INVERT_LARGE)
     return false;
   const bg = behind(svg.parentElement || document.documentElement);
-  if (bg === null || bg > DARK_BG)
+  if (bg === null) {
+    const own = writtenPaints(svg);
+    return !!own && own.length > 0 && own.every((y) => y > DARK_BG);
+  }
+  if (bg > DARK_BG)
     return false;
   const ys = shapePaints(svg).map(luminance).filter((y) => y !== null);
   const read = ys.filter((y) => y > bg && contrast(y, bg) >= INK_RATIO).length;
   return ys.length > 0 && read >= UNINVERT_READ * ys.length;
+}
+
+// The luminances an svg's shapes paint as their fill attributes write them
+// (fillOwner; var(--name, fallback) read on that element), null when one
+// paints anything else: a stroke, a fill from a style sheet, or one Dark
+// Reader set (DR_FILL).
+const FILL_VAR = /^var\((--[\w-]+)\s*(?:,\s*(.*))?\)$/;
+
+function writtenPaints(svg) {
+  const ys = [];
+  for (const shape of svg.querySelectorAll(SHAPES)) {
+    if (shape.closest(UNPAINTED))
+      continue;
+    const style = getComputedStyle(shape);
+    if (style.stroke !== "none" && alpha(style.stroke) >= CLEAR)
+      return null;
+    // a gradient or pattern (url()) has no one colour, as in shapePaints
+    if (style.fill === "none" || alpha(style.fill) < CLEAR || luminance(style.fill) === null)
+      continue;
+    const owner = fillOwner(shape, svg, style);
+    if (!owner || owner.hasAttribute(DR_FILL))
+      return null;
+    const value = owner.getAttribute("fill").trim().replace(FILL_VAR,
+      (_, name, fallback) => getComputedStyle(owner).getPropertyValue(name).trim() || fallback || "");
+    if (written(value) !== style.fill)
+      return null;
+    ys.push(luminance(style.fill));
+  }
+  return ys;
 }
 
 // Glyphs drawn with a background, not with text or a picture: the bars of
