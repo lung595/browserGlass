@@ -6563,7 +6563,9 @@ function rule(el) {
 
 // A picture's pixels, read once per source on a canvas SAMPLE_SIDE px on
 // its long side (a small icon drawn larger, so that its thin lines
-// count): {clear: the share of see-through pixels (alpha under CLEAR),
+// count), its short side never drawn shorter than shown up to
+// SAMPLE_SHORT px (Wikipedia's tagline, 140 by 11 px: its thin letters
+// drawn 8 px high fall under CLEAR everywhere): {clear: the share of see-through pixels (alpha under CLEAR),
 // inks: the luminance of the others at INK_STEPS quantiles, tints: the
 // chroma of the pixel at each of those, white: the
 // share of the outer ring that is opaque and near white (WHITE_Y), far:
@@ -6573,6 +6575,7 @@ function rule(el) {
 // (CORS), read if its server allows it, then a new pass runs; null
 // meanwhile and if refused.
 const SAMPLE_SIDE = 96;
+const SAMPLE_SHORT = 24;
 const INK_STEPS = 20;
 const SAMPLES_MAX = 1000;
 const samples = new Map();
@@ -6654,7 +6657,8 @@ for (let v = 0; v < 256; v++)
   LEVELS[v] = linear(v / 255);
 
 function pixels(img, r) {
-  const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);
+  const k = Math.max(SAMPLE_SIDE / Math.max(r.width, r.height, 1),
+    Math.min(1, SAMPLE_SHORT / Math.max(Math.min(r.width, r.height), 1)));
   const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k));
   if (!scratch) {
     const canvas = document.createElement("canvas");

@@ -1253,8 +1253,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('if (off === false && e.target.localName === "img")\n    ink();', pixels)
         self.assertIn('document.addEventListener("load", loaded, {capture: true, passive: true});', js)
         for part in ("if (samples.size >= SAMPLES_MAX)",
-                     # drawn SAMPLE_SIDE px long, a small icon larger
-                     "const k = SAMPLE_SIDE / Math.max(r.width, r.height, 1);",
+                     # drawn SAMPLE_SIDE px long, a small icon larger, the
+                     # short side no shorter than shown up to SAMPLE_SHORT
+                     # (Wikipedia's thin tagline)
+                     "const k = Math.max(SAMPLE_SIDE / Math.max(r.width, r.height, 1),\n"
+                     "    Math.min(1, SAMPLE_SHORT / Math.max(Math.min(r.width, r.height), 1)));",
                      # another origin: an anonymous copy, read if allowed
                      # (a credentialed one fails on "ACAO: *"); none for
                      # a JPEG on a page not darkened

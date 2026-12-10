@@ -302,7 +302,10 @@ def svg(width, height, body):
 # white background of its own, which Dark Reader darkens (#signed: PyPI's
 # signature in a README, inverted without its background, or the filter
 # turns that into a light box round the light ink), laid on the right
-# below #screen (the page no taller).
+# below #screen (the page no taller), and a wide, short picture of thin
+# black strokes (#tagline: Wikipedia's tagline, 140 by 11 px, whose
+# strokes drawn 8 px high are too faint to count: inverted), laid on the
+# right below #vinyl.
 INK_RECT = '<rect x="10" y="10" width="100" height="20" fill="black"/>'
 INK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40">' + INK_RECT + '</svg>'
 PHOTO = svg(120, 80, '<rect width="120" height="80" fill="white"/>'
@@ -359,6 +362,9 @@ PICTURES = (
     ("masked", svg(120, 40, INK_RECT), 'width="120" height="40" style="object-position:9999px 9999px;'
      ' background-color:currentColor; mask-image:url(%s)"' % svg(120, 40, INK_RECT)),
     ("signed", svg(120, 40, INK_RECT), 'class="matted" width="120" height="40"'),
+    ("tagline", svg(140, 11, "".join('<rect x="%d" y="2" width="0.6" height="7" fill="black"/>' % (2 + 4 * i)
+                                     for i in range(34))),
+     'width="140" height="11" style="position:absolute; top:580px; right:20px; margin:0"'),
 )
 # A see-through shaded drawing (the ink of #puck) peeking over the edge of
 # a larger opaque picture (#screen, an editorial screenshot): what is
@@ -1456,8 +1462,9 @@ class DarkenE2E(unittest.TestCase):
                                   list(bg.TILE_SIDES)), ["", "", "", ""])
             # see-through dark ink of one tone, of the page's origin or a
             # data: URL, black or navy, and icons, a red accent beside
-            # their lines or not: inverted to light ink, no tile around it
-            for name in ("ink", "mark", "navy", "icon", "line1", "line2", "line3", "blendicon", "signed"):
+            # their lines or not, and thin strokes in a wide, short
+            # picture: inverted to light ink, no tile around it
+            for name in ("ink", "mark", "navy", "icon", "line1", "line2", "line3", "blendicon", "signed", "tagline"):
                 self.assertTrue(b.wait_for(TILED + " === 'invert';", mn.WAIT_TIMEOUT, name, TILE),
                                 name + ": monochrome ink not inverted: %r" % b.js(TILED, name, TILE))
                 look = b.js("const s = getComputedStyle(document.getElementById(arguments[0]));"
