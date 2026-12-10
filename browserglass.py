@@ -157,6 +157,10 @@ RUNTIME_DIR_NAME = "browserGlass"
 ATTR_OFF = "data-browserglass-off"
 ATTR_LIVE = "data-browserglass-live"
 ATTR_TONE = "data-browserglass-tone"
+# HOLD from the add-on's first script under a dark theme until the page is
+# decided (see _CONTENT_DARKEN): HOLD_MS at most, also in extension/content.js.
+ATTR_HOLD = "data-browserglass-hold"
+HOLD_MS = 600
 # The add-on also sets CANVAS on the large elements that paint the page's
 # background once it turned a light page dark (darkPages): they become glass.
 ATTR_CANVAS = "data-browserglass-canvas"
@@ -1954,12 +1958,33 @@ _CONTENT_TONE = (
 # without them (an excluded one, a light theme, a page with a dark version)
 # is left as it is. The large elements that paint the page's background,
 # which the add-on marks once the page is dark, become glass (_CONTENT_LAYERS).
+# Until it is measured and darkened, such a page would show its own white:
+# while the add-on holds it (ATTR_HOLD), its root and body are see-through
+# and the root drawn at no opacity, so the window shows the glass alone and
+# the page comes in once dark. filter, not opacity: the add-on's reads of
+# what is shown (checkVisibility) and its hit tests see the page as it is,
+# and on the root it moves no fixed element. The add-on takes HOLD off
+# during its passes, which read the root's and the body's colours. An
+# animation, not a plain rule: it ends by itself after HOLD_MS, so a page
+# the add-on never lets go of still shows.
 _CONTENT_DARKEN = (
     "  @media (prefers-color-scheme: dark) {{\n"
     "    html:root:not(" + _DARK_PAGE_WHERE + ") {{\n"
     "      --browserglass-darken-bg: {dark_hex};\n"
     "      --browserglass-darken-fg: {light_hex};\n"
     "    }}\n"
+    "    html:root[" + ATTR_HOLD + "]:not(" + _DARK_PAGE_WHERE + ") {{\n"
+    "      animation: browserglass-hold " + str(HOLD_MS) + "ms step-end !important;\n"
+    "    }}\n"
+    "    html:root[" + ATTR_HOLD + "]:not(" + _DARK_PAGE_WHERE + ") > body {{\n"
+    "      animation: browserglass-hold-body " + str(HOLD_MS) + "ms step-end !important;\n"
+    "    }}\n"
+    "  }}\n"
+    "  @keyframes browserglass-hold {{\n"
+    "    from, to {{ background-color: transparent; background-image: none; filter: opacity(0); }}\n"
+    "  }}\n"
+    "  @keyframes browserglass-hold-body {{\n"
+    "    from, to {{ background-color: transparent; background-image: none; }}\n"
     "  }}\n"
 )
 # Page layers (with liveControl, a block with the regexp "https?://.*"),

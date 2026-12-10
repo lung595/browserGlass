@@ -316,8 +316,9 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('ask({type: "darkreader"})', js)
         # timers: the judgment of a theme written early (theme.js), the
         # pass gap (throttled), the late hover pass, the settle steps,
-        # the end of a click's watch (armSettle) and a scroll at rest
-        self.assertEqual(js.count("setTimeout"), 6)
+        # the end of a click's watch (armSettle), a scroll at rest and the
+        # end of the hold (HOLD_MS)
+        self.assertEqual(js.count("setTimeout"), 7)
         self.assertIn("if (typeof themeState !== \"undefined\" && themeState.early)\n"
                       "    setTimeout(update, THEME_JUDGE_MS + 50);", js)
         self.assertNotIn("setInterval", js)
@@ -500,8 +501,11 @@ class ExtensionSourcesTest(unittest.TestCase):
         # the settle passes measure the tone again (a page styled after its
         # load), not on a darkened page
         tick = js[js.index("function settleTick("):js.index("function apply(")]
-        self.assertIn("if (!darkened) {\n      measure();\n      darken();\n      paint();", tick)
-        for fn in ("function update()", "function apply("):
+        self.assertIn("if (!darkened) {\n        measure();\n        darken();\n        paint();", tick)
+        # update() and apply() run them with the hold lifted (unheld)
+        self.assertIn("unheld(updated);", js)
+        self.assertIn("unheld(() => applied(domains, dark, themes));", js)
+        for fn in ("function updated()", "function applied("):
             body = js[js.index(fn):]
             body = body[:body.index("\n}")]
             self.assertIn("watchLayers();", body)

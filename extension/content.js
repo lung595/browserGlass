@@ -100,6 +100,15 @@ const GLASS = "--browserglass-glass";
 const TINT = "--browserglass-tint";
 const DARKEN_BG = "--browserglass-darken-bg";
 const DARKEN_FG = "--browserglass-darken-fg";
+// Under a dark theme a light page shows its own white until it is measured
+// and darkened: the glass styles hide it while <html> carries HOLD
+// (browserglass.py, _CONTENT_DARKEN), HOLD_MS at most (their animation
+// ends then, and HOLD comes off), and unhold() shows it once decided.
+// They clear the root's and the body's colours, which the passes read:
+// HOLD is off while a pass runs (unheld), back before anything is drawn.
+const HOLD = "data-browserglass-hold";
+const HOLD_MS = 600;
+let held = false;
 
 function hostExcluded(host, domains) {
   return domains.some((d) => host === d || host.endsWith("." + d));
@@ -676,6 +685,10 @@ const sizes = new ResizeObserver(() => {
 });
 
 function update() {
+  unheld(updated);
+}
+
+function updated() {
   dirty();
   watchSheets();
   measure();
@@ -716,6 +729,52 @@ function paint() {
   if (before !== null && root.getAttribute(TONE) !== before && off === false) {
     dirty();
     timed(inkState, markInk);
+  }
+  unhold();
+}
+
+// The page is decided once it is excluded, not to be darkened, under a
+// light theme, or shown dark: by its own theme, or by Dark Reader once its
+// fallback (everything one dark colour) gave way to its styles; it empties
+// the fallback rather than removing it.
+let holdFrame = 0;
+
+function unhold() {
+  const root = document.documentElement;
+  if (!root || !held || holdFrame)
+    return;
+  if (off === null || off === false && helperDark && tone !== "dark"
+      && window.matchMedia("(prefers-color-scheme: dark)").matches)
+    return;
+  const fallback = darkened && document.querySelector(".darkreader--fallback");
+  if (fallback && fallback.textContent) {
+    holdFrame = requestAnimationFrame(() => {
+      holdFrame = 0;
+      unhold();
+    });
+    return;
+  }
+  held = false;
+  root.removeAttribute(HOLD);
+}
+
+function release() {
+  held = false;
+  if (document.documentElement)
+    document.documentElement.removeAttribute(HOLD);
+}
+
+// `run` with the page as it is, not as held
+function unheld(run) {
+  const root = document.documentElement;
+  if (!held || !root)
+    return run();
+  root.removeAttribute(HOLD);
+  try {
+    return run();
+  } finally {
+    if (held)
+      root.setAttribute(HOLD, "");
   }
 }
 
@@ -1052,9 +1111,11 @@ function drLoad() {
       if (!ok)
         drLoading = null;  // a failed injection is asked again on the next light measure
       else if (drReady()) {
-        darken();
-        paint();
-        layers();
+        unheld(() => {
+          darken();
+          paint();
+          layers();
+        });
       }
     }, () => { drLoading = null; });
 }
@@ -6950,7 +7011,7 @@ function unqueue(state) {
 function timed(state, run) {
   unqueue(state);
   const start = performance.now();
-  run();
+  unheld(run);
   const end = performance.now();
   state.next = end + Math.max(INK_MS, GAP_COST * (end - start));
 }
@@ -7295,15 +7356,17 @@ function settleTick(now) {
   settleFrame = 0;
   if (now - settleStart >= SETTLE_MS[settleStep]) {
     settleStep++;
-    dirty();
-    if (!darkened) {
-      measure();
-      darken();
-      paint();
-    } else {
-      restyle();
-    }
-    layers();
+    unheld(() => {
+      dirty();
+      if (!darkened) {
+        measure();
+        darken();
+        paint();
+      } else {
+        restyle();
+      }
+      layers();
+    });
   }
   if (settleStep < SETTLE_MS.length)
     settleNext();
@@ -7391,6 +7454,10 @@ function apply(domains, dark, themes) {
   if (key === appliedKey)
     return;
   appliedKey = key;
+  unheld(() => applied(domains, dark, themes));
+}
+
+function applied(domains, dark, themes) {
   dirty();
   helperDark = dark === true;
   off = Array.isArray(domains) && hostExcluded(location.hostname.toLowerCase().replace(/\.$/, ""), domains);
@@ -7592,5 +7659,10 @@ for (const type of ["popstate", "hashchange", "load"])
 
 if (document.documentElement && document.documentElement.hasAttribute(OFF))
   off = true;
+else if (document.documentElement && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+  held = true;
+  document.documentElement.setAttribute(HOLD, "");
+  setTimeout(release, HOLD_MS);
+}
 update();
 load();

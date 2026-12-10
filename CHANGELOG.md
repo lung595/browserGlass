@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+- **No more white page before a light page turns dark** (Dark pages, dark theme): a light page showed its own white from its first paint until the add-on had measured it and Dark Reader had darkened it, once the page was parsed or loaded. The add-on now holds the page from its first script (`data-browserglass-hold`): the style file keeps its background see-through and its content hidden, so the window shows the glass alone, and the page comes in at once, already dark. A page dark by its own style comes in once measured, an excluded page, a light theme and a private window are never held, and a page whose darkening waits longer (a slow last picture) shows after 0.6 s at most, by an animation of the style file that ends by itself.
+
 ## [1.9.1] - 2026-12-10
 
 ### Fixed
