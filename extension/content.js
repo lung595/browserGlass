@@ -5898,7 +5898,10 @@ function inColor(svg) {
 //   shaded dark ink (a black product cut out of its photo), a picture in
 //   many tones (an illustrated badge) or one mostly readable (the
 //   mascot) keeps the tile, which keeps its shading (one from
-//   another origin stays as it is: a shop's photos);
+//   another origin stays as it is: a shop's photos; but a logo, LOGO_SIDE
+//   px tall at most, whose dark ink is flat grey, under MONO_CHROMA each,
+//   gets the tile: a partner's dark grey word beside its coloured dots,
+//   Agoda's and OpenTable's in booking.com's footer);
 // - on a page Dark Reader darkens, an opaque <img> shot on white: its
 //   outer ring of pixels near white (WHITE_Y) for at least TILE_FRAME of
 //   it, as a shop's product photos are (a JPEG whose white is baked in),
@@ -6072,7 +6075,8 @@ function tile(el) {
   const rest = s.inks.slice(dark.length);
   if (oneTone(dark) && !shaded(dark) && oneTone(rest) && rest.length <= dark.length)
     return "invert";
-  return icon || s.far || laidOver(el, r) ? null : "ink";
+  const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark) && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);
+  return icon || s.far && !logo || laidOver(el, r) ? null : "ink";
 }
 
 // Whether a larger picture (BACKDROPS) shares more than a pixel each way

@@ -827,7 +827,10 @@ html, body {background:transparent}
 # from another origin, its dark part flat, the rest in many tones, a
 # mascot from another origin (a black head round a larger pink face), and
 # an opaque product photo shot on white (the site shows its photos as it means
-# to: only a page Dark Reader darkens gets them on a tile).
+# to: only a page Dark Reader darkens gets them on a tile). A small partner
+# logo from another origin, a flat dark grey word beside blue and yellow
+# marks (Agoda's in booking.com's footer), gets the white tile, laid at
+# the top right (the page no taller).
 def icon_svg(width, height, body):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s</svg>'
             % (width, height, body)).encode("utf-8")
@@ -854,6 +857,9 @@ MASCOT = icon_svg(120, 120, '<circle cx="60" cy="60" r="56" fill="black"/>'
                             '<circle cx="60" cy="64" r="44" fill="rgb(240,140,150)"/>'
                             '<circle cx="44" cy="58" r="8" fill="rgb(70,40,120)"/>'
                             '<circle cx="76" cy="58" r="8" fill="rgb(70,40,120)"/>')
+PARTNER = icon_svg(80, 16, '<rect x="2" y="4" width="36" height="8" fill="rgb(34,34,34)"/>'
+                           '<rect x="42" y="4" width="18" height="8" fill="rgb(20,90,200)"/>'
+                           '<rect x="62" y="4" width="18" height="8" fill="rgb(255,200,0)"/>')
 CORS = {"Access-Control-Allow-Origin": "*"}
 CHEVRON = ('<svg id="%s" width="12" height="12" viewBox="0 0 12 12"><path d="M2 4 L6 8 L10 4" fill="none"'
            ' stroke="currentColor" stroke-width="1.5"/></svg>')
@@ -955,6 +961,7 @@ header img {margin:0 8px}
 <img id="badge" width="64" height="64" src="%(far)s/badge.svg">
 <img id="mascot" width="120" height="120" src="%(far)s/mascot.svg">
 <img id="shot" width="120" height="100" src="/shot.svg">
+<img id="partner" width="80" height="16" style="position:absolute; top:80px; right:20px" src="%(far)s/partner.svg">
 <div id="long">""" + dk.TEXT + """</div></body></html>"""
 
 
@@ -1457,7 +1464,7 @@ class LayersE2E(unittest.TestCase):
         routes = {"/wordmark.svg": (svg, WORDMARK, CORS), "/picto.svg": (svg, PICTO, CORS),
                   "/shaded.svg": (svg, SHADED, CORS), "/shot.svg": (svg, dk.SHOT_SVG), "/closed.svg": (svg, WORDMARK),
                   "/accent.svg": (svg, ACCENT), "/badge.svg": (svg, BADGE, CORS),
-                  "/mascot.svg": (svg, MASCOT, CORS)}
+                  "/mascot.svg": (svg, MASCOT, CORS), "/partner.svg": (svg, PARTNER, CORS)}
         with mn.TestServer(routes) as srv, \
                 mn.Browser(content_css=dk.stylesheet(False), prefs=tone.browser_prefs(), firefox=binary) as b:
             srv.routes["/i.html"] = ("text/html; charset=utf-8",
@@ -1491,6 +1498,10 @@ class LayersE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             for name in ("cardmark", "own", "under", "photo", "closed", "badge", "mascot", "shot"):
                 self.assertFalse(self.marked(b, name, TILE), "%s tiled: %r" % (name, b.js(dk.TILED, name, TILE)))
+            # a small logo of another origin, its dark word flat grey beside
+            # its colours: on the white tile
+            self.assertTrue(b.wait_for(dk.TILED + " === 'ink';", mn.WAIT_TIMEOUT, "partner", TILE),
+                            "partner logo not tiled: %r" % b.js(dk.TILED, "partner", TILE))
 
     def test_light_bar_icons(self):
         for name, binary in tone.browsers():

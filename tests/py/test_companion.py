@@ -1235,7 +1235,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                      # near-black shading told apart in L*, not contrast
                      "lightness(ys[ys.length - 1 - MONO_EDGE]) - lightness(ys[MONO_EDGE]) >= MONO_SHADE",
                      "contrast(ys[ys.length - 1 - MONO_EDGE], ys[MONO_EDGE]) < MONO_FLAT",
-                     'return icon || s.far || laidOver(el, r) ? null : "ink";',
+                     'return icon || s.far && !logo || laidOver(el, r) ? null : "ink";',
+                     # but a small logo of another origin, its dark ink flat grey
+                     "const logo = r.height <= LOGO_SIDE && s.tints && !shaded(dark)"
+                     " && s.tints.slice(0, dark.length).every((c) => c < MONO_CHROMA);",
                      # laid over a larger picture: that picture is behind it
                      'const BACKDROPS = "img, video, canvas";',
                      "other !== el && o.width * o.height > r.width * r.height",
