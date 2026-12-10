@@ -1210,8 +1210,9 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const icon = r.width <= ICON_SIDE && r.height <= ICON_SIDE;",
                      '!icon && (el.getAttribute(TILE) === "blend" || DARKENING.has(getComputedStyle(el).mixBlendMode))',
                      "const parent = el.parentElement || document.documentElement;",
-                     # off Dark Reader's pages, only on the glass
-                     "bg === null || bg > DARK_BG || !blended && !darkened && !onGlass(parent)",
+                     # off Dark Reader's pages and the dark themes the marks
+                     # turned on, only on the glass
+                     "bg === null || bg > DARK_BG || !blended && !darkened && !native && !onGlass(parent)",
                      "if (dark.length < TILE_INK * s.inks.length)",
                      # dark ink of one tone inverted, else tiled but an
                      # icon's or one of another origin

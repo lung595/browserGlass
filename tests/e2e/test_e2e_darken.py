@@ -174,11 +174,22 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <div id="card">Card</div><iframe id="frame" src="about:blank" width="20" height="20"></iframe></div></body></html>"""
 
 # A light page with its own dark theme, on a "dark" class of <html>; the
-# text colour is animated, as theme switches often are.
+# text colour is animated, as theme switches often are. A QR code drawn
+# for its light page (#qr: black modules on a see-through background) on
+# a box its dark theme turns dark (#qrbox, Shop's "Scan the QR code"),
+# laid top right (the page no taller): its modules turn light.
+QR = "data:image/svg+xml," + urllib.parse.quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="94" height="94">'
+    '<path d="M0 0h28v28H0zM8 8v12h12V8zM66 0h28v28H66zM74 8v12h12V8zM0 66h28v28H0zM8 74v12h12V74z'
+    'M36 4h8v8h-8zM52 20h8v8h-8zM40 40h16v8H40zM36 60h8v16h-8zM60 52h8v8h-8zM76 44h8v8h-8z'
+    'M68 76h16v8H68zM52 84h8v8h-8z" fill="black" fill-rule="evenodd"/></svg>')
 NATIVE_PAGE = """<!doctype html><html class="app"><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); transition: color 2s}
 html.dark, html.dark body {background:rgb(17,17,17); color:rgb(230,230,230)}
-</style></head><body>""" + TEXT + """</body></html>"""
+#qrbox {position:absolute; top:20px; right:20px; padding:13px; background:rgb(255,255,255)}
+html.dark #qrbox {background:rgb(18,18,18)}
+#qr {display:block}
+</style></head><body>""" + TEXT + '<div id="qrbox"><img id="qr" src="' + QR + '" width="94" height="94"></div></body></html>'
 CLASSES = "return document.documentElement.className;"
 
 # A light page whose own dark theme turns its text light, so it is kept,
@@ -1662,11 +1673,17 @@ class DarkenE2E(unittest.TestCase):
             self.assertIn("app", b.js(CLASSES).split())
             text = tone.colors(b)[0]
             self.assertGreater(tone.luminance(tone.rgba(text)), 0.179, text)
+            # the QR code drawn for the light page, on its box now dark:
+            # its black modules turn light, the whole code inverted
+            self.assertTrue(b.wait_for(TILED_IS, mn.WAIT_TIMEOUT, "qr", TILE, "invert"),
+                            "QR code left black on its dark box: %s" % b.js(TILED, "qr", TILE))
             # a light theme takes it back, the page's own class kept
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for("return document.documentElement.className === 'app'"
                                        " && document.documentElement.getAttribute('data-theme') === null;"),
                             "own dark theme not taken back")
+            self.assertTrue(b.wait_for("return !" + MARKED[7:], mn.WAIT_TIMEOUT, "qr", TILE),
+                            "QR code still inverted on its white box")
             # dark again: tried again
             tone.set_scheme(b, True)
             self.assertTrue(b.wait_for("return document.documentElement.classList.contains('dark');"),

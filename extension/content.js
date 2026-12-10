@@ -5707,7 +5707,11 @@ function inColor(svg) {
 // On a page Dark Reader did not darken, only a picture on the glass (no
 // background of the site's own behind it up to the root, or a bar) and
 // with no filter of its own is looked at: the site drew its own dark
-// surfaces with their pictures. An icon (ICON_SIDE px at most both ways)
+// surfaces with their pictures. Not so on a page whose dark theme our
+// marks turned on (native): that theme may darken a box under a picture
+// drawn for the light page (Shop's black QR code on its "Scan the QR
+// code" box, made dark by its .dark tokens), so its pictures are read
+// as on a Dark Reader page. An icon (ICON_SIDE px at most both ways)
 // is never tiled nor blended: inverted as above, else left as it is. An
 // inline <svg> whose shapes paint dark colours of their own (not its text
 // colour, see markIcons), in a control whose label got light INK, is
@@ -5853,7 +5857,7 @@ function tile(el) {
     return null;
   const parent = el.parentElement || document.documentElement;
   const bg = behind(parent);
-  if (bg === null || bg > DARK_BG || !blended && !darkened && !onGlass(parent))
+  if (bg === null || bg > DARK_BG || !blended && !darkened && !native && !onGlass(parent))
     return null;
   if (blended)
     return "blend";
