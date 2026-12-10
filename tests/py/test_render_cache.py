@@ -109,6 +109,22 @@ class RenderCacheTest(unittest.TestCase):
             self.sync(excluded=["n%d.test" % number])
         self.assertLessEqual(len(self.renders()), bg.RENDER_KEEP)
 
+    def test_pruned_least_recently_used(self):
+        # the bare render, read back by every exclusion edit for the restart
+        # hash, outlives RENDER_KEEP edits: pruning drops the least used
+        self.sync()
+        calls = []
+        real = bg.sites_build_css
+
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(bg, "sites_build_css", counted):
+            for number in range(bg.RENDER_KEEP + 2):
+                self.sync(excluded=["n%d.test" % number])
+        self.assertEqual(len(calls), bg.RENDER_KEEP + 2)  # each edit's own render only
+
     def test_no_plugin_dir_no_cache(self):
         self.sync(plugin_dir=False)
         self.assertEqual(self.renders(), [])

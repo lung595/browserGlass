@@ -5486,7 +5486,7 @@ def native_host(env, data_dir, stdin, stdout, bpid):
 #                sync with --plugin-dir and --data, keyed on everything it
 #                depends on (_render_cache_base, _render_content_cached),
 #                so a sync that changes nothing skips the gating of the site
-#                styles; the RENDER_KEEP newest are kept
+#                styles; the RENDER_KEEP last used (written or read) are kept
 #   pending/<profile_id>.json
 #                written by uninstall for a profile whose prefs.js cleanup
 #                waits for the browser to close: {version, path, plan
@@ -6909,6 +6909,10 @@ def _render_content_cached(cache, settings, opacity, sites, off, surfaces, probl
         if isinstance(content, str) and isinstance(found, list) and all(isinstance(p, str) for p in found):
             if problems is not None:
                 problems.extend(found)
+            try:
+                os.utime(path)  # a hit is recent use: pruning keeps the last used, not the last written
+            except OSError:
+                pass
             return content
     except (OSError, ValueError, RecursionError, KeyError, TypeError):
         pass
