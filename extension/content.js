@@ -472,9 +472,9 @@ function boardTone() {
 // the body paints without the add-on's styles (unstyled: the generic page
 // rules skip KEPT), null when it paints none. A white body is a light
 // page, whatever its cards and pictures hold. The root is not read: the
-// tone's tint lies on it once measured.
-function paintTone() {
-  const fill = unstyled(document.body);
+// tone's tint lies on it once measured. measure() reads the fill once and
+// hands it to lightBody too: each read is a style flush of the body.
+function paintTone(fill) {
   const light = fill !== null && alpha(fill) >= SOLID ? isLight(fill) : null;
   return light === null ? null : light ? "light" : "dark";
 }
@@ -485,13 +485,13 @@ function paintTone() {
 // cards and its brand sections that the page rules made see-through
 // (frame.work's hero lines, rust-lang's coloured bands) tells their tone,
 // not the page's. The colour is the body's without the generic style
-// (unstyled), or, a site style clearing it whatever the marks (rust-lang's),
-// without any of the add-on's styles (nativeBody). Under a dark theme the
-// text decides, as before.
-function lightBody() {
+// (unstyled, the one paintTone read when given: `own`), or, a site style
+// clearing it whatever the marks (rust-lang's), without any of the add-on's
+// styles (nativeBody). Under a dark theme the text decides, as before.
+function lightBody(own) {
   if (window.matchMedia("(prefers-color-scheme: dark)").matches || ownDark())
     return false;
-  const fill = unstyled(document.body) || nativeBody();
+  const fill = (own === undefined ? unstyled(document.body) : own) || nativeBody();
   return fill !== null && alpha(fill) >= SOLID && isLight(fill) === true;
 }
 
@@ -640,12 +640,13 @@ function measure() {
   // takes the page under it out of the hit tests (inert): its text over
   // pictures would count as on the page's background (onPicture)
   const modal = document.querySelector(":modal") !== null;
-  const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone() : null;
+  let own; // the body's fill, read once for paintTone and lightBody
+  const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone(own = unstyled(document.body)) : null;
   if (board !== null) {
     tone = board;
     return;
   }
-  if (lightBody()) {
+  if (lightBody(own)) {
     tone = "light";
     return;
   }

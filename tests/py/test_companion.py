@@ -230,10 +230,14 @@ class ExtensionSourcesTest(unittest.TestCase):
         # portal whose sections are hidden until scrolled to: Swisscom)
         # first under a modal dialog (the page under it out of the hit tests)
         self.assertIn('const modal = document.querySelector(":modal") !== null;', measure)
-        self.assertIn("const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone() : null;",
+        self.assertIn("const board = document.body && (modal || !decides(page)) ? boardTone() || paintTone(own = unstyled(document.body)) : null;",
                       measure)
+        # the body's fill is read once (a style flush each) for both
+        self.assertIn("if (lightBody(own)) {", measure)
         paint = js[js.index("function paintTone("):js.index("function measure()")]
-        self.assertIn("const fill = unstyled(document.body);", paint)
+        self.assertIn("function paintTone(fill) {", paint)
+        self.assertNotIn("unstyled(document.body);", paint)
+        self.assertIn("const fill = (own === undefined ? unstyled(document.body) : own) || nativeBody();", paint)
         self.assertIn("alpha(fill) >= SOLID ? isLight(fill) : null", paint)
         board = js[js.index("function boardTone("):js.index("function measure()")]
         self.assertIn("seen < BOARD_COVER * w * h", board)
