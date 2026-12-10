@@ -438,9 +438,7 @@ function boardTone() {
   const key = document.documentElement.className + "|" + document.body.className;
   for (const c of document.body.getElementsByTagName("canvas")) {
     const r = c.getBoundingClientRect();
-    const seen = Math.max(0, Math.min(r.right, w) - Math.max(r.left, 0))
-      * Math.max(0, Math.min(r.bottom, h) - Math.max(r.top, 0));
-    if (seen < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
+    if (seen(r, w, h) < BOARD_COVER * w * h || getComputedStyle(c).filter !== "none"
         || !c.checkVisibility({visibilityProperty: true, opacityProperty: true}))
       continue;
     const was = boards.get(c);

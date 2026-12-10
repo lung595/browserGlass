@@ -240,7 +240,7 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn("const fill = (own === undefined ? unstyled(document.body) : own) || nativeBody();", paint)
         self.assertIn("alpha(fill) >= SOLID ? isLight(fill) : null", paint)
         board = js[js.index("function boardTone("):js.index("function measure()")]
-        self.assertIn("seen < BOARD_COVER * w * h", board)
+        self.assertIn("if (seen(r, w, h) < BOARD_COVER * w * h", board)
         self.assertIn('getComputedStyle(c).filter !== "none"', board)
         self.assertIn("s && s.clear <= BOARD_CLEAR", board)
         # read again once BOARD_MS old, near mid-grey kept on its side
