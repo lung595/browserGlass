@@ -56,7 +56,8 @@ test_e2e_darken.py. Checked:
   - icons and logos of a dark page not darkened (test_icons): in a white
     fixed header (a bar, veiled dark) a chevron drawn in its dark label's
     colour (currentColor), and on the glass a navy search icon alone in
-    its link, follow the readable colour; an inline caret in a dark colour
+    its link, follow the readable colour, a currentColor hump larger
+    than an icon both ways (DuckDuckGo's pull tab) does not; an inline caret in a dark colour
     of its own beside that label, a black word mark from another
     origin whose server allows it (CORS), a 24 px icon of black lines
     with a red accent and a navy pictogram from another origin are
@@ -966,6 +967,8 @@ header img {margin:0 8px}
 <img id="shot" width="120" height="100" src="/shot.svg">
 <img id="partner" width="80" height="16" style="position:absolute; top:80px; right:20px" src="%(far)s/partner.svg">
 <img id="sponsor" width="80" height="34" style="position:absolute; top:110px; right:20px" src="%(far)s/sponsor.svg">
+<svg id="hump" width="188" height="56" viewBox="0 0 188 56" style="position:absolute; top:160px; right:20px; color:rgb(17,17,17)">
+<path d="M0 56C40 56 50 0 94 0s54 56 94 56z" fill="currentColor"/></svg>
 <div id="long">""" + dk.TEXT + """</div></body></html>"""
 
 
@@ -1503,6 +1506,9 @@ class LayersE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 500));")
             for name in ("cardmark", "own", "under", "photo", "closed", "badge", "mascot", "shot"):
                 self.assertFalse(self.marked(b, name, TILE), "%s tiled: %r" % (name, b.js(dk.TILED, name, TILE)))
+            # a tab's hump in its text colour, larger than an icon both ways
+            # (DuckDuckGo's pull tab under its arrow): not inked
+            self.assertIsNone(b.js(dk.TILED, "hump", INK), "a currentColor shape larger than an icon inked")
             # a small logo of another origin, its dark word flat grey beside
             # its colours: on the white tile
             self.assertTrue(b.wait_for(dk.TILED + " === 'ink';", mn.WAIT_TIMEOUT, "partner", TILE),

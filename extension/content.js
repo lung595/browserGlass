@@ -5935,14 +5935,18 @@ function shownSelects(near) {
 // behind it, gets INK, and its shapes follow the readable colour like the
 // labels beside it. A <use> of a sprite counts as a shape painting its
 // computed fill (MeteoSwiss's white sprite icons beside its top bar's
-// labels, an svg holding a <use> only). One Dark Reader inverts is left
-// to markUninverted; at most TILE_ELEMENTS near the window are looked at,
-// far ones not counted.
+// labels, an svg holding a <use> only). One larger than an icon both ways
+// (ICON_SIDE) is a shape, not a glyph: DuckDuckGo's pull tab, a 188x56
+// hump in the colour of the band it joins, its arrow drawn over it. One
+// Dark Reader inverts is left to markUninverted; at most TILE_ELEMENTS
+// near the window are looked at, far ones not counted.
 function markIcons(near) {
   const svgs = everywhere("svg:not([" + DR_INVERT + "])").filter(near);
   for (let i = 0; i < svgs.length && i < TILE_ELEMENTS; i++) {
     const svg = svgs[i];
-    if (svg.parentElement && svg.parentElement.closest("svg") || !inColor(svg))
+    const r = svg.getBoundingClientRect();
+    if (svg.parentElement && svg.parentElement.closest("svg") || r.width > ICON_SIDE && r.height > ICON_SIDE
+        || !inColor(svg))
       continue;
     const fg = luminance(getComputedStyle(svg).color);
     const bg = behind(up(svg) || document.documentElement);
