@@ -1856,7 +1856,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -1996,7 +2008,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2117,7 +2141,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2268,7 +2304,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2400,7 +2448,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2551,7 +2611,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2688,7 +2760,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2823,7 +2907,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -2939,7 +3035,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -3085,7 +3193,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -3212,7 +3332,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -3358,7 +3490,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -3505,7 +3649,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 @@@@ end
@@ -3646,7 +3802,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 @@@@ end
@@ -3768,7 +3936,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -3920,7 +4100,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -4053,7 +4245,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -4205,7 +4409,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -4343,7 +4559,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 @@@@ end
@@ -4479,7 +4707,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 @@@@ end
@@ -4596,7 +4836,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -4743,7 +4995,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -4871,7 +5135,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
@@ -5018,7 +5294,19 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
       --browserglass-darken-bg: #101418;
       --browserglass-darken-fg: #f7f9ff;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) {
+      animation: browserglass-hold 600ms step-end !important;
+    }
+    html:root[data-browserglass-hold]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))) > body:where(&,& *) {
+      animation: browserglass-hold-body 600ms step-end !important;
     }}
+  }
+  @keyframes browserglass-hold {
+    from, to { background-color: transparent; background-image: none; filter: opacity(0); }
+  }
+  @keyframes browserglass-hold-body {
+    from, to { background-color: transparent; background-image: none; }
   }
 }
 
