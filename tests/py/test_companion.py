@@ -978,7 +978,11 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const OVER_CHROMA = 0.4;",
                      "at.elementsFromPoint(r.left + r.width / 2, r.top + y * r.height)",
                      "stack.slice(i + 1).find(",
-                     "chroma(style.backgroundColor) >= OVER_CHROMA"):
+                     "chroma(style.backgroundColor) >= OVER_CHROMA",
+                     # or over a layer it hides (Le Figaro's skeleton)
+                     "saturatedBand(behind, r) || hides(block, behind, r)",
+                     "const HIDE_SHARE = 0.9;",
+                     "return !holds(el, block) && overlap(r, o) >= HIDE_SHARE * o.width * o.height;"):
             self.assertIn(part, blocks)
         # flush with the page (its colour, no shadow nor border, right on
         # the page, no control, link nor label: SBB's section in a centred

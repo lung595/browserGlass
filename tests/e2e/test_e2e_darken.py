@@ -562,7 +562,9 @@ TILED_IS = "return document.getElementById(arguments[0]).getAttribute(arguments[
 # image cut down to its frame (overflow hidden), whose own box runs over
 # the card. Kept opaque too: a white form card pulled up half over a red
 # band before it (#overband on #redband, SBB's journey form on its hero
-# band), which a veil would turn dark red.
+# band), which a veil would turn dark red, and a card over a layer it
+# hides (#skelcard over #skeleton, Le Figaro's radio card over its loading
+# skeleton, whose light shine a veil would show).
 # the hero's photo (/hero.svg), dark: Dark Reader hides a large light
 # background picture
 HERO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80">'
@@ -594,7 +596,11 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #herocard {background:rgb(255,255,255); padding:16px; width:300px}
 #redband {background:rgb(235,0,0); height:80px}
 #overband {background:rgb(255,255,255); margin:-50px 20px 0; width:400px; padding:16px; color:rgb(110,110,110)}
+#skeleton, #skelcard {position:absolute; left:980px; top:140px; width:240px; height:100px}
+#skeleton {background:rgb(242,242,242)}
+#skelcard {background:rgb(255,255,255); box-shadow:0 2px 6px rgba(0,0,0,.3)}
 </style></head><body><div id="wrap">""" + MEGA_MENU + """<div id="meta"><a href="#">Private</a><a href="#">Business</a></div>
+<div id="skeleton"></div><div id="skelcard"><p>Le Figaro Radio</p></div>
 <div id="redband"></div><div id="overband"><p>From</p><p>To</p></div>
 <div class="cards"><div class="card" id="news"><div class="card__content" id="body"><h3 id="title">Council news</h3>
 <p>""" + "A short report on the latest decision of the council. " * 3 + """</p>
@@ -1690,9 +1696,9 @@ class DarkenE2E(unittest.TestCase):
             # cleared with the veil, not an opaque dark band on it
             self.assertEqual(b.js(TILED, "banded", BLOCK), "veil before")
             self.assertEqual(b.js(PART_BG, "banded", "::before"), "rgba(0, 0, 0, 0)")
-            # a card over a picture or a saturated band keeps Dark Reader's
-            # opaque fill
-            for name in ("caption", "herocard", "overband"):
+            # a card over a picture, a saturated band or a layer it hides
+            # keeps Dark Reader's opaque fill
+            for name in ("caption", "herocard", "overband", "skelcard"):
                 self.assertEqual(b.js(TILED, name, BLOCK), "solid", name)
                 self.assertEqual(tone.rgba(self.bg_of(b, name))[3], 1.0, name)
             # not a card under a picture whose overflow its frame cuts off

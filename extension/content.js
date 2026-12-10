@@ -3795,7 +3795,9 @@ function clearGradient(el) {
 // card over the foot of its photo) gets BLOCK "solid" instead: no rule,
 // Dark Reader's opaque fill stays, since its text was drawn on an opaque
 // card, not on a photo.
-// So does one laid over a band of a saturated colour (overBand).
+// So does one laid over a band of a saturated colour, or over a layer it
+// hides (overBand: Le Figaro's radio card over its loading skeleton,
+// whose light shine would sweep across a veil: hides).
 // A block flush with the page (flush: the page's own colour, FLUSH_NEAR
 // each way at most, no shadow and no border, right on the page, over no
 // band nor picture, neither a control, a link nor a label: SBB's section
@@ -3997,7 +3999,7 @@ function overPicture(block, stop, media) {
 // box, the first element behind it painting anything paints an opaque
 // colour of OVER_CHROMA at least, no picture, under OVER_SHARE of the
 // block at least. A veil would take the band's colour (a dark red box,
-// its grey text lost on it).
+// its grey text lost on it). So is one over a layer it hides (hides).
 const OVER_CHROMA = 0.4;
 const OVER_POINTS = [0.25, 0.5, 0.75];
 
@@ -4012,7 +4014,7 @@ function overBand(block) {
       const style = getComputedStyle(el);
       return alpha(style.backgroundColor) >= CLEAR || style.backgroundImage !== "none";
     });
-    if (behind && saturatedBand(behind, r))
+    if (behind && (saturatedBand(behind, r) || hides(block, behind, r)))
       return true;
   }
   return false;
@@ -4023,6 +4025,17 @@ function saturatedBand(el, r) {
   return style.backgroundImage === "none" && alpha(style.backgroundColor) >= SOLID
     && chroma(style.backgroundColor) >= OVER_CHROMA
     && overlap(r, el.getBoundingClientRect()) >= OVER_SHARE * r.width * r.height;
+}
+
+// Whether a block hides an element painted behind it (Le Figaro's radio
+// card, opaque white over its loading skeleton, a light shine sweeping
+// across it): not one it lies in, its box HIDE_SHARE inside the block's at
+// least. The site never shows it; a veil would.
+const HIDE_SHARE = 0.9;
+
+function hides(block, el, r) {
+  const o = el.getBoundingClientRect();
+  return !holds(el, block) && overlap(r, o) >= HIDE_SHARE * o.width * o.height;
 }
 
 function overlap(a, b) {
