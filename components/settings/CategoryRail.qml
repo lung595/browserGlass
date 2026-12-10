@@ -1,5 +1,4 @@
 import QtQuick
-import qs.Common
 
 // The categories of the settings page, left of the content: one row each,
 // the open one behind a pane of glass. 176 px wide, 48 px with icons only
