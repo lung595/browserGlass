@@ -21,8 +21,9 @@ theme:
   - a 24 px svg in a grey under 3:1 with a white part (#acct) is inverted;
   - an inline svg logo, an orange disc beside a wide white path on the
     page's glass (#ars, Ars Technica's), gets the dark backing too;
-  - a colour logo whose white part is small (#color), and a toggle's
-    white knob within its blue pill (#toggle), are left alone;
+  - a colour logo whose white part is small (#color), a toggle's white
+    knob within its blue pill (#toggle), and a 10 px emoji whose pale grey
+    body is lost (#emoji, GNOME's Discourse's calendar), are left alone;
   - all of these are judged behind 600 svgs far below the window earlier
     in the document (#far: a long page's far pictures do not use up
     TILE_ELEMENTS).
@@ -55,6 +56,10 @@ PY_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" width="145" height="41" vie
 <rect x="88" y="8" width="20" height="26" fill="#dcdcdc"/><rect x="112" y="8" width="20" height="26" fill="#e6e6e6"/>
 </svg>"""
 # The same with a large blue part and a small white one: a colour logo.
+# A 10 px emoji: a red top over a wide pale grey body (twemoji's calendar).
+EMOJI_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+<rect x="3" y="0" width="30" height="10" fill="#dd2e44"/><rect x="3" y="10" width="30" height="26" fill="#e1e8ed"/>
+</svg>"""
 COLOR_SVG = b"""<svg xmlns="http://www.w3.org/2000/svg" width="145" height="41" viewBox="0 0 145 41">
 <rect x="0" y="2" width="100" height="36" fill="#3776ab"/><rect x="104" y="2" width="20" height="36" fill="#ffffff"/>
 </svg>"""
@@ -79,7 +84,8 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20); font:14p
 <path d="M26 6h34v16H26z" fill="#fff"/><path d="M64 20h18v2H64z" fill="rgb(164,206,254)"/></svg>
 <a id="lnk" href="#">Docs</a><button id="chev" type="button">HTML</button>
 <div id="box"><div id="scrim"></div><button type="button"><span id="menu">menu</span></button></div></header>
-<div class="row"><img id="py2" width="145" height="41" alt="" src="/py.svg"><span>A colour logo on the page</span></div>
+<div class="row"><img id="py2" width="145" height="41" alt="" src="/py.svg"><span>A colour logo on the page</span>
+<img id="emoji" width="10" height="10" alt="" src="/emoji.svg"><span>GUADEC</span></div>
 <div class="row"><img id="color" width="145" height="41" alt="" src="/color.svg">
 <svg id="acct" width="24" height="24" viewBox="0 0 24 24"><path d="M2 2h9v9H2z" fill="#a7a9ad"/>
 <path d="M13 2h9v9h-9z" fill="#a7a9ad"/><path d="M2 13h9v9H2z" fill="#a7a9ad"/><path d="M15 15h5v5h-5z" fill="#fff"/></svg>
@@ -117,7 +123,7 @@ class IconsE2E(unittest.TestCase):
     def routes(self):
         return {"/p.html": ("text/html; charset=utf-8", PAGE.encode("utf-8")),
                 "/f.html": ("text/html; charset=utf-8", FW_PAGE.encode("utf-8")),
-                "/py.svg": ("image/svg+xml", PY_SVG), "/color.svg": ("image/svg+xml", COLOR_SVG),
+                "/py.svg": ("image/svg+xml", PY_SVG), "/emoji.svg": ("image/svg+xml", EMOJI_SVG), "/color.svg": ("image/svg+xml", COLOR_SVG),
                 "/white.svg": ("image/svg+xml", WHITE_SVG)}
 
     def tiled(self, b, el, kind):
@@ -146,6 +152,7 @@ class IconsE2E(unittest.TestCase):
                 b.js("window.scrollBy(0, 10);")
                 self.assertIsNone(b.js(dk.TILED, "color", TILE), "a colour logo tiled")
                 self.assertIsNone(b.js(dk.TILED, "toggle", TILE), "a toggle's white knob backed")
+                self.assertIsNone(b.js(dk.TILED, "emoji", TILE), "a 10 px emoji backed")
                 b.navigate(srv.url("/f.html", "light.test"))
                 b.js(dk.RUN, self.content_js, self.darkreader_js, [])
                 self.assertTrue(b.wait_for(dk.TONE_IS, mn.WAIT_TIMEOUT, bg.ATTR_TONE, "light"), "the tone")

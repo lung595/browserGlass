@@ -6159,7 +6159,8 @@ function lightInk(el, bar = false) {
   if (!raw)
     return null;
   const r = el.getBoundingClientRect();
-  const ratio = r.width <= ICON_SIDE && r.height <= ICON_SIDE ? GLASS_RATIO : INK_RATIO;
+  const icon = r.width <= ICON_SIDE && r.height <= ICON_SIDE;
+  const ratio = icon ? GLASS_RATIO : INK_RATIO;
   const lost = (y) => contrast(y, bg) < ratio;
   const shown = shownInk(raw.inks, filter);
   const light = shown.filter(lost);
@@ -6170,7 +6171,7 @@ function lightInk(el, bar = false) {
   if (!oneTone(light) || !oneTone(shown.filter((y) => !lost(y))))
     return null;
   if (filter === "none")
-    return oneHue(raw.tints) ? "invert" : backed(el, raw, lost);
+    return oneHue(raw.tints) ? "invert" : icon ? null : backed(el, raw, lost);
   return raw.inks.filter(lost).length < TILE_INK * raw.inks.length ? "plain" : null;
 }
 
@@ -6180,7 +6181,10 @@ function lightInk(el, bar = false) {
 // MONO_CHROMA) and lost, gets "back", a dark backing; its colours stay.
 // A picture is read by its pixels, and a colour logo whose white is a
 // smaller part (PyPI's) stays as it is. An inline svg is read by the
-// boxes of its shapes (svgBacked).
+// boxes of its shapes (svgBacked). An icon (ICON_SIDE px at most both
+// ways) is never backed: the backing's pad would dwarf it (GNOME's
+// Discourse, a 10 px calendar emoji in a category badge, its pale grey
+// body lost on the light glass, got a black plate touching the label).
 function backed(el, raw, lost) {
   if (el.localName === "svg")
     return svgBacked(el, lost);

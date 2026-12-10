@@ -1181,7 +1181,9 @@ class ExtensionSourcesTest(unittest.TestCase):
                      "const shown = shownInk(raw.inks, filter);",
                      # a colour logo (PyPI's blue and yellow, a white knob on a blue
                      # toggle: the whole drawing read) is not inverted
-                     'return oneHue(raw.tints) ? "invert" : backed(el, raw, lost);',
+                     'return oneHue(raw.tints) ? "invert" : icon ? null : backed(el, raw, lost);',
+                     # an icon is never backed (a 10 px emoji in a badge)
+                     "const ratio = icon ? GLASS_RATIO : INK_RATIO;",
                      "return c.length <= 2 * MONO_EDGE || c[c.length - 1 - MONO_EDGE] - c[MONO_EDGE] < MONO_CHROMA;",
                      "const FILTER_STEPS = /(invert|brightness)\\(([\\d.]+)(%?)\\)/g;"):
             self.assertIn(part, light)
