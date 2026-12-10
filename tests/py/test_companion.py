@@ -1525,9 +1525,10 @@ class ExtensionSourcesTest(unittest.TestCase):
         self.assertIn('position !== "fixed"', mark)
         self.assertIn("stackAt(", mark)
         self.assertIn("new Set([root, document.body])", mark)
-        # a fixed layer over the page's content (a cookie banner) is not the
-        # page's background, a fixed full-window container is
-        self.assertIn("if (below.some((b) => !holds(b, el)) && pinned(el))\n          break;", mark)
+        # a fixed layer over the page's content (a cookie banner), or a box
+        # in a sticky header (Allbirds' pill), is not the page's background,
+        # a fixed full-window container is
+        self.assertIn("if (below.some((b) => !holds(b, el)) && held(el))\n          break;", mark)
         self.assertIn('for (let e = el; e && e !== root; e = up(e))\n      if (position(e) === "fixed")', mark)
         self.assertIn("positions.set(e, value = getComputedStyle(e).position);", mark)
         # a fill over a large picture of the site's own under it (Spotify's
@@ -1539,10 +1540,13 @@ class ExtensionSourcesTest(unittest.TestCase):
         # out of the window, a fixed picture is under it once scrolled to
         self.assertIn("some((b) => shown(b) && fixedIn(b))", hides)
         secs = js[js.index("function sections("):js.index("function pageBox(")]
-        self.assertIn('|| style.position === "fixed" || style.position === "sticky" || hidesPicture(el, stack))\n      break;', secs)
+        self.assertIn('|| style.position === "fixed" || style.position === "sticky" || stuckOver(el, layer) || hidesPicture(el, stack))\n      break;', secs)
+        # nor a box of a sticky header laid over the layer (Allbirds' pill)
+        over = js[js.index("function stuckOver("):js.index("function pageBox(")]
+        self.assertIn('if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))\n      return !holds(e, layer);', over)
         bands = js[js.index("function markBands("):]
         self.assertIn("&& !hidesPicture(el)) {", bands[:bands.index("mark(el, CANVAS)")])
-        self.assertLess(mark.index("&& pinned(el))\n          break;"), mark.index("layer(row, color);\n          found("))
+        self.assertLess(mark.index("&& held(el))\n          break;"), mark.index("layer(row, color);\n          found("))
         # decided before the tone attribute is painted (no flash of tint)
         upd = js[js.index("function update()"):js.index("function paint()")]
         self.assertLess(upd.index("darken()"), upd.index("paint()"))

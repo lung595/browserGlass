@@ -1977,8 +1977,11 @@ function markCanvas() {
           continue;
         }
         // a fixed layer over the page's own content: a dialog, a cookie
-        // banner, never the page's background
-        if (below.some((b) => !holds(b, el)) && pinned(el))
+        // banner, never the page's background; so is a box in a sticky
+        // header (Allbirds' white pill holding its links, absolute in its
+        // sticky header: glass, its dark links stood on the shoe photos
+        // and the footer scrolled under it)
+        if (below.some((b) => !holds(b, el)) && held(el))
           break;
         // a cover over a picture of the site's own (hidesPicture), a fixed one
         // the stack along the bottom edge leaves out included
@@ -2139,7 +2142,8 @@ function underPaint(el) {
 // page column of its own near the page's colour itself (column: a
 // shop's drawer down the page, beside the feed, holding a sticky list;
 // not a card of the tone's colour on a hidden layer), in the
-// flow (not fixed nor sticky: a bar, a dialog), painting a colour near
+// flow (not fixed nor sticky, nor in a fixed or sticky box laid over the
+// layer: a bar, a dialog, stuckOver), painting a colour near
 // one of the page's (pageColors, BAR_NEAR), or a linear gradient of it
 // (fade), is one more layer of that background, below the first screen
 // too (markCanvas runs on scroll): CANVAS, its gradient see-through where
@@ -2176,13 +2180,24 @@ function sections(stack, n, layer) {
     const gradient = !bare && (el.hasAttribute(FADE) || fades(style, ours));
     const page = alpha(color) < CLEAR || (alpha(color) >= SOLID && ours(color));
     if (!page || !(bare || gradient) || !(spans(el.getBoundingClientRect(), box, w) || (pageColor(color) && column(el, color)))
-        || style.position === "fixed" || style.position === "sticky" || hidesPicture(el, stack))
+        || style.position === "fixed" || style.position === "sticky" || stuckOver(el, layer) || hidesPicture(el, stack))
       break;
     if (gradient)
       fade(el, style, ours);
     if (alpha(color) >= CLEAR)
       mark(el, CANVAS);
   }
+}
+
+// Whether an element is in a fixed or sticky box (a bar, a dialog) that
+// does not hold the layer: laid over the page, never one of its sections
+// (Allbirds' white pill holding its links, absolute in its sticky header:
+// glass, its dark links stood on the shoe photos scrolled under it).
+function stuckOver(el, layer) {
+  for (let e = up(el); e && e !== document.body; e = up(e))
+    if (/^(fixed|sticky)$/.test(getComputedStyle(e).position))
+      return !holds(e, layer);
+  return false;
 }
 
 // A box of the page's colour, of any size (Heise's empty ad slots, in the

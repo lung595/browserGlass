@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Fixed
+- **A white pill in a sticky header keeps its fill** (Allbirds): the box holding the site's dark links and logo was taken for the page's background and made glass, so the links stood on the photos, tiles and footer scrolled under it. A box of a sticky header laid over the page is never one of its layers.
 - **Sections hiding a site's background video keep their colour** (Spotify Premium): their dark fill and footer were turned to glass, so the fixed hero video played behind the whole page, under the headings and the footer's small links. A fill over a large picture or video of the site's own is no longer the page's background.
 - **QR codes drawn with page elements stay readable on darkened pages** (a "Scan to pay" code built from divs, table cells or an inline SVG): Dark Reader turned their white cells near-black beside the black ones, or the whole code light on dark. A square, text-free black-and-white grid now keeps the colours the page drew it in.
 - **QR codes stay readable on a site's own dark theme turned on by Browser Glass** (Shop's "Scan the QR code"): a code drawn black on a see-through background, for the light page, lay black on the box that theme darkens. Its modules now turn light, the whole code inverted, as on pages Dark Reader darkens.
