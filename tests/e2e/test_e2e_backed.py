@@ -19,6 +19,9 @@ Checked, darkened:
   - a dark heading deep in an absolute layer over that photo laid as an
     <img> beside the layer (#promotitle, frame.work's promo cards: the
     card holding the photo six parents up): kept the same;
+  - a white heading over a dark photo in a block whose text is dark
+    (#nighttitle, Nike's headlines): its own white kept, not its parent's
+    dark colour (the ink read before the mark);
   - a text drawn only by its text-shadow, its colour transparent (#shadow):
     inked light, its shadow gone;
   - a focus ring Dark Reader darkens (#ring, focused with a visible ring):
@@ -46,6 +49,8 @@ BRAND, INK = bg.ATTR_BRAND, bg.ATTR_INK
 PHOTO = (b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">'
          b'<rect width="400" height="200" fill="rgb(212,228,245)"/>'
          b'<circle cx="300" cy="60" r="40" fill="rgb(250,240,200)"/></svg>')
+NIGHT = (b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">'
+         b'<rect width="400" height="200" fill="rgb(30,34,40)"/></svg>')
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>
 html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #wrap {background:rgb(255,255,255); min-height:100vh}
@@ -66,6 +71,9 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 #promo img {display:block; width:100%; height:100%}
 #promo .layer {position:absolute; inset:0}
 #promotitle {color:rgb(34,34,34); font-size:20px; margin:16px}
+#night {position:absolute; top:320px; right:0; width:300px; height:150px; background:url(/night.svg) center/cover;
+  color:rgb(17,17,17)}
+#nighttitle {color:rgb(255,255,255); font-size:20px; margin:16px}
 </style></head><body><div id="wrap">""" + dk.TEXT + """
 <div id="cta"><h2>A call to action</h2><a id="signup" href="#">Sign up</a></div>
 <p><button id="plain" type="button">Code</button></p>
@@ -75,6 +83,7 @@ html, body {margin:0; background:rgb(255,255,255); color:rgb(20,20,20)}
 <button id="bento" type="button"><div class="inner"></div><img src="/photo.svg" alt=""><div class="text"><h3 id="cardtitle">Accept payments</h3></div></button>
 <div id="promo"><img src="/photo.svg" alt=""><div class="layer"><div><div><div><div><h3 id="promotitle">Designed for joy</h3>
 </div></div></div></div></div></div>
+<div id="night"><h3 id="nighttitle">Gifts for the cold</h3></div>
 </div></body></html>"""
 OUTLINE = "return getComputedStyle(document.getElementById(arguments[0])).outlineColor;"
 FOCUS = "document.getElementById('ring').focus({focusVisible: true});"
@@ -104,7 +113,7 @@ class BackedE2E(unittest.TestCase):
 
     def check_light(self, b):
         self.assertTrue(b.wait_for(UNMARKED, mn.WAIT_TIMEOUT, BRAND), "marked under a light theme")
-        for name in ("signup", "headline", "cardtitle", "promotitle", "shadow"):
+        for name in ("signup", "headline", "cardtitle", "promotitle", "nighttitle", "shadow"):
             self.assertFalse(b.js(dk.MARKED, name, INK), name + " inked under a light theme: %r" % b.js(
                 "const e = document.getElementById(arguments[0]); return [e.outerHTML, getComputedStyle(e).color,"
                 " getComputedStyle(e).backgroundColor, getComputedStyle(e.parentElement).backgroundColor];", name))
@@ -117,9 +126,10 @@ class BackedE2E(unittest.TestCase):
         self.assertEqual(b.js(OUTLINE, "ring"), "rgb(37, 99, 235)")
 
     def check_backed(self, binary):
-        with mn.TestServer({"/photo.svg": ("image/svg+xml", PHOTO)}) as srv, \
+        with mn.TestServer({"/photo.svg": ("image/svg+xml", PHOTO), "/night.svg": ("image/svg+xml", NIGHT)}) as srv, \
                 mn.Browser(content_css=dk.stylesheet(True), prefs=tone.browser_prefs(), firefox=binary) as b:
-            page = PAGE.replace("/photo.svg", srv.url("/photo.svg", PHOTO_HOST))
+            page = PAGE.replace("/photo.svg", srv.url("/photo.svg", PHOTO_HOST)).replace(
+                "/night.svg", srv.url("/night.svg", PHOTO_HOST))
             srv.routes["/p.html"] = ("text/html; charset=utf-8", page.encode("utf-8"))
             tone.set_scheme(b, False)
             b.navigate(srv.url("/p.html", "light.test"))
@@ -145,6 +155,9 @@ class BackedE2E(unittest.TestCase):
             self.assertEqual(b.js(dk.TILED, "promotitle", BRAND), "text")
             self.assertFalse(b.js(dk.MARKED, "promotitle", INK), "promotitle inked")
             self.assertLess(tone.luminance(tone.rgba(self.color(b, "promotitle"))), 0.05, self.color(b, "promotitle"))
+            # the white heading on its dark photo, its block's text dark
+            self.assertEqual(b.js(dk.TILED, "nighttitle", BRAND), "text")
+            self.assertEqual(self.color(b, "nighttitle"), "rgb(255, 255, 255)")
             # the text drawn by its shadow: light ink
             self.assertTrue(b.wait_for(dk.TILED_IS, mn.WAIT_TIMEOUT, "shadow", INK, "light"),
                             "shadow: %r" % b.js(dk.TILED, "shadow", INK))

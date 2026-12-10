@@ -1331,8 +1331,11 @@ function markPictured() {
     const owner = pictureOwner(el, boxes);
     if (!owner || el.hasAttribute(BRAND))
       continue;
+    // read before the mark: with it and no ink yet, _BRAND_RULE's unset var
+    // hands the text its parent's colour (Nike's white headlines, frozen black)
+    const ink = getComputedStyle(el).color;
     el.setAttribute(BRAND, PICTURED);
-    setStyle(el, BRAND_INK, getComputedStyle(el).color);
+    setStyle(el, BRAND_INK, ink);
     pictured.set(el, [owner, pictureLook(owner)]);
   }
 }
@@ -1418,11 +1421,11 @@ function markCodes() {
         || el.parentElement.closest("[" + BRAND + "]") || el.localName !== "svg" && el.textContent.trim()
         || darkCells(el) < QR_CELLS)
       continue;
-    const style = getComputedStyle(el);
+    // read before the mark, as in markPictured (the style is live)
+    const {backgroundColor: fill, color} = getComputedStyle(el);
     el.setAttribute(BRAND, "self " + CODE);
-    setStyle(el, BRAND_FILL, alpha(style.backgroundColor) >= SOLID ? style.backgroundColor
-      : bandColor(el) || "rgb(255, 255, 255)");
-    setStyle(el, BRAND_INK, style.color);
+    setStyle(el, BRAND_FILL, alpha(fill) >= SOLID ? fill : bandColor(el) || "rgb(255, 255, 255)");
+    setStyle(el, BRAND_INK, color);
   }
 }
 
