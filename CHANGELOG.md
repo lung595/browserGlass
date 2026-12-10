@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-10
+
 ### Fixed
 - **DuckDuckGo's "scroll down" tab keeps its colour and its arrow** (the hump below the first screen): it is a 188x56 shape drawn in its text colour, so it was inked as an icon, near-white on dark pages and near-black on light ones, and the arrow on it vanished. A shape in its text colour larger than an icon both ways (32 px) is no longer inked.
 - **DuckDuckGo's headline illustration no longer shows as a white square on dark pages** (the shield beside "It's private ... and free!"): the picture, drawn for a dark page, mixes a grey shield half with white strokes, and its grey part was enough to put it on a white tile, where its white strokes vanished. A picture whose readable ink is mostly white, more of it than of its dark ink, is no longer tiled.
@@ -553,6 +555,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.9.1]: https://github.com/lung595/browserGlass/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/lung595/browserGlass/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/lung595/browserGlass/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/lung595/browserGlass/compare/v1.6.0...v1.7.0
