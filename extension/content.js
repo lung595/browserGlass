@@ -6090,9 +6090,7 @@ const BACKDROPS = "img, video, canvas";
 function laidOver(el, r) {
   return everywhere(BACKDROPS).some((other) => {
     const o = other.getBoundingClientRect();
-    return other !== el && o.width * o.height > r.width * r.height
-      && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1
-      && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1;
+    return other !== el && o.width * o.height > r.width * r.height && crosses(r, o);
   });
 }
 
