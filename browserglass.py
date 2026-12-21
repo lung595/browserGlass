@@ -515,6 +515,20 @@ REASONS = ("active", "blur_disabled", "opaque", "toggled_off", "forced_off")
 # fsio
 # ============================================================================
 
+
+class _LazyPattern:
+    """re.compile(`pattern`), compiled on first use: the CSS scanners take
+    ~14 ms to compile, and only a sync that renders needs them."""
+
+    def __init__(self, pattern):
+        self._pattern = pattern
+
+    def __getattr__(self, name):  # each method looked up once, then kept
+        value = getattr(re.compile(self._pattern), name)
+        setattr(self, name, value)
+        return value
+
+
 # Upper bound for the small text inputs we read (profiles.ini, KDL, JSON):
 # a runaway file must not make a sync slow or eat memory.
 READ_LIMIT = 4 * 1024 * 1024
@@ -2494,7 +2508,7 @@ _GATE_LEGACY_PSEUDO_ELEMENTS = frozenset(("before", "after", "first-line", "firs
 # One token at a time, as far as structure and selectors need: comments,
 # strings (a newline ends one, broken), unquoted url(), identifiers (escapes
 # included), whitespace, any other single character.
-_GATE_TOK = re.compile(
+_GATE_TOK = _LazyPattern(
     r"(?P<comment>/\*[\s\S]*?(?:\*/|\Z))"
     r"|(?P<string>\"(?:[^\"\\\n\r\f]|\\[\s\S])*(?:\"|(?=[\n\r\f])|\Z)"
     r"|'(?:[^'\\\n\r\f]|\\[\s\S])*(?:'|(?=[\n\r\f])|\Z))"
@@ -2507,14 +2521,14 @@ _GATE_TOK = re.compile(
 # identifiers (not a url( token), whitespace, single characters other than
 # brackets, quotes, "/", a backslash and ";" (each of those goes through
 # _GATE_TOK).
-_GATE_SKIP = re.compile(
+_GATE_SKIP = _LazyPattern(
     r"(?:(?![Uu][Rr][Ll]\((?![ \t\n\r\f]*[\"']))"
     r"(?:(?:[A-Za-z0-9_\-\x80-\U0010ffff]|\\(?:[0-9A-Fa-f]{1,6}[ \t\n\r\f]?|[^\n\r\f]))+"
     r"|[^{}()\[\]\"'/\\;A-Za-z0-9_\-\x80-\U0010ffff]))+")
 # The same for css_gate_selector_list: identifiers and single characters
 # with no role in a selector's structure (not whitespace, ",", a combinator,
 # ":", a bracket, a quote, "/" or a backslash).
-_GATE_SEL_PLAIN = re.compile(
+_GATE_SEL_PLAIN = _LazyPattern(
     r"(?:(?![Uu][Rr][Ll]\((?![ \t\n\r\f]*[\"']))"
     r"(?:(?:[A-Za-z0-9_\-\x80-\U0010ffff]|\\(?:[0-9A-Fa-f]{1,6}[ \t\n\r\f]?|[^\n\r\f]))+"
     r"|[^ \t\n\r\f,>+~|:()\[\]\"'/\\A-Za-z0-9_\-\x80-\U0010ffff]))+")
@@ -2523,7 +2537,7 @@ _GATE_WS = re.compile(r"[ \t\n\r\f]*")
 # drops it up to the end of the next {} block (a ";" does not end it), like
 # a prelude starting with a combinator; inside @scope it is a declaration,
 # which ends at the next top-level ";" or "}".
-_GATE_BAD_DECL = re.compile(
+_GATE_BAD_DECL = _LazyPattern(
     r"--(?:[A-Za-z0-9_\-\x80-\U0010ffff]|\\[\s\S])*[ \t\n\r\f]*:")
 
 
@@ -2602,10 +2616,12 @@ def _gate_selector_relative(sel):
     return _gate_selector_scan(sel)[1]
 
 
+@functools.lru_cache(maxsize=8192)
 def _gate_selector_scan(sel):
     """([(item, position)], relative) for css_gate_selector_list: where the
     gate goes in each non-empty complex selector of `sel` (`item` its index
-    in the list), and _gate_selector_relative(sel)."""
+    in the list), and _gate_selector_relative(sel). Memoized: each selector
+    is gated for the light and the dark theme."""
     inserts = []
     item = 0
     starting = True  # nothing but whitespace and comments yet in this item
@@ -3559,7 +3575,7 @@ def sites_list(sites):
 # of the ~1 MB embedded data fast.
 _CSS_NAME = "[A-Za-z0-9_\\-\x80-\U0010ffff]"
 _CSS_ESC = "\\\\(?:[0-9A-Fa-f]{1,6}[ \\t\\n]?|[^\\n])"
-_CSS_SCAN = re.compile(
+_CSS_SCAN = _LazyPattern(
     "(?P<comment>/\\*)"
     "|(?P<quote>[\"'])"
     "|(?P<open>[{(\\[])"
@@ -6919,13 +6935,33 @@ def _render_cache_base(plugin_dir, data_dir):
     return digest
 
 
+def _rendered_sites(folder, key):
+    """(sites_build_css() text, its problems) found in one of the two last
+    used renders of `folder` (an exclusion list makes two a sync), when its
+    site blocks have the key `key`: they do not depend on the opacity nor
+    the colours. ("", []) without one."""
+    try:
+        entries = sorted((e for e in os.scandir(folder) if e.name.endswith(".json")),
+                         key=lambda e: e.stat().st_mtime, reverse=True)
+        for entry in entries[:2]:
+            doc = json.loads(read_text(entry.path, DATA_READ_LIMIT))
+            if doc.get("sites") and doc["sites"][0] == key:
+                _, start, end = doc["sites"]
+                return doc["content"][start:end], list(doc["problems"])
+    except (OSError, ValueError, RecursionError, AttributeError, KeyError, TypeError):
+        pass
+    return "", []
+
+
 def _render_content_cached(cache, settings, opacity, sites, off, surfaces, problems=None):
     """_render_content(), read back from RENDER_DIR when the same inputs
     were rendered before (`cache`: None, or (folder, _render_cache_base));
-    a miss renders and saves it. A broken cache is a miss, and a failed
-    write is ignored: the cache never fails a sync."""
+    a miss renders and saves it. `sites` is None or a function that loads
+    them (None when it cannot: not saved), called on a miss only. A broken
+    cache is a miss, and a failed write is ignored: the cache never fails a
+    sync."""
     if cache is None:
-        return _render_content(settings, opacity, sites, off, surfaces, problems)
+        return _render_content(settings, opacity, sites and sites(), off, surfaces, problems)
     folder, base = cache
     digest = base.copy()
     digest.update(json.dumps([settings, opacity, off, surfaces, sites is not None],
@@ -6944,14 +6980,26 @@ def _render_content_cached(cache, settings, opacity, sites, off, surfaces, probl
             return content
     except (OSError, ValueError, RecursionError, KeyError, TypeError):
         pass
-    found = []
-    content = _render_content(settings, opacity, sites, off, surfaces, found)
+    loaded = sites and sites()
+    digest = base.copy()
+    digest.update(json.dumps([settings["excluded"], settings["disabledStyles"], settings["genericStyle"],
+                              live_gate(settings)]).encode("utf-8"))
+    sites_key = digest.hexdigest()
+    sites_css, found = _rendered_sites(folder, sites_key) if loaded else ("", [])
+    if loaded and not sites_css:
+        sites_css = sites_build_css(loaded, settings["excluded"], settings["disabledStyles"],
+                                    settings["genericStyle"], found, live_gate(settings))
+    content = content_css(settings, opacity, sites_css, off, surfaces, loaded)
     if problems is not None:
         problems.extend(found)
+    if sites is not None and loaded is None:
+        return content
+    start = content.find(sites_css) if sites_css else -1
+    doc = {"content": content, "problems": found,
+           "sites": [sites_key, start, start + len(sites_css)] if start >= 0 else None}
     try:
         os.makedirs(folder, mode=0o700, exist_ok=True)
-        write_if_changed(path, json.dumps({"content": content, "problems": found}), mode=0o600,
-                         make_dirs=False)
+        write_if_changed(path, json.dumps(doc), mode=0o600, make_dirs=False)
         names = sorted((e for e in os.scandir(folder) if e.name.endswith(".json") and e.is_file()),
                        key=lambda e: e.stat().st_mtime, reverse=True)
         for entry in names[RENDER_KEEP:]:
@@ -7869,11 +7917,14 @@ def cmd_sync(args, env):
         colors = dms_colors(env, mode)
         sites = None
         if args.data and active and settings["pagesTransparent"]:
-            try:
-                sites = sites_load(args.data)
-            except (OSError, ValueError, RecursionError) as exc:
-                warnings.append(make_warning(WARN_DATA_UNAVAILABLE, "site styles unavailable: %s"
-                                             % (getattr(exc, "strerror", None) or exc)))
+            @functools.lru_cache(maxsize=None)
+            def sites():  # a render read back does not need them
+                try:
+                    return sites_load(args.data)
+                except (OSError, ValueError, RecursionError) as exc:
+                    warnings.append(make_warning(WARN_DATA_UNAVAILABLE, "site styles unavailable: %s"
+                                                 % (getattr(exc, "strerror", None) or exc)))
+                    return None
         surfaces = dms_surfaces(env)
         chrome = chrome_css(settings, opacity, surfaces, args.off)
         cache = None

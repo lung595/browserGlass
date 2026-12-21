@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 - **A commented-out line of `librewolf.overrides.cfg` no longer counts** (LibreWolf): `// defaultPref("privacy.resistFingerprinting", false);` was read as if it were active, so the Status page said nothing while LibreWolf kept every page light. Comments and other strings of that file are now skipped.
 
+### Changed
+- **A new opacity reaches the browsers sooner**: the site styles, which do not depend on the opacity nor on the theme's colours, are taken from the last style file instead of being built again. A sync after an opacity change takes about 50 ms of processor time instead of 205 ms (40 ms instead of 145 ms with Live control off).
+- **Every command of the plugin starts sooner**: the patterns that only read site styles are prepared when a style file is built, not at each start. A sync that changes nothing takes about 34 ms of processor time instead of 49 ms, a status read 30 ms instead of 42 ms.
+
 ## [1.9.2] - 2026-12-10
 
 ### Fixed
