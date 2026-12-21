@@ -90,6 +90,23 @@ class DetectionTest(RfpCase):
                 self.fh.write(cfg, (line % RFP if "%s" in line else line) + "\n")
                 self.assertIs(bg.resist_fingerprinting(path, "librewolf"), expected)
 
+    def test_librewolf_overrides_commented_out(self):
+        cfg = ".config/librewolf/librewolf.overrides.cfg"
+        off = 'defaultPref("%s", false);' % RFP
+        cases = [
+            ("// " + off, True),
+            ("/* " + off + "\n" + off + " */", True),
+            # a comment after the line, and a URL that is no comment
+            (off + " // off for dark pages", False),
+            ('pref("a.b", "https://example.com"); ' + off, False),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                self.setUp()
+                path = self.profile()
+                self.fh.write(cfg, text + "\n")
+                self.assertIs(bg.resist_fingerprinting(path, "librewolf"), expected)
+
     def test_never_raises(self):
         self.assertTrue(bg.resist_fingerprinting(str(self.fh.resolve(LW + "/gone")), "librewolf"))
         self.assertFalse(bg.resist_fingerprinting(str(self.fh.resolve(FF + "/gone")), "firefox"))

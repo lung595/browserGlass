@@ -1057,8 +1057,11 @@ def zen_warning(pid):
 # the profiles the user listed (settings rfpOffProfiles, the checklist's Fix).
 WARN_RFP = "resist_fingerprinting"
 LIBREWOLF_OVERRIDES = "librewolf.overrides.cfg"
-_RFP_CFG = re.compile(r"\b(lockPref|defaultPref|pref)\s*\(\s*[\"']privacy\.resistFingerprinting[\"']"
-                      r"\s*,\s*(true|false)\s*\)")
+# the file is JavaScript: comments and other strings are matched first, no group set
+_RFP_CFG = re.compile(r"//[^\n]*|/\*.*?(?:\*/|\Z)"
+                      r"|\b(lockPref|defaultPref|pref)\s*\(\s*[\"']privacy\.resistFingerprinting[\"']"
+                      r"\s*,\s*(true|false)\s*\)"
+                      r"|\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'", re.S)
 
 
 def resist_fingerprinting(profile, family, ours=True):
@@ -1079,7 +1082,7 @@ def resist_fingerprinting(profile, family, ours=True):
         for kind, value in _RFP_CFG.findall(text):
             if kind == "lockPref":
                 locked = value == "true"
-            else:
+            elif kind:
                 default = value == "true"
     if locked is not None:
         return locked
