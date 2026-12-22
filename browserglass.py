@@ -47,6 +47,9 @@ the 128 KiB Linux allows for one argv string). Data files are passed
 explicitly with --data.
 """
 
+# browserglass.py is built from src/browserglass/ by tools/build.py: edit the
+# parts there.
+
 import argparse
 import collections
 import copy

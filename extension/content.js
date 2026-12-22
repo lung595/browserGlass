@@ -72,6 +72,8 @@
 // own stored theme to dark at document_start: this script runs it again
 // once the list is known (a restore under a light theme, a late write),
 // and gives the values back when the page stayed light (themeFailed).
+// extension/content.js is built from src/content/ by tools/build.py, its
+// parts joined as they are: edit them there.
 "use strict";
 
 const LIVE = "data-browserglass-live";

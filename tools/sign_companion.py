@@ -124,6 +124,7 @@ APPROVAL_NOTES = (
     "with a '// browserglass patch:' comment: writeImageDetailsCache returns at once "
     "(no image data in sessionStorage), and the ImageBitmap is closed after "
     "analyzeImage (its memory freed at once). "
+    "content.js is the unminified concatenation of src/content/*.js (tools/build.py). "
     "The add-on only talks to its local native messaging host (browserglass); "
     "it makes no network request and collects no data."
 )
