@@ -72,6 +72,8 @@
 // own stored theme to dark at document_start: this script runs it again
 // once the list is known (a restore under a light theme, a late write),
 // and gives the values back when the page stayed light (themeFailed).
+// extension/content.js is built from src/content/ by tools/build.py, its
+// parts joined as they are: edit them there.
 "use strict";
 
 const LIVE = "data-browserglass-live";
@@ -164,11 +166,31 @@ function rgbLuminance(r, g, b) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+// What `read` makes of a colour string, kept: a page paints a few dozen
+// colours and a pass reads them thousands of times. COLORS_MAX at most (a
+// colour animated by a script is new at each frame), then all are dropped.
+const COLORS_MAX = 500;
+const luminances = new Map(), alphas = new Map(), channelsRead = new Map();
+
+function readOnce(values, color, read) {
+  let value = values.get(color);
+  if (value === undefined) {
+    if (values.size >= COLORS_MAX)
+      values.clear();
+    values.set(color, value = read(color));
+  }
+  return value;
+}
+
 // The relative luminance (0-1) of a computed colour, null if unknown. The
 // computed value keeps the page's colour space: rgb(), or oklch(),
 // oklab(), lab(), lch() (from their lightness) and color() (wide-gamut
 // channels taken as sRGB: close enough for a tone).
 function luminance(color) {
+  return readOnce(luminances, color, readLuminance);
+}
+
+function readLuminance(color) {
   const m = /^([a-z0-9-]+)\(([^)]*)\)/.exec(color);
   if (!m)
     return null;
@@ -1578,7 +1600,6 @@ function frameSchemes() {
     }
 }
 
-// The alpha (0-1) of a computed colour; 1 when unknown.
 // The parent an element is drawn in: the slot it is assigned to in a
 // shadow tree, its parent, or the host at the top of a shadow tree.
 function up(el) {
@@ -1697,7 +1718,12 @@ function layered(el) {
   return el.shadowRoot ? [...el.children, ...el.shadowRoot.children] : [...el.children];
 }
 
+// The alpha (0-1) of a computed colour; 1 when unknown.
 function alpha(color) {
+  return readOnce(alphas, color, readAlpha);
+}
+
+function readAlpha(color) {
   if (color === "transparent")
     return 0;
   const m = /\(([^)]*)\)/.exec(color);
@@ -2499,8 +2525,10 @@ function clearStrips(p) {
       continue;
     if (glass === null)
       glass = onGlass(p);
-    if (glass && (icon || overOwn(el, r)))
+    if (glass && (icon || overOwn(el, r))) {
       el.setAttribute(CANVAS, FILL);
+      reread();
+    }
   }
 }
 
@@ -3691,10 +3719,14 @@ function paintOf(el) {
 // The sRGB channels (0-255) of a computed colour, null if unknown. The
 // computed value keeps the page's colour space (oklch() design tokens):
 // one other than rgb() is read through a canvas, whose fill comes back in
-// sRGB (#rrggbb, or rgba() when see-through).
+// sRGB (#rrggbb, or rgba() when see-through). The array is shared: read only.
 let palette = null;
 
 function channels(color) {
+  return readOnce(channelsRead, color, readChannels);
+}
+
+function readChannels(color) {
   let m = /^rgba?\(([^)]*)\)/.exec(color);
   if (m)
     return m[1].split(/[\s,/]+/).slice(0, 3).map(parseFloat);
@@ -4064,7 +4096,10 @@ function overPicture(block, stop, media) {
       return true;
   }
   const r = block.getBoundingClientRect();
-  return media().some((m) => !holds(block, m) && overlap(r, shownBox(m)) >= OVER_SHARE * r.width * r.height);
+  // the whole box first: most pictures are elsewhere, and what their
+  // ancestors let show of them (shownBox) is only a part of it
+  return media().some((m) => overlap(r, m.getBoundingClientRect()) >= OVER_SHARE * r.width * r.height
+    && !holds(block, m) && overlap(r, shownBox(m)) >= OVER_SHARE * r.width * r.height);
 }
 
 // Whether a block lies over a band of a saturated colour (SBB's journey
@@ -5019,7 +5054,7 @@ function behind(el, follow = true, worst = false, ink = false) {
   for (let p = el, kid = null; p && p !== root; kid = p, p = up(p)) {
     if (tableCaption(kid))
       continue;
-    const style = getComputedStyle(p);
+    const style = readStyle(p);
     // a display: contents element paints no box: its background is never
     // drawn (Notion's white nds-island wrapper inside its dark agents
     // preview card, whose heading and rows were inked dark on the card)
@@ -5136,7 +5171,32 @@ function fadeAt(style, p, el) {
 // fill on its own box only, the caption lies beside it, on what holds the
 // table. A walk up from the caption skips the table.
 function tableCaption(kid) {
-  return kid !== null && getComputedStyle(kid).display === "table-caption";
+  return kid !== null && readStyle(kid).display === "table-caption";
+}
+
+// The style the walks up from a text read (behind, onGlass, onFill,
+// shownOpacity). While markInk judges the texts, what an element without a
+// background image gave is kept (readings): the texts share most of their
+// ancestors, and each is walked up several times. A mark that changes a
+// background on the way drops them (reread).
+let readings = null;
+
+function readStyle(el) {
+  const known = readings && readings.get(el);
+  if (known)
+    return known;
+  const style = getComputedStyle(el);
+  if (!readings || style.backgroundImage !== "none")
+    return style;
+  const {display, position, opacity, backgroundColor} = style;
+  const read = {display, position, opacity, backgroundColor, backgroundImage: "none"};
+  readings.set(el, read);
+  return read;
+}
+
+function reread() {
+  if (readings)
+    readings.clear();
 }
 
 // The see-through backings `tints` ([luminance, alpha], the nearest the
@@ -5351,6 +5411,7 @@ function kept(el, fgs) {
       p.removeAttribute(CANVAS);
       pageColors.delete(layerColors.get(p));
       p.setAttribute(KEPT, "");
+      reread();
       return true;
     }
     if (MARKS.some((m) => p.hasAttribute(m)))
@@ -5364,6 +5425,7 @@ function kept(el, fgs) {
     if (!reads(fill) || (tone === "light" && toned(fill) && wide(p)))
       return false;
     p.setAttribute(KEPT, "");
+    reread();
     return true;
   }
   return false;
@@ -5545,6 +5607,8 @@ function markInk() {
   faces = new Map();
   inkPictures = new Map();
   const fadesSeen = new Set();
+  readings = new Map();
+  queueMicrotask(() => { readings = null; });  // a pass that throws too
   for (const el of rootFading ? [] : texts) {
     if (fresh(el))
       continue;
@@ -5553,10 +5617,13 @@ function markInk() {
       el.setAttribute(CANVAS, FILL);
     fadePseudos(el, fadesSeen);
     behindMoved = false;
+    readings.delete(el);  // its marks: FILL above, its ink below
     inkText(el, style);
+    readings.delete(el);
     behindMoved || inBar(el) ? moving.add(el) : moving.delete(el);
     judged.set(el, inkGen);
   }
+  readings = null;
   if (rootFading)
     afterEasing(root.getAnimations().filter((a) => a instanceof CSSTransition && a.playState === "running"));
   // a field's own text is no text node: the see-through fields are inked
@@ -5737,7 +5804,7 @@ const OPACITY_FLOOR = 0.4;
 function shownOpacity(el) {
   let op = 1;
   for (let p = el; p && p !== document.documentElement; p = up(p)) {
-    const style = getComputedStyle(p);
+    const style = readStyle(p);
     if (p !== el && (alpha(style.backgroundColor) >= OWN_BG || p.hasAttribute(BAR)))
       break;
     op *= parseFloat(style.opacity);
@@ -5762,7 +5829,7 @@ function onFill(el) {
   for (let p = el, kid = null; p && p !== document.documentElement; kid = p, p = up(p)) {
     if (tableCaption(kid))
       continue;
-    const style = getComputedStyle(p);
+    const style = readStyle(p);
     if (picture(style) || p.hasAttribute(CANVAS))
       return false;
     if (alpha(style.backgroundColor) >= OWN_BG)
@@ -6621,7 +6688,7 @@ function onGlass(el) {
       continue;
     if (p.hasAttribute(BAR))
       return true;
-    const style = getComputedStyle(p);
+    const style = readStyle(p);
     if (face(p) !== undefined || picture(style) || alpha(style.backgroundColor) >= OWN_BG)
       return false;
   }

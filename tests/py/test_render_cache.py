@@ -90,6 +90,24 @@ class RenderCacheTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(len(self.renders()), 2)
 
+    def test_new_opacity_reuses_the_site_blocks(self):
+        # same text and warnings as a render without the cache
+        self.sync(opacityOverride=True, opacity=0.5)
+        with mock.patch.object(bg, "sites_build_css", side_effect=AssertionError("built again")):
+            reused = self.sync(opacityOverride=True, opacity=0.6)
+        self.assertEqual(reused, self.sync(plugin_dir=False, opacityOverride=True, opacity=0.6))
+        self.assertTrue(reused[1])
+        # other site blocks are never taken for them
+        changed = self.sync(opacityOverride=True, opacity=0.6, disabledStyles=["a.test.css"])
+        self.assertEqual(changed, self.sync(plugin_dir=False, opacityOverride=True, opacity=0.6,
+                                            disabledStyles=["a.test.css"]))
+
+    def test_unreadable_data_is_not_kept(self):
+        with open(os.path.join(self.data, "styles.json"), "w", encoding="utf-8") as f:
+            f.write("{")
+        self.sync()
+        self.assertEqual(self.renders(), [])
+
     def test_data_change_misses(self):
         content, _ = self.sync()
         with open(self.own, "w", encoding="utf-8") as f:

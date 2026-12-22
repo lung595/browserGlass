@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-22
+
+### Fixed
+- **A commented-out line of `librewolf.overrides.cfg` no longer counts** (LibreWolf): `// defaultPref("privacy.resistFingerprinting", false);` was read as if it were active, so the Status page said nothing while LibreWolf kept every page light. Comments and other strings of that file are now skipped.
+
+### Changed
+- **A new opacity reaches the browsers sooner**: the site styles, which do not depend on the opacity nor on the theme's colours, are taken from the last style file instead of being built again. A sync after an opacity change takes about 55 ms of processor time instead of 205 ms (40 ms instead of 145 ms with Live control off).
+- **Every command of the plugin starts sooner**: the patterns that only read site styles are prepared when a style file is built, not at each start. A sync that changes nothing takes about 37 ms of processor time instead of 49 ms, a status read 30 ms instead of 42 ms.
+- **Less work on long pages** (companion): the add-on looks at each text's background by going up through the elements that hold it, and read the same colours and styles again for every text. They are now read once per pass, and a picture is measured in full only when it lies under the block looked at. On a test page of 300 cards, a full pass takes 25 ms instead of 31 ms on a darkened page, 21 ms instead of 25 ms on a dark one and 19 ms instead of 23 ms on a light one.
+- **The source of the two big files is cut into parts** (for contributors): `browserglass.py` and `extension/content.js` are now built from `src/browserglass/` and `src/content/` by `tools/build.py`. What the plugin installs and runs stays the same.
+
 ## [1.9.2] - 2026-12-10
 
 ### Fixed
@@ -560,6 +571,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.9.3]: https://github.com/lung595/browserGlass/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/lung595/browserGlass/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/lung595/browserGlass/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/lung595/browserGlass/compare/v1.8.0...v1.9.0
