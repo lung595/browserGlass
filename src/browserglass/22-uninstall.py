@@ -1,14 +1,5 @@
 # ---- uninstall ----------------------------------------------------------------
 
-def _remove_file(path):
-    """Delete a file we own; True when it was there."""
-    try:
-        os.unlink(path)
-        return True
-    except (FileNotFoundError, ValueError):
-        return False
-
-
 def _uninstall_file(ctx, profile_path, pid, family, name, rel, backup):
     """Put one profile file back. Returns (removed, restored, done): `done`
     is False when the file still needs work (skipped as read-only)."""

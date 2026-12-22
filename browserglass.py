@@ -685,6 +685,19 @@ def write_bytes_if_changed(path, data, warnings=None, family=None, profile=None,
     return True
 
 
+def _remove_file(path):
+    """Delete a file we own; True when it was there."""
+    try:
+        os.unlink(path)
+        return True
+    except (FileNotFoundError, ValueError):
+        return False
+
+
+def _oserror_text(exc):
+    return exc.strerror or str(exc) or exc.__class__.__name__
+
+
 # ============================================================================
 # discover
 # ============================================================================
@@ -6624,10 +6637,6 @@ def _fail(message, code=EXIT_ERROR):
     return code
 
 
-def _oserror_text(exc):
-    return exc.strerror or str(exc) or exc.__class__.__name__
-
-
 def _busy_message():
     return "another browserGlass command holds the state lock; try again"
 
@@ -8044,15 +8053,6 @@ def cmd_sync(args, env):
 
 
 # ---- uninstall ----------------------------------------------------------------
-
-def _remove_file(path):
-    """Delete a file we own; True when it was there."""
-    try:
-        os.unlink(path)
-        return True
-    except (FileNotFoundError, ValueError):
-        return False
-
 
 def _uninstall_file(ctx, profile_path, pid, family, name, rel, backup):
     """Put one profile file back. Returns (removed, restored, done): `done`

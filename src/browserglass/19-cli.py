@@ -96,10 +96,6 @@ def _fail(message, code=EXIT_ERROR):
     return code
 
 
-def _oserror_text(exc):
-    return exc.strerror or str(exc) or exc.__class__.__name__
-
-
 def _busy_message():
     return "another browserGlass command holds the state lock; try again"
 
