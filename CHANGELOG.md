@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-22
+
 ### Fixed
 - **A commented-out line of `librewolf.overrides.cfg` no longer counts** (LibreWolf): `// defaultPref("privacy.resistFingerprinting", false);` was read as if it were active, so the Status page said nothing while LibreWolf kept every page light. Comments and other strings of that file are now skipped.
 
@@ -569,6 +571,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.9.3]: https://github.com/lung595/browserGlass/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/lung595/browserGlass/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/lung595/browserGlass/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/lung595/browserGlass/compare/v1.8.0...v1.9.0

@@ -77,7 +77,7 @@ import unicodedata
 # consts
 # ============================================================================
 
-VERSION = "1.9.2"
+VERSION = "1.9.3"
 PLUGIN_ID = "browserGlass"
 PROG = "browserglass"
 # Runs this file's text read from stdin (`python3 -I -c STDIN_BOOTSTRAP
