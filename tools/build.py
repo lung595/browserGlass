@@ -12,17 +12,21 @@ cut at its sections. The parts are joined in name order, as they are, so they
 share one namespace, and a name is defined once in a folder. The built files
 are committed: the plugin is installed with git clone, nothing is built there.
 
-Edit the parts, then run this. A built file edited by hand (newer than its
-parts) is not overwritten. --check writes nothing: exit 1 when a built file is
-not what src/ gives (tests/py/test_build.py).
+Edit the parts, then run this. A built file that is neither the committed one
+nor the last one built here (src/.built.tmp, not committed) was edited by
+hand: it is not overwritten. --check writes nothing: exit 1 when a built file
+is not what src/ gives (tests/py/test_build.py).
 """
+import hashlib
 import os
 import re
+import subprocess
 import sys
 
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILT = (("src/browserglass", "browserglass.py"), ("src/content", "extension/content.js"))
 PART = re.compile(r"\d\d-[a-z0-9-]+\.(py|js)")
+STAMP = "src/.built.tmp"
 
 
 def parts(folder):
@@ -46,32 +50,63 @@ def joined(folder):
     return b"".join(texts)
 
 
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def last_built(repo):
+    """The digests of the files built here last."""
+    try:
+        with open(os.path.join(repo, STAMP), encoding="ascii") as f:
+            return f.read().split()
+    except (OSError, ValueError):
+        return []
+
+
+def committed(repo, target):
+    """The bytes of `target` in the last commit, None when there is none."""
+    try:
+        done = subprocess.run(["git", "-C", repo, "show", "HEAD:./" + target],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
 def main(argv, repo=REPO_DIR):
     if argv not in ([], ["--check"]):
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
     status = 0
+    built = []
     for source, target in BUILT:
         folder, path = os.path.join(repo, source), os.path.join(repo, target)
         try:
             text = joined(folder)
             with open(path, "rb") as f:
-                if f.read() == text:
-                    continue
-            by_hand = os.stat(path).st_mtime_ns > max(os.stat(p).st_mtime_ns for p in parts(folder))
+                old = f.read()
         except (OSError, ValueError) as e:
             print("build: %s" % e, file=sys.stderr)
             status = 1
             continue
-        if argv or by_hand:
-            print("build: %s is not what %s/ gives: %s" % (
-                target, source, "move its change to the part it belongs to, then save that part and build"
-                if by_hand else "run python3 tools/build.py"), file=sys.stderr)
+        if old == text:
+            built.append(digest(text))
+        elif argv:
+            print("build: %s is not what %s/ gives: run python3 tools/build.py, after moving any change "
+                  "made in %s itself to its part" % (target, source, target), file=sys.stderr)
             status = 1
-            continue
-        with open(path, "wb") as f:
-            f.write(text)
-        print("built %s" % target)
+        elif digest(old) not in last_built(repo) and old != committed(repo, target):
+            print("build: %s was edited by hand, not overwritten: move the change to its part in %s/, "
+                  "then git checkout -- %s and build" % (target, source, target), file=sys.stderr)
+            status = 1
+        else:
+            with open(path, "wb") as f:
+                f.write(text)
+            built.append(digest(text))
+            print("built %s" % target)
+    if not argv:
+        with open(os.path.join(repo, STAMP), "w", encoding="ascii") as f:
+            f.write("\n".join(built) + "\n")
     return status
 
 

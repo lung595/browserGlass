@@ -27,7 +27,8 @@ directory entries are ignored), and a Mozilla signature is there:
 META-INF/cose.sig + cose.manifest, or META-INF/mozilla.rsa + mozilla.sf +
 manifest.mf.
 
-sign: refuses a manifest version already recorded in <state>/amo-versions.json
+sign: refuses the repository's extension/ when it is not what src/ gives
+(tools/build.py --check), and a manifest version already recorded in <state>/amo-versions.json
 or not greater than the largest one recorded (AMO consumes a version number
 forever, even after a rejection, so the version is recorded before the upload
 is sent). Then: upload (channel unlisted), wait for the validation, submit
@@ -304,18 +305,33 @@ def make_jwt(key, secret, now=None):
 
 # -- the add-on ---------------------------------------------------------------
 
-def load_script(path=DEFAULT_SCRIPT):
-    """browserglass.py at `path` imported as a module, without bytecode."""
+def load_module(path, name):
+    """The Python file at `path` imported as a module, without bytecode."""
     old = sys.dont_write_bytecode
     sys.dont_write_bytecode = True
     try:
-        spec = importlib.util.spec_from_file_location("browserglass_for_sign_companion", path)
+        spec = importlib.util.spec_from_file_location(name, path)
         if spec is None or spec.loader is None:
             raise ImportError("cannot load %s" % path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     finally:
         sys.dont_write_bytecode = old
+    return module
+
+
+def check_built(ext_dir):
+    """Refuse the repository's extension/ when its content.js is not what
+    src/ gives (tools/build.py): the version number would be used up for an
+    old add-on, and APPROVAL_NOTES would be false."""
+    if ext_dir == DEFAULT_EXT and load_module(os.path.join(TOOLS_DIR, "build.py"),
+                                              "build_for_sign_companion").main(["--check"]):
+        raise ToolError("the built files are not what src/ gives, nothing was sent")
+
+
+def load_script(path=DEFAULT_SCRIPT):
+    """browserglass.py at `path` imported as a module, without bytecode."""
+    module = load_module(path, "browserglass_for_sign_companion")
     if not callable(getattr(module, "companion_xpi", None)):
         raise ImportError("%s has no companion_xpi()" % path)
     return module
@@ -843,6 +859,7 @@ def make_amo(args, env):
 
 
 def cmd_sign(args, env, result):
+    check_built(args.ext)
     version, guid = ext_manifest(args.ext)
     result["version"] = version
     amo = make_amo(args, env)
