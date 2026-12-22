@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 - **A new opacity reaches the browsers sooner**: the site styles, which do not depend on the opacity nor on the theme's colours, are taken from the last style file instead of being built again. A sync after an opacity change takes about 50 ms of processor time instead of 205 ms (40 ms instead of 145 ms with Live control off).
 - **Every command of the plugin starts sooner**: the patterns that only read site styles are prepared when a style file is built, not at each start. A sync that changes nothing takes about 34 ms of processor time instead of 49 ms, a status read 30 ms instead of 42 ms.
+- **Less work on long pages** (companion): the add-on looks at each text's background by going up through the elements that hold it, and read the same colours and styles again for every text. They are now read once per pass, and a picture is measured in full only when it lies under the block looked at. On a test page of 300 cards, a full pass takes 24 ms instead of 31 ms on a darkened page, 20 ms instead of 26 ms on a dark one and 19 ms instead of 22 ms on a light one.
 
 ## [1.9.2] - 2026-12-10
 
