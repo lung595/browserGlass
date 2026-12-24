@@ -1172,6 +1172,10 @@ class ExtensionSourcesTest(unittest.TestCase):
                       '"--browserglass-tile-" + side);', js)
         self.assertEqual(bg.TILE_SIDES, tuple("--browserglass-tile-" + side
                                                for side in ("top", "right", "bottom", "left")))
+        # the slices of the blur over rows stacked at the top, the same way
+        self.assertIn("const TOP_PARTS = [%s];" % ", ".join(
+            '"%s"' % name for name in (bg.TOP_HEIGHT_VAR, bg.TOP_SIZE_VAR, bg.TOP_OFFSET_VAR)), js)
+        self.assertIn("const TOP_REACH = %s;" % (bg.TOP_HEIGHT / 100), js)
         # no longer inverted whole; monochrome ink inverted to light ink,
         # without a background of its own (the filter would light it up)
         self.assertNotIn("invert(1)", bg._CONTENT_LAYERS)

@@ -22,8 +22,10 @@
 // navigation bar fixed or stuck along an edge of the window
 // (a header, a bottom bar, a sidebar) with a background of its own gets
 // data-browserglass-bar: the same near-opaque surface, no blur, on every
-// site (its rows in its own colour or the page's get
-// data-browserglass-canvas too, a layer behind its content holding skip
+// site, or, for a bar at the top ("top before" or "top after", naming the
+// pseudo-element that draws it), a blur fading out below it, what the site
+// paints across it going see-through (data-browserglass-sheer) (its rows
+// in its own colour or the page's get data-browserglass-canvas too, a layer behind its content holding skip
 // links data-browserglass-under, hidden, as is a backdrop drawn in a
 // canvas stretched over the page: YouTube's ambient mode); so does a
 // layer floating over the page (a menu, a drawer, a dialog, a cookie
@@ -94,12 +96,14 @@ const BRAND = "data-browserglass-brand";
 const UNDER = "data-browserglass-under";
 const SEAM = "data-browserglass-seam";
 const TUCK = "data-browserglass-tuck";
+const SHEER = "data-browserglass-sheer";
 const KEPT = "data-browserglass-own";
 const FADE = "data-browserglass-fade";
 const FADE_IMAGE = "--browserglass-fade";
 const FADE_PSEUDO = "data-browserglass-fade-pseudo";
 const GLASS = "--browserglass-glass";
 const TINT = "--browserglass-tint";
+const NAV_COLOR = "--browserglass-nav";
 const DARKEN_BG = "--browserglass-darken-bg";
 const DARKEN_FG = "--browserglass-darken-fg";
 // Under a dark theme a light page shows its own white until it is measured

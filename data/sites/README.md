@@ -13,8 +13,9 @@ fix or improve how a site looks under the glass.
 - **Use the bar's veil** for anything that floats over the page (fixed
   headers, toolbars, overlay menus, dialogs): `background:
   var(--browserglass-nav)` is the DMS surface at 95 %, light or dark like the
-  page, as on every site's bars. No `backdrop-filter`: bars, menus and dialogs
-  get no blur. `--browserglass-bar` (the surface at 80 %) is for lighter
+  page, as on every site's bars. No `backdrop-filter`: side
+  and bottom bars, menus and dialogs get no blur, and the add-on draws the
+  fading blur of a header at the top itself. `--browserglass-bar` (the surface at 80 %) is for lighter
   washes only, such as the `color-mix()` in `+wikipedia.org.css`.
 - **Write plain CSS** with `!important`. No `@import`, no `url()` and no
   `@-moz-document`: the tests (`tests/py/test_sites.py`) refuse them.

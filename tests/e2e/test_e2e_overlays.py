@@ -155,7 +155,7 @@ class OverlaysE2E(unittest.TestCase):
         self.assertNotIn("blur(", b.js(BACKDROP, "drawer", "::before"))
         # no Backdrop Root, nor the containing block of its fixed parts
         self.assertEqual(b.js(BACKDROP, "head"), "none")
-        self.assertNotIn("blur(", b.js(BACKDROP, "head", "::before"))
+        self.assertEqual(b.js(dk.TOP_LOOK, "head"), dk.top_look(veil))
         self.assertGreater(b.js("return document.getElementById('dim').getBoundingClientRect().height;"), 200,
                            "the header's scrim shrunk to the header")
         self.assertFalse(b.js(dk.MARKED, "dim", CANVAS), "the drawer's scrim made see-through")

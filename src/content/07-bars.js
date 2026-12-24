@@ -256,6 +256,7 @@ function markBars() {
     }
   const shown = bars.filter((el) => el.hasAttribute(BAR));
   tuckBars(shown, tuckedRows(shown, pinned), w, h);
+  markTops(shown, pinned, w, h);
   if (stackMemo)
     stackMemo.clear();
   if (glassPage)

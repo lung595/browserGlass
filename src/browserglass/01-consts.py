@@ -77,7 +77,7 @@ import unicodedata
 # consts
 # ============================================================================
 
-VERSION = "1.9.3"
+VERSION = "1.10.0"
 PLUGIN_ID = "browserGlass"
 PROG = "browserglass"
 # Runs this file's text read from stdin (`python3 -I -c STDIN_BOOTSTRAP
@@ -169,7 +169,8 @@ HOLD_MS = 600
 ATTR_CANVAS = "data-browserglass-canvas"
 # ... and BAR on a navigation bar along an edge of the window (a header, a
 # bottom bar, a sidebar; see _CONTENT_LAYERS): the DMS surface at
-# NAV_BAR_OPACITY, no blur.
+# NAV_BAR_OPACITY, no blur; "top before" or "top after" on a bar at the top:
+# a fading blur on that pseudo-element instead.
 ATTR_BAR = "data-browserglass-bar"
 # ... and INK, "dark" or "light", on text left without contrast once the
 # background behind it went (see _CONTENT_LAYERS): a readable colour.
@@ -217,6 +218,11 @@ ATTR_SEAM = "data-browserglass-seam"
 # from its top and its bottom in TUCK_SIDES, inline.
 ATTR_TUCK = "data-browserglass-tuck"
 TUCK_SIDES = ("--browserglass-tuck-top", "--browserglass-tuck-bottom")
+# ... and SHEER on what the site paints across a bar at the top (ATTR_BAR
+# "top"), which would cut its fade with a hard edge: "fill" (a blur or a
+# see-through fill of an element in it), "line" (a line or a shadow along the
+# bar's bottom), "before" or "after" (a blur on that pseudo-element).
+ATTR_SHEER = "data-browserglass-sheer"
 # ... and OWN on a surface the generic style cleared though its text was
 # drawn for it (a dark section holding light text on a light page): the
 # generic style skips it (_Nest keep), the site's own colour stays.

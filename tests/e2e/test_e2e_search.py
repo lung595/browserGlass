@@ -129,7 +129,7 @@ class SearchE2E(unittest.TestCase):
         self.assertNotIn("blur(", b.js(fl.BACKDROP, "flyout"))
         self.assertFalse(b.js(dk.MARKED, "flyout", CANVAS), "the flyout left a see-through row of the nav")
         self.assertTrue(b.js(dk.MARKED, "nav", BAR), "the nav lost its veil")
-        self.assertEqual(b.js(fl.BG, "nav"), veil)
+        self.assertEqual(b.js(dk.TOP_LOOK, "nav"), dk.top_look(veil))
         # the list within the nav's box: on the nav's veil, none of its own
         self.assertFalse(b.js(dk.MARKED, "inbar", BAR), "a second veil stacked on the nav's")
         b.js(OPEN, ["flyout", "inbar"], "none")

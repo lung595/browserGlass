@@ -207,7 +207,11 @@ _CONTENT_DARKEN = (
 #   own, whatever its colours. Every site gets the same: the DMS surface at
 #   NAV_BAR_OPACITY, nearly opaque and without blur (a blur under text
 #   looked smudged), the dark one on a dark (or darkened) page, the light
-#   one on a light page, by the theme otherwise. A
+#   one on a light page, by the theme otherwise. A bar at the top gets
+#   a blur fading out below it instead (_TOP_RULE), without its own line and
+#   shadow or what the site paints across it (ATTR_SHEER). It is on a
+#   pseudo-element: a backdrop-filter on the bar itself would hold its fixed
+#   children (a drawer's scrim) in its box. A
 #   bar tucked under a higher one (ATTR_TUCK: a row of sections slid up
 #   under its masthead, hidden there by the masthead's opaque fill) is
 #   clipped to its part outside that bar (TUCK_SIDES), what hangs out of
@@ -307,10 +311,33 @@ _CONTENT_DARKEN = (
 # Two ids in :not() outweigh the selectors of the generic and site styles
 # (user !important rules too, so specificity decides).
 NAV_BAR_OPACITY = 0.95
+# A bar at the top (a fixed or sticky header: ATTR_BAR "top", which also
+# names its pseudo-element the add-on found free) gets no flat veil but a
+# blur that fades out below it, the look of the Abyss theme's header in
+# Jellyfin (html[data-theme="dark"] header.MuiAppBar-root::after, its
+# values): the page blurred TOP_BLUR px under a tint of TOP_TINTS (at the
+# top, at TOP_FADE % and at the end), whole down to TOP_FADE %, then masked
+# out. The header there is 128px and the blur 160px (10rem): TOP_HEIGHT % of
+# the bar. Black on a dark page as there; Abyss has no light version, so a
+# light page gets the same in white, under its dark text. The blur is on
+# the pseudo-element, not on the bar, which stays no containing block of
+# its fixed parts (_CONTENT_LAYERS) nor the Backdrop Root of its menus; at
+# z-index -1 in the bar's stacking context, it lies under all it holds.
+TOP_BLUR = 15
+TOP_TINTS = (0.55, 0.28, 0)
+TOP_FADE = 55
+TOP_HEIGHT = 125
+TOP_TINT_VAR = "--browserglass-top-tint"
+# Rows stacked at the top share one fade: the height of the row's slice, that
+# of the whole fade, and where it starts above the row, inline (add-on).
+TOP_HEIGHT_VAR, TOP_SIZE_VAR, TOP_OFFSET_VAR = (
+    "--browserglass-top-height", "--browserglass-top-size", "--browserglass-top-offset")
 SCROLL_THUMB_OPACITY = 0.4
 BLOCK_VEIL_OPACITY = 0.35
 RULE_OPACITY = 0.25
 _BAR_SELECTOR = "[" + ATTR_BAR + "]:not(#browserglass-a):not(#browserglass-b)"
+_TOP_SELECTOR = "[" + ATTR_BAR + "~=\"top\"]:not(#browserglass-a):not(#browserglass-b)"
+_SHEER_SELECTOR = "[" + ATTR_SHEER + "~=\"%s\"]:not(#browserglass-a):not(#browserglass-b)"
 _TUCK_SELECTOR = "[" + ATTR_TUCK + "]:not(#browserglass-a):not(#browserglass-b)"
 # The bar's colour for the page's tone, set on the root: a custom property
 # reaches the bars of shadow trees, where html:root[tone] cannot match.
@@ -363,6 +390,43 @@ def _tile_rule(selector, color):
 # a white tile on a dark page; a colour logo whose white part is lost on a
 # light veil ("back") on a backing of the dark glass
 _TILE_RULE = _tile_rule(_TILE_SELECTOR, "rgb(255, 255, 255)") + _tile_rule(_BACK_SELECTOR, "rgb({dark})")
+_TOP_SLICE = "0 var(" + TOP_OFFSET_VAR + ", 0px) / 100% var(" + TOP_SIZE_VAR + ", 100%) no-repeat"
+# "all: initial": nothing the site gave that pseudo-element is left. The
+# bar's own edge (a line, a shadow) would cut the fade.
+_TOP_RULE = (
+    "  " + _TOP_SELECTOR + " {{\n"
+    "    background: none !important;\n"
+    "    border-bottom-color: transparent !important;\n"
+    "    box-shadow: none !important;\n"
+    "    isolation: isolate !important;\n"
+    "  }}\n"
+    "  " + ", ".join("[" + ATTR_BAR + "~=\"" + p + "\"]:not(#browserglass-a):not(#browserglass-b)::" + p
+                     for p in ("before", "after")) + " {{\n"
+    "    all: initial !important;\n"
+    "    content: \"\" !important;\n"
+    "    position: absolute !important;\n"
+    "    inset: 0 0 auto 0 !important;\n"
+    "    height: var(" + TOP_HEIGHT_VAR + ", " + str(TOP_HEIGHT) + "%) !important;\n"
+    "    z-index: -1 !important;\n"
+    "    pointer-events: none !important;\n"
+    "    background: linear-gradient(to bottom, rgba(var(" + TOP_TINT_VAR + "), " + str(TOP_TINTS[0]) + ") 0%,"
+    " rgba(var(" + TOP_TINT_VAR + "), " + str(TOP_TINTS[1]) + ") " + str(TOP_FADE) + "%,"
+    " rgba(var(" + TOP_TINT_VAR + "), " + str(TOP_TINTS[2]) + ") 100%) " + _TOP_SLICE + " !important;\n"
+    "    backdrop-filter: blur(" + str(TOP_BLUR) + "px) !important;\n"
+    "    mask: linear-gradient(to bottom, black 0%, black " + str(TOP_FADE) + "%, transparent 100%) "
+    + _TOP_SLICE + " !important;\n"
+    "  }}\n"
+    "  " + _SHEER_SELECTOR % "fill" + " {{ background: none !important; backdrop-filter: none !important; }}\n"
+    "  " + _SHEER_SELECTOR % "line" + " {{ border-bottom-color: transparent !important; box-shadow: none !important; }}\n"
+    "  " + _SHEER_SELECTOR % "before" + "::before, " + _SHEER_SELECTOR % "after" + "::after"
+    " {{ background: none !important; backdrop-filter: none !important; }}\n"
+    "  :root {{ " + TOP_TINT_VAR + ": 0, 0, 0; }}\n"
+    "  @media not (prefers-color-scheme: dark) {{\n"
+    "    :root {{ " + TOP_TINT_VAR + ": 255, 255, 255; }}\n"
+    "  }}\n"
+    "  html:root[" + ATTR_TONE + "=\"dark\"] {{ " + TOP_TINT_VAR + ": 0, 0, 0; }}\n"
+    "  html:root[" + ATTR_TONE + "=\"light\"]:not(" + _DARK_PAGE_WHERE + ") {{ " + TOP_TINT_VAR + ": 255, 255, 255; }}\n"
+)
 _CONTENT_LAYERS = (
     "  :root {{ --browserglass-glass: rgb({dark}); }}\n"
     "  @media not (prefers-color-scheme: dark) {{\n"
@@ -418,6 +482,7 @@ _CONTENT_LAYERS = (
     # the site's own fill on the bar's ::before (at z-index -1 in the bar's
     # stacking context) would cover the veil
     + "  " + _BAR_SELECTOR + "::before {{ background: none !important; }}\n"
+    + _TOP_RULE
     + "  " + _TUCK_SELECTOR + " {{ clip-path: inset(var(" + TUCK_SIDES[0] + ", -100vmax) -100vmax var("
     + TUCK_SIDES[1] + ", -100vmax) -100vmax) !important; }}\n"
     "  :root {{ " + NAV_BAR_VAR + ": rgba({dark}, {nav}); }}\n"

@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-24
+
+### Changed
+- **The header at the top of a page has a blur that fades out below it** (companion): it had a flat, nearly opaque surface ending in a sharp edge. The page now shows through a 15 px blur under a light tint, strongest at the top and gone a little below the bar, on dark and light pages. The site's own blur, line and shadow under that bar go. Side bars, bottom bars, menus and dialogs look the same as before.
+
 ## [1.9.3] - 2026-12-22
 
 ### Fixed
@@ -571,6 +576,7 @@ First public release: a rewrite of the earlier, unpublished v0 scripts (a bash `
 
 - `browser-glass-sync` and `browser-glass-sites`, replaced by `browserglass.py`.
 
+[1.10.0]: https://github.com/lung595/browserGlass/compare/v1.9.3...v1.10.0
 [1.9.3]: https://github.com/lung595/browserGlass/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/lung595/browserGlass/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/lung595/browserGlass/compare/v1.9.0...v1.9.1

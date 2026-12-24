@@ -160,8 +160,13 @@ class HeadsE2E(unittest.TestCase):
                                    mn.WAIT_TIMEOUT, bg.ATTR_TONE), "the tone never measured")
         # at the top, before any scroll: the veil, no blur
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, head, BAR), "the header at the top not veiled")
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, head, veil), "the header's veil: %r" % b.js(BG, head))
-        self.assertNotIn("blur(", b.js(BACKDROP, head))
+        # (a sticky one: the blur of a bar at the top)
+        if head == "sticky":
+            self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, head, dk.top_look(veil)),
+                            "the header's blur: %r" % b.js(dk.TOP_LOOK, head))
+        else:
+            self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, head, veil), "the header's veil: %r" % b.js(BG, head))
+            self.assertNotIn("blur(", b.js(BACKDROP, head))
         for name in ("hero", "card"):
             self.assertFalse(b.js(dk.MARKED, name, BAR), name + " veiled")
         if not brand:
