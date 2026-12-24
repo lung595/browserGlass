@@ -136,7 +136,9 @@ class InertE2E(unittest.TestCase):
 
     def check_modal(self, b, veil):
         self.assertTrue(b.js("return document.getElementById('dlg').matches(':modal');"))
-        for el in ("top", "side", "bottom"):
+        self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, "top", dk.top_look(veil)),
+                        "top: %r" % b.js(dk.TOP_LOOK, "top"))
+        for el in ("side", "bottom"):
             self.veiled(b, el, veil)
 
     def test_inert_root(self):

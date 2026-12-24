@@ -1832,6 +1832,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -1984,6 +2011,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2117,6 +2171,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2280,6 +2361,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2424,6 +2532,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2587,6 +2722,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2736,6 +2898,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -2883,6 +3072,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3011,6 +3227,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3169,6 +3412,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3308,6 +3578,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3466,6 +3763,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=1 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3625,6 +3949,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3778,6 +4129,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -3912,6 +4290,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4076,6 +4481,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4221,6 +4653,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4385,6 +4844,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4535,6 +5021,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4683,6 +5196,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4812,6 +5352,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -4971,6 +5538,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -5111,6 +5705,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {
@@ -5270,6 +5891,33 @@ blur=1 glassEnabled=1 off=0 opacity=0.85 pagesTransparent=1 readerOpaque=0 newTa
     backdrop-filter: none !important;
   }
   [data-browserglass-bar]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before { background: none !important; }
+  [data-browserglass-bar~="top"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {
+    background: none !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    isolation: isolate !important;
+  }
+  [data-browserglass-bar~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-bar~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after {
+    all: initial !important;
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 0 auto 0 !important;
+    height: var(--browserglass-top-height, 125%) !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    background: linear-gradient(to bottom, rgba(var(--browserglass-top-tint), 0.55) 0%, rgba(var(--browserglass-top-tint), 0.28) 55%, rgba(var(--browserglass-top-tint), 0) 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+    backdrop-filter: blur(15px) !important;
+    mask: linear-gradient(to bottom, black 0%, black 55%, transparent 100%) 0 var(--browserglass-top-offset, 0px) / 100% var(--browserglass-top-size, 100%) no-repeat !important;
+  }
+  [data-browserglass-sheer~="fill"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { background: none !important; backdrop-filter: none !important; }
+  [data-browserglass-sheer~="line"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { border-bottom-color: transparent !important; box-shadow: none !important; }
+  [data-browserglass-sheer~="before"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::before, [data-browserglass-sheer~="after"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::after { background: none !important; backdrop-filter: none !important; }
+  :root:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }}
+  @media not (prefers-color-scheme: dark) {
+    :where(:root:not([data-browserglass-off]),:not(:root,* *)){:root:where(&,& *) { --browserglass-top-tint: 255, 255, 255; }}
+  }
+  :where(:root:not([data-browserglass-off]),:not(:root,* *)){html:root[data-browserglass-tone="dark"]:where(&,& *) { --browserglass-top-tint: 0, 0, 0; }
+  html:root[data-browserglass-tone="light"]:not(:where(:not([data-color-mode="light" i], [data-theme~="light" i], .light):has(> head > meta[name="color-scheme" i][content~="dark" i]), [data-theme~="dark" i], [data-theme-mode="dark" i], [data-color-mode="dark" i], [data-bs-theme="dark" i], [data-mode="dark" i], [dark], .dark, .dark-mode, .theme-dark, :has(> body > #outerContainer #viewerContainer), :has(> body:is(.dark, .dark-mode, .theme-dark, [data-theme~="dark" i])))):where(&,& *) { --browserglass-top-tint: 255, 255, 255; }
   [data-browserglass-tuck]:not(#browserglass-a):not(#browserglass-b):where(&,& *) { clip-path: inset(var(--browserglass-tuck-top, -100vmax) -100vmax var(--browserglass-tuck-bottom, -100vmax) -100vmax) !important; }
   :root:where(&,& *) { --browserglass-nav: rgba(16, 20, 24, 0.95); }}
   @media not (prefers-color-scheme: dark) {

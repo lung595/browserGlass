@@ -330,7 +330,7 @@ function faders(el, ours) {
 function clearPseudos(p, ours = pageColor, fadeOurs = ours) {
   const fading = p.getAttribute(FADE_PSEUDO) || "", filling = p.getAttribute(FILLED) || "";
   for (const pseudo of PSEUDOS) {
-    if (fading.includes(pseudo) && filling.includes(pseudo))
+    if ((fading.includes(pseudo) && filling.includes(pseudo)) || topBlur(p, pseudo))
       continue;
     const style = getComputedStyle(p, "::" + pseudo);
     if (style.content === "none" || style.display === "none")

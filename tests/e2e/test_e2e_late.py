@@ -35,8 +35,6 @@ import test_e2e_darken as dk  # noqa: E402
 import test_e2e_tone as tone  # noqa: E402
 
 bg = dk.bg
-VEILS = {tone_: "rgba(%d, %d, %d, %s)" % (bg.surface_rgb(None, tone_) + (bg.NAV_BAR_OPACITY,))
-         for tone_ in ("dark", "light")}
 LIGHT_TEXT = "rgb(241,241,241)"
 DARK_BAR = "rgb(15,15,15)"
 
@@ -65,8 +63,6 @@ SHEET = ("const s = document.createElement('style');"
 BODY_CLASS = "document.body.classList.add('dark');"
 TONE = "return document.documentElement.getAttribute(arguments[0]);"
 IS_TONE = TONE[:-1] + " === arguments[1];"
-BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
-HAS_BG = BG[:-1] + " === arguments[1];"
 UNINKED = "return !document.getElementById(arguments[0]).hasAttribute(arguments[1]);"
 PAUSE = "return new Promise((done) => setTimeout(done, arguments[0]));"
 
@@ -106,14 +102,14 @@ class LateE2E(unittest.TestCase):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "masthead", bg.ATTR_BAR), "the header not veiled")
         if marker:
             # a page declaring its dark version: never the light veil
-            self.assertEqual(b.js(BG, "masthead"), VEILS["dark"], "the light veil on a [dark] page")
+            self.assertEqual(b.js(dk.TOP_LOOK, "masthead"), dk.TOP_LOOKS["dark"], "the light veil on a [dark] page")
         # the page's own passes are over when its theme lands
         b.js(PAUSE, 1500)
         b.js(lands)
         self.assertTrue(b.wait_for(IS_TONE, mn.WAIT_TIMEOUT, bg.ATTR_TONE, "dark"),
                         "the late dark theme never read: %r" % b.js(TONE, bg.ATTR_TONE))
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "masthead", VEILS["dark"]),
-                        "the header kept the veil of the other tone: %r" % b.js(BG, "masthead"))
+        self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, "masthead", dk.TOP_LOOKS["dark"]),
+                        "the header kept the veil of the other tone: %r" % b.js(dk.TOP_LOOK, "masthead"))
         self.assertTrue(b.wait_for(UNINKED, mn.WAIT_TIMEOUT, "logo", bg.ATTR_INK),
                         "the header's light label kept its ink")
 

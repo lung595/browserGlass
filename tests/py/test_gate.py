@@ -618,7 +618,8 @@ class LayersTest(unittest.TestCase):
     """With liveControl, the layers the add-on marks: the page's own
     background is glass, a navigation bar the DMS surface at
     NAV_BAR_OPACITY, unblurred (by the page's tone, else the theme), over the
-    generic style's transparency (which reaches (1,1,2) with ids)."""
+    generic style's transparency (which reaches (1,1,2) with ids); a bar at
+    the top, the blur fading out below it instead."""
 
     def test_block(self):
         css = bg._render_content(settings(liveControl=True, darkPages=False), 0.8, None, False, None)
@@ -636,8 +637,22 @@ class LayersTest(unittest.TestCase):
                       "    backdrop-filter: none !important;\n  }" % bar, block)
         # the site's own fill on its ::before cleared, nothing else of it
         self.assertIn("%s:where(&,& *)::before { background: none !important; }" % bar, block)
-        self.assertNotIn("blur(", css)
         self.assertNotIn("browserglass-veil", css)
+        # at the top, the only blur of the file: Abyss's (Jellyfin) values, on
+        # the pseudo-element the add-on names, the bar itself painting nothing
+        self.assertEqual((bg.TOP_BLUR, bg.TOP_TINTS, bg.TOP_FADE, bg.TOP_HEIGHT), (15, (0.55, 0.28, 0), 55, 125))
+        self.assertEqual((css.count("blur("), block.count("backdrop-filter: blur(15px) !important;")), (1, 1))
+        self.assertIn("[%s~=\"top\"]:not(#browserglass-a):not(#browserglass-b):where(&,& *) {\n"
+                      "    background: none !important;\n" % bg.ATTR_BAR, block)
+        for pseudo in ("before", "after"):
+            self.assertIn("[%s~=\"%s\"]:not(#browserglass-a):not(#browserglass-b):where(&,& *)::%s"
+                          % (bg.ATTR_BAR, pseudo, pseudo), block)
+        for ink in ("0, 0, 0", "255, 255, 255"):
+            self.assertIn(":root:where(&,& *) { --browserglass-top-tint: %s; }" % ink, block)
+        for tone, ink in (("dark", "0, 0, 0"), ("light", "255, 255, 255")):
+            where = ":not(%s)" % bg._DARK_PAGE_WHERE if tone == "light" else ""
+            self.assertIn('html:root[%s="%s"]%s:where(&,& *) { --browserglass-top-tint: %s; }'
+                          % (bg.ATTR_TONE, tone, where, ink), block)
         self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.95); }" % rgb["dark"], block)
         self.assertIn(":root:where(&,& *) { --browserglass-nav: rgba(%s, 0.95); }" % rgb["light"], block)
         # the bar's colour is a custom property of the root: it reaches the

@@ -2,15 +2,15 @@
 (a chat site) is a bar (liveControl). The column is narrower than the
 window, between a sidebar and a side pane; its header is absolute over
 the column's inner scroller, a see-through gradient: once text scrolls
-under it, it gets the veil, no blur. In a real headless Firefox (and
-LibreWolf with BG_LIBREWOLF).
+under it, it gets the blur of a bar at the top. In a real headless Firefox
+(and LibreWolf with BG_LIBREWOLF).
 
     BG_E2E=1 python3 -B -m unittest discover -s tests/e2e -p 'test_e2e_panehead.py' -v
 
 Skipped unless BG_E2E=1 and a Firefox binary is found (see marionette.py).
 Checked, on a dark page under a dark theme and a light page under a light
 theme:
-  - the column's title bar, scrolled over: the veil, no blur; the
+  - the column's title bar, scrolled over: that blur; the
     scroller, the column and the side pane none;
   - an absolute header placed inside the scroller (it scrolls away with
     the text): no bar;
@@ -65,7 +65,6 @@ html, body {margin:0; background:%s; color:%s}
 <div>%s</div></body></html>""" % (page, text, page, TEXTS)
 
 
-BACKDROP = "return getComputedStyle(document.getElementById(arguments[0]), '::before').backdropFilter;"
 FADES = ("return document.getElementById('title').getAnimations().filter((a) => /^background/.test(a.transitionProperty)"
          " && a.playState === 'running').length;")
 
@@ -101,7 +100,8 @@ class PaneHeadE2E(unittest.TestCase):
                     b.js("document.getElementById('scroller').scrollTop = 600;")
                     self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "title", BAR),
                                     "the column's title bar not veiled")
-                    self.assertNotIn("blur(", b.js(BACKDROP, "title"))
+                    self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, "title", dk.TOP_LOOKS[t]),
+                                    "%r" % b.js(dk.TOP_LOOK, "title"))
                     for other in ("scroller", "col", "pane"):
                         self.assertFalse(b.js(dk.MARKED, other, BAR), other + " veiled")
 

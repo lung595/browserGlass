@@ -1428,6 +1428,8 @@ TONE_IS = "return document.documentElement.getAttribute(arguments[0]) === argume
 IN_SHADOW = ("let tree = document; for (const host of arguments[0]) tree = tree.getElementById(host).shadowRoot;"
              "const el = tree.getElementById(arguments[1]);"
              "return arguments[2] ? el.hasAttribute(arguments[2]) : getComputedStyle(el).backgroundColor;")
+TOP_IN_SHADOW = IN_SHADOW[:IN_SHADOW.index("const el")] + dk.TOP_LOOK.replace(
+    "document.getElementById(arguments[0])", "tree.getElementById(arguments[1])")
 
 
 @unittest.skipUnless(tone.E2E and tone.FIREFOX, "set BG_E2E=1 (and have a Firefox binary) to run")
@@ -1909,6 +1911,9 @@ class LayersE2E(unittest.TestCase):
             for hosts, name in ((["app"], "top"), (["app", "dock"], "dockbar")):
                 self.assertTrue(b.wait_for(IN_SHADOW, mn.WAIT_TIMEOUT, hosts, name, BAR),
                                 name + ": a fixed bar in a shadow tree not marked")
+                if name == "top":
+                    self.assertEqual(b.js(TOP_IN_SHADOW, hosts, name), dk.TOP_LOOKS["dark"], name)
+                    continue
                 self.assertEqual(b.js(IN_SHADOW, hosts, name, None), DARK_SURFACE, name)
                 self.assertEqual(b.js("let tree = document; for (const host of arguments[0])"
                                       " tree = tree.getElementById(host).shadowRoot;"
@@ -1924,7 +1929,7 @@ class LayersE2E(unittest.TestCase):
             # the dark page under a light theme: its bars keep the dark veil
             tone.set_scheme(b, False)
             self.assertTrue(b.wait_for(IN_SHADOW, mn.WAIT_TIMEOUT, ["app"], "top", BAR))
-            self.assertEqual(b.js(IN_SHADOW, ["app"], "top", None), DARK_SURFACE,
+            self.assertEqual(b.js(TOP_IN_SHADOW, ["app"], "top"), dk.TOP_LOOKS["dark"],
                              "a shadow tree's bar not in the page's tone")
 
     def test_shadow_band(self):
@@ -2003,7 +2008,7 @@ class LayersE2E(unittest.TestCase):
             b.js("window.scrollTo(0, 600);")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "rowbar", BAR),
                             "a stuck header whose row is glass left without its veil")
-            self.assertEqual(self.bg_of(b, "rowbar"), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "rowbar"), dk.TOP_LOOKS["dark"])
 
             # the layer backing the bar hides the skip links it holds; the
             # list of links in the bar's colour is see-through, the button
@@ -2049,7 +2054,7 @@ class LayersE2E(unittest.TestCase):
             b.js("return new Promise((resolve) => setTimeout(resolve, 800));")
             self.assertTrue(self.marked(b, "sub", BAR), "the stacked row lost its veil once scrolled")
             self.assertFalse(self.marked(b, "sub", bg.ATTR_TUCK), "a row stacked under the masthead cut")
-            self.assertEqual(self.bg_of(b, "sub"), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "sub"), dk.TOP_LOOKS["dark"])
             # its wrapper's ::before painting it again: see-through too
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('subwrap'), '::before')"
                                   ".backgroundColor;"), "rgba(0, 0, 0, 0)",
@@ -2384,7 +2389,7 @@ class LayersE2E(unittest.TestCase):
             # stuck: a bar, one veil, the arrow see-through on it
             b.js("window.scrollTo(0, document.getElementById('nav').offsetTop + 300);")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "nav", BAR), "the row stuck at the top not a bar")
-            self.assertEqual(self.bg_of(b, "nav"), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "nav"), dk.TOP_LOOKS["dark"])
             self.assertEqual(self.bg_of(b, "next"), clear, "the arrow opaque on the bar's veil")
             self.assertTrue(b.wait_for(NO_FADE, mn.WAIT_TIMEOUT, "next"),
                             "the arrow's fade a dark band on the bar's veil: %r" % self.fade_of(b, "next"))
@@ -2646,11 +2651,9 @@ class LayersE2E(unittest.TestCase):
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('card')).backgroundColor;"),
                              "rgb(40, 40, 40)")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "header not marked")
-            self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE)
-            # no blur, no veil filter: the DMS surface alone
+            self.assertEqual(b.js(dk.TOP_LOOK, "bar"), dk.TOP_LOOKS["dark"])
+            # the blur on its pseudo-element, never on the bar; no veil filter
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar')).backdropFilter;"), "none")
-            self.assertEqual(b.js("return getComputedStyle(document.getElementById('bar'), '::before').backdropFilter;"),
-                             "none")
             self.assertEqual(b.js("return document.querySelectorAll('filter#browserglass-veil').length;"), 0)
             self.assertFalse(self.marked(b, "card", BAR))
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "side", BAR), "sidebar not marked")
@@ -2670,7 +2673,7 @@ class LayersE2E(unittest.TestCase):
             self.assertFalse(self.marked(b, "chip", CANVAS), "a label in a bar filled")
             # a dark page keeps a dark header under a light theme
             tone.set_scheme(b, False)
-            self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "bar"), dk.TOP_LOOKS["dark"])
             tone.set_scheme(b, True)
 
             # a tall see-through header at the top: a header holding the
@@ -2728,7 +2731,7 @@ class LayersE2E(unittest.TestCase):
             self.assertEqual(b.js(BAR_COLOR), "rgb(32, 32, 32)")
             b.js("window.scrollTo(0, 600);")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR), "stuck nav not marked")
-            self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "bar"), dk.TOP_LOOKS["dark"])
             b.js("window.scrollTo(0, 0);")
             self.assertTrue(b.wait_for("return !document.getElementById('bar').hasAttribute(arguments[0]);",
                                        mn.WAIT_TIMEOUT, BAR), "still marked back at the top")
@@ -2745,7 +2748,7 @@ class LayersE2E(unittest.TestCase):
             b.js("window.scrollTo(0, 300);")
             self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "bar", BAR),
                             "a stuck header painted by its filled layer not marked")
-            self.assertEqual(b.js(BAR_COLOR), DARK_SURFACE)
+            self.assertEqual(b.js(dk.TOP_LOOK, "bar"), dk.TOP_LOOKS["dark"])
             self.assertEqual(b.js("return getComputedStyle(document.getElementById('paint')).backgroundColor;"),
                              "rgba(0, 0, 0, 0)")
 

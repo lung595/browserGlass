@@ -157,7 +157,6 @@ html, body {margin:0; background:%(page)s; color:%(text)s}
 
 BG = "return getComputedStyle(document.getElementById(arguments[0])).backgroundColor;"
 HAS_BG = BG[:-1] + " === arguments[1];"
-BEFORE = "return getComputedStyle(document.getElementById(arguments[0]), '::before')[arguments[1]];"
 TOP_AT = "return document.elementFromPoint(arguments[0], arguments[1]).closest('#mega, #hero').id;"
 ON_TOP = "return document.elementFromPoint(arguments[0], arguments[1]).closest(arguments[2]).id;"
 WIDTH = "return document.getElementById(arguments[0]).getBoundingClientRect().width;"
@@ -205,22 +204,23 @@ class LiftsE2E(unittest.TestCase):
 
     def check_lifted(self, b, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "fhead", BAR), "the header not veiled")
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "fhead", veil), "the header: %r" % b.js(BG, "fhead"))
+        self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, "fhead", dk.top_look(veil)),
+                        "the header: %r" % b.js(dk.TOP_LOOK, "fhead"))
         self.assertFalse(b.js(dk.MARKED, "hwrap", BAR), "the wrapper in the flow veiled")
         self.assertEqual(b.js(TOP_AT, 100, 200), "mega", "the header's menu under the hero")
-        self.assertNotIn("blur(", b.js(BEFORE, "fhead", "backdropFilter"))
         # scrolled, the wrapper gone off the top: the fixed header keeps its veil
         b.js("window.scrollTo(0, 1500);")
         time.sleep(SETTLED_S)
         self.assertTrue(b.js(dk.MARKED, "fhead", BAR), "the scrolled header lost its veil")
-        self.assertEqual(b.js(BG, "fhead"), veil, "the scrolled header")
+        self.assertEqual(b.js(dk.TOP_LOOK, "fhead"), dk.top_look(veil), "the scrolled header")
 
     def test_held_head(self):
         self.run_cases(held_page, self.check_held)
 
     def check_held(self, b, veil):
         self.assertTrue(b.wait_for(dk.MARKED, mn.WAIT_TIMEOUT, "orows", BAR), "the fixed rows not veiled")
-        self.assertTrue(b.wait_for(HAS_BG, mn.WAIT_TIMEOUT, "orows", veil), "the rows: %r" % b.js(BG, "orows"))
+        self.assertTrue(b.wait_for(dk.HAS_TOP_LOOK, mn.WAIT_TIMEOUT, "orows", dk.top_look(veil)),
+                        "the rows: %r" % b.js(dk.TOP_LOOK, "orows"))
         self.assertFalse(b.js(dk.MARKED, "owrap", BAR), "the header in the flow veiled")
         # scrolled, the header gone off the top: the fixed rows keep the veil
         b.js("window.scrollTo(0, 1500);")

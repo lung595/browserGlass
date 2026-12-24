@@ -296,6 +296,19 @@ FETCHED = ("return window.bgFetch(arguments[0]).then((r) => r.text(), () => 'ref
 SPOOF_PAGE = WRAPPED_PAGE.replace(
     "</style>", ":root {--browserglass-darken-bg: #000; --browserglass-darken-fg: #fff}</style>")
 MARKED = "return document.getElementById(arguments[0]).hasAttribute(arguments[1]);"
+# What a bar at the top shows in place of the veil (test_e2e_topblur.py): the
+# blur and the first colour of its tint; null for a bar with the plain veil.
+TOP_LOOK = """
+const el = document.getElementById(arguments[0]), pseudo = (el.getAttribute("data-browserglass-bar") || "").split(" ")[1];
+const s = pseudo && getComputedStyle(el, "::" + pseudo);
+return s ? s.backdropFilter + " " + s.backgroundImage.match(/rgba\\([^)]*\\)/)[0] : null;"""
+TOP_LOOKS = {"dark": "blur(15px) rgba(0, 0, 0, 0.55)", "light": "blur(15px) rgba(255, 255, 255, 0.55)"}
+HAS_TOP_LOOK = "return (() => {%s})(...arguments) === arguments[1];" % TOP_LOOK
+
+
+def top_look(veil):
+    """The look of a bar at the top where the other bars have `veil`."""
+    return TOP_LOOKS["dark" if veil.startswith("rgba(%d, %d, %d," % bg.surface_rgb(None, "dark")) else "light"]
 
 
 def svg(width, height, body):

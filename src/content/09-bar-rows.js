@@ -170,6 +170,124 @@ function cutSides(el, cut) {
   });
 }
 
+// The bars at the top of the window or of a pane: fixed or sticky, in the
+// upper half, no sidebar. BAR is "top" and the name of the pseudo-element
+// the glass styles draw their fading blur on, behind the bar's content
+// (browserglass.py, _TOP_RULE); every other bar and the floating layers
+// keep BAR "", the plain veil, and so does a bar whose two pseudo-elements
+// the site draws something with. Rows stacked at the top (a masthead and
+// the row stuck under it) share one fade, each drawing its own slice of it
+// (TOP_PARTS, inline), only the lowest reaching below its box: no row's
+// blur lies over another row's text.
+const TOP = "top";
+const TOP_REACH = 1.25;
+const TOP_PARTS = ["--browserglass-top-height", "--browserglass-top-size", "--browserglass-top-offset"];
+
+function markTops(bars, pinned, w, h) {
+  const stacks = [];
+  const boxes = bars.map((el) => [el, el.getBoundingClientRect()]).sort((a, b) => a[1].top - b[1].top);
+  for (const [el, r] of boxes) {
+    const pseudo = r.top < h / 2 && r.bottom < h - EDGE && !sideBar(r, w, h) && pinned(el) ? freePseudo(el) : null;
+    const value = pseudo ? TOP + " " + pseudo : "";
+    if (el.getAttribute(BAR) !== value) {
+      el.setAttribute(BAR, value);
+      snap(el);
+    }
+    if (!pseudo)
+      continue;
+    clearSheer(el, r);
+    const stack = stacks.find((s) => r.top <= s.bottom + EDGE
+      && ((s.left <= r.left + EDGE && s.right >= r.right - EDGE) || (r.left <= s.left + EDGE && r.right >= s.right - EDGE)));
+    if (stack) {
+      stack.rows.push([el, r]);
+      stack.bottom = Math.max(stack.bottom, r.bottom);
+    } else
+      stacks.push({top: r.top, bottom: r.bottom, left: r.left, right: r.right, rows: [[el, r]]});
+  }
+  for (const el of marked("[" + SHEER + "]")) {
+    const bar = outer(el, "[" + BAR + "]");
+    if (!(bar || el).matches("[" + BAR + "~=" + TOP + "]"))
+      el.removeAttribute(SHEER);
+  }
+  for (const {top, bottom, rows} of stacks) {
+    // a row cutting what hangs out of it (overflow): the fade ends in it
+    const cut = rows.some(([el, r]) => r.bottom >= bottom && getComputedStyle(el).overflowY !== "visible");
+    const size = (cut ? 1 : TOP_REACH) * (bottom - top);
+    for (const [el, r] of rows) {
+      const parts = [r.bottom < bottom ? r.height : top + size - r.top, size, top - r.top];
+      TOP_PARTS.forEach((name, i) => {
+        if (cut || rows.length > 1)
+          setStyle(el, name, Math.round(parts[i]) + "px");
+        else if (el.style.getPropertyValue(name))
+          el.style.removeProperty(name);
+      });
+    }
+  }
+}
+
+// The tallest line (px) a site draws along its bar's bottom with a box or a
+// pseudo-element instead of a border.
+const LINE = 2;
+
+// What the site paints across a top bar (box `box`) with an edge of its own
+// (SHEER, the parts named: browserglass.py): a blur (YouTube's 48px layer
+// behind its masthead), also in an empty layer reaching below the bar, a
+// see-through fill, a line or a shadow at the bar's bottom. Kept while the
+// bar is at the top: once cleared, the site's own is no longer read.
+function clearSheer(bar, box) {
+  const kids = [bar, ...inside(bar)];
+  for (let i = 0; i < kids.length && i < FILL_NODES; i++) {
+    const el = kids[i];
+    if (NOT_FILLS.has(el.localName) || el.matches(FIELD_BOXES) || el.hasAttribute(KEPT))
+      continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < FILL_COVER * box.width || !r.height || r.top < box.top - EDGE || r.top > box.bottom)
+      continue;
+    const style = getComputedStyle(el), a = alpha(style.backgroundColor);
+    const blur = style.backdropFilter !== "none", inBox = within(r, box);
+    const parts = new Set((el.getAttribute(SHEER) || "").split(" ").filter(Boolean));
+    if (el !== bar) {
+      if ((inBox && (blur || (a >= OWN_BG && a < SOLID))) || (blur && !texted(el) && r.height <= 2 * box.height))
+        parts.add("fill");
+      if (r.height <= LINE && Math.abs(r.bottom - box.bottom) <= EDGE && a >= OWN_BG)
+        parts.add("fill");
+      if (inBox && Math.abs(r.bottom - box.bottom) <= EDGE
+          && (parseFloat(style.borderBottomWidth) > 0 || style.boxShadow !== "none"))
+        parts.add("line");
+    }
+    if (inBox)
+      for (const pseudo of PSEUDOS) {
+        const s = getComputedStyle(el, "::" + pseudo);
+        if (topBlur(el, pseudo) || s.content === "none")
+          continue;
+        const line = parseFloat(s.height) <= LINE && parseFloat(s.width) >= FILL_COVER * box.width
+          && Math.abs(r.bottom - box.bottom) <= EDGE && Math.abs(parseFloat(s.bottom)) <= EDGE;
+        if (s.backdropFilter !== "none" || line)
+          parts.add(pseudo);
+      }
+    const value = [...parts].join(" ");
+    if (value && el.getAttribute(SHEER) !== value)
+      el.setAttribute(SHEER, value);
+  }
+}
+
+// The pseudo-element of a bar free for its blur (kept once chosen): one
+// the site does not use, else an empty one with no picture; null if none.
+function freePseudo(el) {
+  const had = el.getAttribute(BAR).split(" ")[1];
+  if (had)
+    return had;
+  const styles = PSEUDOS.map((p) => getComputedStyle(el, "::" + p));
+  const free = styles.findIndex((s) => s.content === "none");
+  return PSEUDOS[free >= 0 ? free : styles.findIndex((s) => /^"\s*"$/.test(s.content)
+    && s.backgroundImage === "none" && s.maskImage === "none")] || null;
+}
+
+// Whether `pseudo` of `el` is a top bar's blur, no paint of the site's.
+function topBlur(el, pseudo) {
+  return (el.getAttribute(BAR) || "").split(" ")[1] === pseudo;
+}
+
 // The rows of a bar in its own colour: a marked bar shows the veil, not
 // its background, but a child painting that colour over BAR_SHARE of it,
 // or as tall as it (a cell: ARTE's language menu), or as wide as it (a

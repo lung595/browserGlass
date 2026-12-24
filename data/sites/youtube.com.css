@@ -1,6 +1,7 @@
 /* browserGlass: the bars that float over the videos (header, category chips,
    overlay menu) get the bar's veil (the DMS surface at 95 %),
-   as every site's chrome, so their text never sits right on the thumbnails. */
+   as every site's chrome, so their text never sits right on the thumbnails.
+   With the add-on, the header gets its fading blur instead. */
 #masthead-container,
 ytd-app #chips-wrapper,
 ytd-app:not([guide-persistent-and-visible]) tp-yt-app-drawer > #contentContainer {

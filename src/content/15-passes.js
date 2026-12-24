@@ -326,7 +326,7 @@ function carryMarks(records) {
           if (old.has(key))
             old.set(key, null);  // two removed: which one is not known
           else
-            old.set(key, {canvas: el.getAttribute(CANVAS), filled: el.getAttribute(FILLED), bar: el.hasAttribute(BAR),
+            old.set(key, {canvas: el.getAttribute(CANVAS), filled: el.getAttribute(FILLED), bar: el.getAttribute(BAR),
               block: el.getAttribute(BLOCK), bars: barColors.get(el), layer: layerColors.get(el)});
         }
       }
@@ -355,8 +355,9 @@ function carryMarks(records) {
           el.setAttribute(FILLED, was.filled);
         if (was.block !== null)
           el.setAttribute(BLOCK, was.block);
-        if (was.bar) {
+        if (was.bar !== null) {
           mark(el, BAR);
+          el.setAttribute(BAR, was.bar);
           if (was.bars)
             barColors.set(el, was.bars);
         }

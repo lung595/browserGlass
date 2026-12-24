@@ -320,6 +320,8 @@ function face(p) {
   const r = p.getBoundingClientRect();
   if (r.width > 0 && r.height > 0) {
     for (const pseudo of ["::before", "::after"]) {
+      if (topBlur(p, pseudo.slice(2)))
+        continue;
       const s = getComputedStyle(p, pseudo);
       if (s.content === "none" || s.display === "none" || parseFloat(s.opacity) < CLEAR
           || clipArea(s) < FACE * r.width * r.height)
@@ -531,11 +533,17 @@ function readStyle(el) {
   if (known)
     return known;
   const style = getComputedStyle(el);
-  if (!readings || style.backgroundImage !== "none")
+  const top = (el.getAttribute(BAR) || "").startsWith(TOP);
+  if (!top && (!readings || style.backgroundImage !== "none"))
     return style;
-  const {display, position, opacity, backgroundColor} = style;
+  const {display, position, opacity} = style;
+  // a top bar paints no colour, its blur does (markTops): its text is
+  // judged on the veil of the other bars, so its labels keep the same inks
+  const backgroundColor = top ? getComputedStyle(document.documentElement).getPropertyValue(NAV_COLOR).trim()
+    : style.backgroundColor;
   const read = {display, position, opacity, backgroundColor, backgroundImage: "none"};
-  readings.set(el, read);
+  if (readings)
+    readings.set(el, read);
   return read;
 }
 
